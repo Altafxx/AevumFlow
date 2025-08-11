@@ -1,6 +1,7 @@
 services:
     video:
-      build: 
+      image: ghcr.io/altafxx/aevumflow/video-engine:latest
+      build:
         context: .
         dockerfile: docker/video.Dockerfile
         platforms:
@@ -25,6 +26,7 @@ services:
         - aevumflow
   
     app:
+      image: ghcr.io/altafxx/aevumflow/frontend:latest
       build:
         context: .
         dockerfile: docker/app.Dockerfile

@@ -1,0 +1,83 @@
+services:
+    video:
+      image: ghcr.io/altafxx/aevumflow/video-engine:latest
+      environment:
+        - LOCALHOST=${LOCALHOST:-false}
+      deploy:
+        resources:
+          limits:
+            memory: 6G
+          reservations:
+            memory: 2G
+      volumes:
+        - ./data/json:/etc/nginx/json
+        - ./data/vod:/etc/nginx/vod
+        - ./docker/nginx.conf:/etc/nginx/nginx.conf
+        - ./docker/kalturalog.txt:/etc/logrotate.d/nginx
+      ports:
+        - 3000:80
+      restart: unless-stopped
+      networks:
+        - aevumflow
+  
+    app:
+      image: ghcr.io/altafxx/aevumflow/frontend:latest
+      command: npm run start
+      environment:
+        # Database
+        - DATABASE_URL=${DATABASE_URL:-file:./prisma/data.db}
+        
+        # Minio Configuration
+        - MINIO_ENDPOINT=${MINIO_ENDPOINT:-minio}
+        - MINIO_PORT=${MINIO_PORT:-9000}
+        - MINIO_ACCESS_KEY=${MINIO_ACCESS_KEY:-root}
+        - MINIO_SECRET_KEY=${MINIO_SECRET_KEY:-password}
+        - MINIO_USE_SSL=${MINIO_USE_SSL:-false}
+        - MINIO_CONSOLE_PORT=${MINIO_CONSOLE_PORT:-9001}
+        
+        # Auth Configuration
+        - NEXTAUTH_URL=${NEXTAUTH_URL:-http://localhost:3000}
+        - NEXTAUTH_SECRET=${NEXTAUTH_SECRET}
+        - GITHUB_ID=${GITHUB_ID}
+        - GITHUB_SECRET=${GITHUB_SECRET}
+        
+        # Security Configuration
+        - ALLOWED_ORIGINS=${ALLOWED_ORIGINS}
+        - ALLOWED_REMOTE_IMAGES=${ALLOWED_REMOTE_IMAGES}
+        
+        # System Configuration
+        - USING_ARM=${USING_ARM:-false}
+        - LOCALHOST=${LOCALHOST:-false}
+      volumes: 
+        - ./data/json:/app/data/json
+        - ./data/vod:/app/data/vod
+        - ./src:/app/src
+        - ./prisma/data.db:/app/prisma/data.db
+      networks:
+        - aevumflow
+      depends_on:
+        - minio
+
+    minio:
+      image: minio/minio
+      platform: ${TARGETPLATFORM:-linux/${HOSTARCH:-amd64}}
+      ports:
+        - "9000:9000"
+        - "${MINIO_CONSOLE_PORT:-9001}:9001"
+      volumes:
+        - ./data/minio:/data
+      environment:
+        - MINIO_ROOT_USER=${MINIO_ACCESS_KEY}
+        - MINIO_ROOT_PASSWORD=${MINIO_SECRET_KEY}
+      command: server /data --console-address ":9001"
+      healthcheck:
+        test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+        interval: 30s
+        timeout: 20s
+        retries: 3
+      networks:
+        - aevumflow
+  
+networks:
+  aevumflow:
+    driver: bridge
