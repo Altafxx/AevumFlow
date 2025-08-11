@@ -3,19 +3,64 @@ import { db } from "@/lib/db-client";
 import { revalidatePath } from "next/cache";
 import { mkdir } from "fs/promises";
 import { join } from "path";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 
 export async function fetchFolders() {
     const folder = await db.folder.findMany({
         orderBy: {
             createdAt: 'desc'
+        },
+        include: {
+            owner: true
         }
     });
 
     return folder;
 }
 
-export async function createFolder(name: string) {
+export async function fetchPublicFolders() {
+    return await db.folder.findMany({
+        where: {
+            isPublic: true
+        },
+        orderBy: {
+            createdAt: 'desc'
+        },
+        include: {
+            owner: true
+        }
+    });
+}
+
+export async function fetchUserFolders(userId: string) {
+    return await db.folder.findMany({
+        where: {
+            OR: [
+                { ownerId: userId },
+                { isPublic: true },
+                {
+                    allowedUsers: {
+                        contains: userId
+                    }
+                }
+            ]
+        },
+        orderBy: {
+            createdAt: 'desc'
+        },
+        include: {
+            owner: true
+        }
+    });
+}
+
+export async function createFolder(name: string, isPublic: boolean = true, allowedUsers?: string[]) {
     const path = "/" + name.replaceAll(" ", "-").toLowerCase();
+
+    // Get current user session
+    const session = await getServerSession(authOptions);
+    const ownerId = session?.user?.id;
 
     const checkFolder = await db.folder.findMany({
         where: {
@@ -46,15 +91,26 @@ export async function createFolder(name: string) {
         return Error('Failed to create folder structure');
     }
 
+    const folderData: any = {
+        name,
+        path,
+        isPublic
+    };
+
+    if (ownerId) folderData.ownerId = ownerId;
+    if (allowedUsers && allowedUsers.length > 0) {
+        folderData.allowedUsers = JSON.stringify(allowedUsers);
+    }
+
     const folder = await db.folder.create({
-        data: {
-            name,
-            path
-        },
+        data: folderData,
         select: {
             id: true,
             name: true,
             path: true,
+            isPublic: true,
+            ownerId: true,
+            allowedUsers: true,
             createdAt: true
         }
     })
@@ -84,7 +140,8 @@ export async function fetchFoldersWithStats() {
         include: {
             _count: {
                 select: { Video: true }
-            }
+            },
+            owner: true
         }
     });
 
@@ -92,4 +149,37 @@ export async function fetchFoldersWithStats() {
         ...folder,
         videoCount: folder._count.Video
     }));
+}
+
+export async function updateFolderPermissions(folderId: number, isPublic: boolean, allowedUsers?: string[]) {
+    const session = await getServerSession(authOptions);
+    const userId = session?.user?.id;
+
+    if (!userId) {
+        return Error('Authentication required');
+    }
+
+    // Check if user owns the folder
+    const folder = await db.folder.findUnique({
+        where: { id: folderId }
+    });
+
+    if (!folder || folder.ownerId !== userId) {
+        return Error('Permission denied');
+    }
+
+    const updateData: any = { isPublic };
+    if (allowedUsers && allowedUsers.length > 0) {
+        updateData.allowedUsers = JSON.stringify(allowedUsers);
+    } else {
+        updateData.allowedUsers = null;
+    }
+
+    const updatedFolder = await db.folder.update({
+        where: { id: folderId },
+        data: updateData
+    });
+
+    revalidatePath('/folders');
+    return { message: 'Folder permissions updated', folder: updatedFolder };
 }

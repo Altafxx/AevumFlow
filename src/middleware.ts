@@ -30,6 +30,7 @@ export const config = {
         '/upload/:path*',
         '/folders/:path*',
         '/login',
-        '/register'
+        '/register',
+        '/admin/:path*'  // Add admin routes if needed
     ]
 }

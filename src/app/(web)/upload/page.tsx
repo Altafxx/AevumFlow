@@ -17,6 +17,8 @@ import { uploadVideo } from "@/app/action/video";
 import { createFolder, fetchFolders } from "@/app/action/folder";
 import { useRouter } from 'next/navigation'
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Badge } from "@/components/ui/badge";
 
 interface Folder {
     id: number;
@@ -31,6 +33,9 @@ export default function Upload() {
     const [isDialogOpen, setIsDialogOpen] = useState<boolean>(false);
     const [selectedFolder, setSelectedFolder] = useState<string>(""); // Add this state
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
+    const [isPublic, setIsPublic] = useState<boolean>(true);
+    const [allowedUsers, setAllowedUsers] = useState<string[]>([]);
+    const [newUser, setNewUser] = useState<string>("");
     const router = useRouter();
 
     const formSchema = z.object({
@@ -119,12 +124,23 @@ export default function Upload() {
         setSelectDisabled(false);
     }
 
+    const addUser = () => {
+        if (newUser.trim() && !allowedUsers.includes(newUser.trim())) {
+            setAllowedUsers([...allowedUsers, newUser.trim()]);
+            setNewUser("");
+        }
+    };
+
+    const removeUser = (userToRemove: string) => {
+        setAllowedUsers(allowedUsers.filter(user => user !== userToRemove));
+    };
+
     const onSubmit = async (data: z.infer<typeof formSchema>) => {
         const { title, description, video, folder } = data;
 
         try {
             toast.promise(
-                uploadVideo(title, video[0], description, folder).then(() => router.refresh()),
+                uploadVideo(title, video[0], description, folder, isPublic, allowedUsers).then(() => router.refresh()),
                 {
                     loading: 'Uploading video...',
                     success: 'Video uploaded successfully',
@@ -339,6 +355,56 @@ export default function Upload() {
                                         </FormItem>
                                     )}
                                 />
+
+                                {/* Privacy Settings */}
+                                <div className="space-y-4 p-4 border rounded-lg bg-card/50">
+                                    <h3 className="text-lg font-medium">Privacy Settings</h3>
+
+                                    <div className="flex items-center space-x-2">
+                                        <Switch
+                                            id="public-video"
+                                            checked={isPublic}
+                                            onCheckedChange={setIsPublic}
+                                        />
+                                        <Label htmlFor="public-video">
+                                            Make this video public
+                                        </Label>
+                                    </div>
+
+                                    {!isPublic && (
+                                        <div className="space-y-4">
+                                            <Label>Allowed Users (User IDs or emails)</Label>
+                                            <div className="flex gap-2">
+                                                <Input
+                                                    placeholder="Enter user ID or email"
+                                                    value={newUser}
+                                                    onChange={(e) => setNewUser(e.target.value)}
+                                                    onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), addUser())}
+                                                />
+                                                <Button type="button" onClick={addUser} size="sm">
+                                                    <Plus className="h-4 w-4" />
+                                                </Button>
+                                            </div>
+
+                                            {allowedUsers.length > 0 && (
+                                                <div className="space-y-2">
+                                                    <Label>Allowed Users:</Label>
+                                                    <div className="flex flex-wrap gap-2">
+                                                        {allowedUsers.map((user) => (
+                                                            <Badge key={user} variant="secondary" className="flex items-center gap-1">
+                                                                {user}
+                                                                <X
+                                                                    className="h-3 w-3 cursor-pointer"
+                                                                    onClick={() => removeUser(user)}
+                                                                />
+                                                            </Badge>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
                             </div>
 
                             <Button

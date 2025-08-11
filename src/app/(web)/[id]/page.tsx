@@ -1,5 +1,8 @@
-import { fetchVideoByID } from "@/app/action/video";
+import { fetchVideoByIDWithAuth } from "@/app/action/video";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import VideoWrapper from "@/components/video-wrapper";
+import VideoPermissions from "@/components/video-permissions";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 // import { CardFooter } from "@/components/ui/card";
 import { notFound } from "next/navigation";
@@ -17,7 +20,12 @@ const getResolutionHeight = (resolution: string): number => {
 
 export default async function VideoByID({ params }: { params: Promise<{ id: string }> }) {
     const { id } = await params;
-    const video = await fetchVideoByID(+id);
+
+    // Get current user session
+    const session = await getServerSession(authOptions as any);
+    const userId = (session as any)?.user?.id;
+
+    const video = await fetchVideoByIDWithAuth(+id, userId);
 
     if (!video) notFound()
 
@@ -122,6 +130,14 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
                             </div>
                         </CardContent>
                     </Card>
+
+                    {/* Video Permissions Card */}
+                    <VideoPermissions
+                        videoId={video.id}
+                        isPublic={video.isPublic}
+                        allowedUsers={video.allowedUsers ? JSON.parse(video.allowedUsers) : []}
+                        isOwner={video.ownerId === userId}
+                    />
                 </div>
 
                 {/* Sidebar */}

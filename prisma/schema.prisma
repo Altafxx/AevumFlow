@@ -29,18 +29,26 @@ model Video {
   folderID     Int?
   isProcessing Boolean        @default(true)
   isReady      Boolean        @default(false)
+  isPublic     Boolean        @default(true) // Public by default
+  allowedUsers String? // JSON array of user IDs who can access this video
+  ownerId      String? // User who uploaded/owns the video
   createdAt    DateTime       @default(now())
   folder       Folder?        @relation(fields: [folderID], references: [id])
+  owner        User?          @relation(fields: [ownerId], references: [id])
   versions     VideoVersion[]
 }
 
 model Folder {
-  id        Int      @id @default(autoincrement())
-  name      String   @unique
-  path      String   @unique
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  Video     Video[]
+  id           Int      @id @default(autoincrement())
+  name         String   @unique
+  path         String   @unique
+  isPublic     Boolean  @default(true) // Public by default
+  allowedUsers String? // JSON array of user IDs who can access this folder
+  ownerId      String? // User who created/owns the folder
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  owner        User?    @relation(fields: [ownerId], references: [id])
+  Video        Video[]
 }
 
 model Account {
@@ -79,6 +87,8 @@ model User {
   image          String?
   accounts       Account[]
   sessions       Session[]
+  videos         Video[] // Videos owned by this user
+  folders        Folder[] // Folders owned by this user
 }
 
 model VerificationToken {

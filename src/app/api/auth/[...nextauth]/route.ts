@@ -5,7 +5,7 @@ import CredentialsProvider from "next-auth/providers/credentials"
 import { db } from "@/lib/db-client"
 import { compare } from "bcrypt"
 
-const handler = NextAuth({
+export const authOptions = {
   adapter: PrismaAdapter(db),
   providers: [
     GithubProvider({
@@ -60,6 +60,8 @@ const handler = NextAuth({
       return session;
     },
   },
-})
+} as const;
+
+const handler = NextAuth(authOptions)
 
 export { handler as GET, handler as POST }

@@ -1,14 +1,22 @@
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import { fetchVideos } from "../action/video";
+import { fetchPublicVideos, fetchUserVideos } from "../action/video";
+import { getServerSession } from "next-auth";
+import { authOptions } from "../api/auth/[...nextauth]/route";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import Image from "next/image";
-import { Video, Folder } from "@prisma/client";
+
 import { Upload, PlayCircle, Clock, FolderIcon, Loader2 } from "lucide-react";
 
 export const revalidate = 300;
 export default async function Home() {
-  const videos = await fetchVideos();
+  // Get current user session
+  const session = await getServerSession(authOptions as any);
+
+  // Fetch videos based on authentication status
+  const videos = (session as any)?.user?.id
+    ? await fetchUserVideos((session as any).user.id)
+    : await fetchPublicVideos();
 
   return (
     <main className="flex flex-col min-h-screen py-24 space-y-16">
@@ -37,7 +45,7 @@ export default async function Home() {
       </div>
 
       <div id="explore" className="max-w-7xl w-full py-8 mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {videos && videos.map((video: Video & { folder: Folder | null }) => (
+        {videos && videos.map((video: any) => (
           <Link href={`/${video?.id}`} key={video?.id} className="group">
             <Card className="h-full overflow-hidden border bg-card/50 backdrop-blur-sm hover:bg-card/80 transition-all duration-300">
               <CardHeader className="relative p-0">

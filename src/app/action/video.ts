@@ -8,6 +8,8 @@ import path, { join } from "path";
 import { initializeMinio } from "./minio";
 import { Worker } from 'worker_threads';
 import { tmpdir } from "os";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 
 export async function fetchVideos() {
     return await db.video.findMany({
@@ -15,7 +17,52 @@ export async function fetchVideos() {
             createdAt: 'desc'
         },
         include: {
-            folder: true
+            folder: true,
+            owner: true
+        }
+    })
+}
+
+export async function fetchPublicVideos() {
+    return await db.video.findMany({
+        where: {
+            isPublic: true,
+            folder: {
+                OR: [
+                    { isPublic: true },
+                    { isPublic: null } // Handle null case for backwards compatibility
+                ]
+            }
+        },
+        orderBy: {
+            createdAt: 'desc'
+        },
+        include: {
+            folder: true,
+            owner: true
+        }
+    })
+}
+
+export async function fetchUserVideos(userId: string) {
+    return await db.video.findMany({
+        where: {
+            OR: [
+                { ownerId: userId },
+                { isPublic: true },
+                {
+                    allowedUsers: {
+                        contains: userId
+                    }
+                }
+            ]
+        },
+        orderBy: {
+            createdAt: 'desc'
+        },
+        include: {
+            folder: true,
+            owner: true
         }
     })
 }
@@ -26,13 +73,103 @@ export async function fetchVideoByID(id: number) {
         include: {
             folder: true,
             versions: true,
+            owner: true
         }
     })
 }
 
-export async function uploadVideo(title: string, file: File, description?: string, folderID?: string) {
+export async function fetchVideoByIDWithAuth(id: number, userId?: string) {
+    const video = await db.video.findUnique({
+        where: { id },
+        include: {
+            folder: true,
+            versions: true,
+            owner: true
+        }
+    });
+
+    if (!video) return null;
+
+    // Check if user has access to this video
+    if (video.isPublic) {
+        // If video is public, check folder permissions
+        if (video.folder && !video.folder.isPublic) {
+            if (!userId) return null;
+            if (video.folder.ownerId !== userId && !isUserInAllowedList(video.folder.allowedUsers, userId)) {
+                return null;
+            }
+        }
+        return video;
+    }
+
+    // Video is private, check permissions
+    if (!userId) return null;
+
+    // Owner can always access
+    if (video.ownerId === userId) return video;
+
+    // Check if user is in allowed list
+    if (isUserInAllowedList(video.allowedUsers, userId)) return video;
+
+    // Check folder permissions
+    if (video.folder) {
+        if (video.folder.ownerId === userId) return video;
+        if (isUserInAllowedList(video.folder.allowedUsers, userId)) return video;
+    }
+
+    return null;
+}
+
+function isUserInAllowedList(allowedUsers: string | null, userId: string): boolean {
+    if (!allowedUsers) return false;
+    try {
+        const allowedUserIds = JSON.parse(allowedUsers);
+        return Array.isArray(allowedUserIds) && allowedUserIds.includes(userId);
+    } catch {
+        return false;
+    }
+}
+
+export async function updateVideoPermissions(videoId: number, isPublic: boolean, allowedUsers?: string[]) {
+    const session = await getServerSession(authOptions);
+    const userId = session?.user?.id;
+
+    if (!userId) {
+        return Error('Authentication required');
+    }
+
+    // Check if user owns the video
+    const video = await db.video.findUnique({
+        where: { id: videoId }
+    });
+
+    if (!video || video.ownerId !== userId) {
+        return Error('Permission denied');
+    }
+
+    const updateData: any = { isPublic };
+    if (allowedUsers && allowedUsers.length > 0) {
+        updateData.allowedUsers = JSON.stringify(allowedUsers);
+    } else {
+        updateData.allowedUsers = null;
+    }
+
+    const updatedVideo = await db.video.update({
+        where: { id: videoId },
+        data: updateData
+    });
+
+    revalidatePath('/');
+    return { message: 'Video permissions updated', video: updatedVideo };
+}
+
+export async function uploadVideo(title: string, file: File, description?: string, folderID?: string, isPublic: boolean = true, allowedUsers?: string[]) {
     if (!file) return Error('No file provided');
     if (!title) return Error('No title provided');
+
+    // Get current user session
+    const session = await getServerSession(authOptions);
+    const ownerId = session?.user?.id;
 
     await initializeMinio();
 
@@ -57,7 +194,7 @@ export async function uploadVideo(title: string, file: File, description?: strin
     const jsonpath = join(jsonFolderPath, fileName + ".json");
 
 
-    const struct: { folderID?: number; description?: string } = {};
+    const struct: { folderID?: number; description?: string; ownerId?: string; isPublic?: boolean; allowedUsers?: string } = {};
 
     // Initial empty manifest
     const source = {
@@ -70,6 +207,11 @@ export async function uploadVideo(title: string, file: File, description?: strin
 
     if (folder && folderID) struct['folderID'] = +folderID;
     if (description) struct['description'] = description;
+    if (ownerId) struct['ownerId'] = ownerId;
+    struct['isPublic'] = isPublic;
+    if (allowedUsers && allowedUsers.length > 0) {
+        struct['allowedUsers'] = JSON.stringify(allowedUsers);
+    }
 
     const buffer = Buffer.from(await file.arrayBuffer());
     const jsonbuffer = Buffer.from(JSON.stringify(source));
