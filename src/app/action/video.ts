@@ -75,6 +75,39 @@ export async function fetchUserVideos(userId: string) {
     })
 }
 
+export async function fetchHomeVideoStatuses(ids: number[]) {
+    const actor = await getActor()
+    if (!roleHasPermission(actor.role, "VIDEO_READ")) return []
+
+    const unique = [...new Set(ids.filter((id) => Number.isInteger(id) && id > 0))].slice(0, 50)
+    if (unique.length === 0) return []
+
+    const videos = await db.video.findMany({
+        where: {
+            id: { in: unique },
+            ...(actor.id
+                ? {
+                    OR: [
+                        { ownerId: actor.id },
+                        { isPublic: true },
+                        { allowedUsers: { contains: actor.id } },
+                    ],
+                }
+                : {
+                    isPublic: true,
+                    OR: [{ folderID: null }, { folder: { isPublic: true } }],
+                }),
+        },
+        select: { id: true, isProcessing: true, thumbnail: true },
+    })
+
+    return videos.map((video) => ({
+        id: video.id,
+        isProcessing: video.isProcessing,
+        thumbnail: video.thumbnail,
+    }))
+}
+
 export async function fetchVideoByID(id: number) {
     return await db.video.findUnique({
         where: { id },

@@ -1,3 +1,4 @@
+import { HomeProcessingRefresh } from "@/components/home-processing-refresh";
 import { HomeVideoCard } from "@/components/home-video-card";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
@@ -50,6 +51,15 @@ export default async function Home() {
         </div>
       </div>
 
+      <HomeProcessingRefresh
+        pending={videos
+          .filter((video) => video.isProcessing || (!video.thumbnail && Date.now() - new Date(video.createdAt).getTime() < 10 * 60 * 1000))
+          .map((video) => ({
+            id: video.id,
+            isProcessing: video.isProcessing,
+            thumbnail: video.thumbnail,
+          }))}
+      />
       <div id="explore" className="max-w-7xl w-full py-8 mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {videos && videos.map((video, index) => {
           const preview = previews[index]
