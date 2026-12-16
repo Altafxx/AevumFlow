@@ -21,6 +21,7 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { useSession } from "next-auth/react";
 import { ensurePlaceholderThumbnail } from "@/lib/draw-placeholder-thumbnail";
+import { beginActiveUpload, hasActiveUpload, subscribeActiveUploads } from "@/lib/active-upload";
 import { roleHasPermission } from "@/lib/permission-map";
 
 interface Folder {
@@ -42,6 +43,8 @@ export default function Upload() {
     const router = useRouter();
     const { data: session, status } = useSession();
     const canUpload = roleHasPermission(session?.user?.role, "VIDEO_CREATE");
+
+    useEffect(() => subscribeActiveUploads(setIsUploading), []);
 
     const formSchema = z.object({
         title: z
@@ -146,7 +149,9 @@ export default function Upload() {
     };
 
     const onSubmit = async (data: z.infer<typeof formSchema>) => {
+        if (hasActiveUpload()) return
         const { title, description, video, folder } = data;
+        const finishUpload = beginActiveUpload()
 
         try {
             try {
@@ -155,22 +160,21 @@ export default function Upload() {
                 console.error("Could not create the placeholder thumbnail", error);
             }
 
-            toast.promise(
+            await toast.promise(
                 uploadVideo(title, video[0], description, folder, isPublic, allowedUsers).then(() => router.refresh()),
                 {
                     loading: 'Uploading video...',
                     success: 'Video uploaded successfully',
                     error: (err) => `Upload failed: ${err.message}`
                 }
-            );
+            ).unwrap()
 
             form.resetField("video");
-
-            setIsUploading(false);
+            clearSelectedFile();
         } catch (error) {
             console.error(error);
-            toast.error("Failed to start upload");
-            setIsUploading(false);
+        } finally {
+            finishUpload()
         }
     }
 
