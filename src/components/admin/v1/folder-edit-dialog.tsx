@@ -1,8 +1,8 @@
 "use client"
 
-import { updateAdminFolder } from "@/app/action/admin"
+import { deleteAdminFolder, updateAdminFolder } from "@/app/action/admin"
 import { Button } from "@/components/ui/button"
-import { Pencil } from "lucide-react"
+import { Pencil, Trash2 } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -16,6 +16,8 @@ export function FolderEditDialog({ folder }: { folder: AdminFolder }) {
     const [name, setName] = useState(folder.name)
     const [isPublic, setIsPublic] = useState(folder.isPublic)
     const [saving, setSaving] = useState(false)
+    const [confirmDelete, setConfirmDelete] = useState(false)
+    const [deleting, setDeleting] = useState(false)
 
     async function save() {
         try {
@@ -34,8 +36,27 @@ export function FolderEditDialog({ folder }: { folder: AdminFolder }) {
         }
     }
 
+    async function remove() {
+        try {
+            setDeleting(true)
+            const result = await deleteAdminFolder(folder.id)
+            if ("error" in result) {
+                toast.error(result.error)
+                return
+            }
+            toast.success(folder.videoCount > 0
+                ? "Folder deleted. Its videos are now outside a folder."
+                : "Folder deleted")
+            setConfirmDelete(false)
+        } catch {
+            toast.error("Could not delete that folder")
+        } finally {
+            setDeleting(false)
+        }
+    }
+
     return (
-        <>
+        <div className="flex items-center justify-end gap-1">
             <Button
                 type="button"
                 variant="ghost"
@@ -50,6 +71,36 @@ export function FolderEditDialog({ folder }: { folder: AdminFolder }) {
             >
                 <Pencil />
             </Button>
+            <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 text-destructive"
+                aria-label={`Delete ${folder.name}`}
+                onClick={() => setConfirmDelete(true)}
+            >
+                <Trash2 />
+            </Button>
+            <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Delete this folder?</DialogTitle>
+                        <DialogDescription>
+                            {folder.videoCount > 0
+                                ? `${folder.name} will be removed. Its ${folder.videoCount === 1 ? "video stays available and moves" : `${folder.videoCount} videos stay available and move`} outside the folder.`
+                                : `${folder.name} will be removed.`}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <Button type="button" variant="outline" onClick={() => setConfirmDelete(false)} disabled={deleting}>
+                            Cancel
+                        </Button>
+                        <Button type="button" variant="destructive" onClick={() => void remove()} disabled={deleting}>
+                            {deleting ? "Deleting…" : "Delete folder"}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
             <Dialog open={open} onOpenChange={setOpen}>
                 <DialogContent>
                     <DialogHeader>
@@ -79,6 +130,6 @@ export function FolderEditDialog({ folder }: { folder: AdminFolder }) {
                     </form>
                 </DialogContent>
             </Dialog>
-        </>
+        </div>
     )
 }

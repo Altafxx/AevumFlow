@@ -8,6 +8,7 @@ import type { AdminDirectory, UsageStatistics } from "@/components/admin/v1/type
 import { getActor } from "@/lib/access"
 import { db } from "@/lib/db-client"
 import { isStaffRole, isSuperAdminRole, type Role } from "@/lib/permission-map"
+import { deleteFolderAndReleaseVideos, removeStoredVideo } from "@/lib/folder-release"
 import { changeUserRole, parseRole } from "@/lib/role-change"
 import { videoStorageMap } from "@/lib/storage-usage"
 
@@ -386,6 +387,40 @@ export async function updateAdminFolder(folderId: number, name: string, isPublic
     revalidatePath("/admin")
     revalidatePath("/folders")
     revalidatePath("/")
+    return { ok: true as const }
+}
+
+export async function deleteAdminVideo(videoId: number) {
+    const actor = await requireSuperAdmin()
+    if (!actor) return { error: "Only the super admin can delete videos" }
+
+    const video = await db.video.findUnique({ where: { id: videoId } })
+    if (!video) return { error: "Video not found" }
+
+    await db.videoVersion.deleteMany({ where: { videoId } })
+    await db.video.delete({ where: { id: videoId } })
+    await removeStoredVideo(video.path)
+
+    revalidatePath("/admin")
+    revalidatePath("/admin/statistics")
+    revalidatePath("/")
+    revalidatePath("/folders")
+    revalidatePath(`/${videoId}`)
+    return { ok: true as const }
+}
+
+export async function deleteAdminFolder(folderId: number) {
+    const actor = await requireSuperAdmin()
+    if (!actor) return { error: "Only the super admin can delete folders" }
+
+    const released = await deleteFolderAndReleaseVideos(folderId)
+    if ("error" in released) return released
+
+    revalidatePath("/admin")
+    revalidatePath("/admin/statistics")
+    revalidatePath("/folders")
+    revalidatePath("/")
+    for (const videoId of released.videoIds) revalidatePath(`/${videoId}`)
     return { ok: true as const }
 }
 

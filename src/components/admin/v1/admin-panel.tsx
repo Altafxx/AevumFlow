@@ -71,7 +71,7 @@ export function AdminPanelV1({
                             <CardTitle>Videos</CardTitle>
                             <CardDescription>
                                 {canManage
-                                    ? "You can edit the title, description, and access of any video."
+                                    ? "You can edit or delete any video."
                                     : "Every upload, including ones still processing."}
                             </CardDescription>
                         </CardHeader>
@@ -87,7 +87,7 @@ export function AdminPanelV1({
                             <CardTitle>Folders</CardTitle>
                             <CardDescription>
                                 {canManage
-                                    ? "You can rename a folder and change whether it is public."
+                                    ? "You can rename a folder or delete it. Videos in a deleted folder stay available outside it."
                                     : "Folders used to group uploads."}
                             </CardDescription>
                         </CardHeader>

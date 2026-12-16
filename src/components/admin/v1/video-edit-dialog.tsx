@@ -1,8 +1,8 @@
 "use client"
 
-import { updateAdminVideo } from "@/app/action/admin"
+import { deleteAdminVideo, updateAdminVideo } from "@/app/action/admin"
 import { Button } from "@/components/ui/button"
-import { Pencil } from "lucide-react"
+import { Pencil, Trash2 } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -18,6 +18,8 @@ export function VideoEditDialog({ video }: { video: AdminVideo }) {
     const [description, setDescription] = useState(video.description ?? "")
     const [isPublic, setIsPublic] = useState(video.isPublic)
     const [saving, setSaving] = useState(false)
+    const [confirmDelete, setConfirmDelete] = useState(false)
+    const [deleting, setDeleting] = useState(false)
 
     async function save() {
         try {
@@ -36,8 +38,25 @@ export function VideoEditDialog({ video }: { video: AdminVideo }) {
         }
     }
 
+    async function remove() {
+        try {
+            setDeleting(true)
+            const result = await deleteAdminVideo(video.id)
+            if ("error" in result) {
+                toast.error(result.error)
+                return
+            }
+            toast.success("Video deleted")
+            setConfirmDelete(false)
+        } catch {
+            toast.error("Could not delete that video")
+        } finally {
+            setDeleting(false)
+        }
+    }
+
     return (
-        <>
+        <div className="flex items-center justify-end gap-1">
             <Button
                 type="button"
                 variant="ghost"
@@ -53,6 +72,34 @@ export function VideoEditDialog({ video }: { video: AdminVideo }) {
             >
                 <Pencil />
             </Button>
+            <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 text-destructive"
+                aria-label={`Delete ${video.title}`}
+                onClick={() => setConfirmDelete(true)}
+            >
+                <Trash2 />
+            </Button>
+            <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Delete this video?</DialogTitle>
+                        <DialogDescription>
+                            {video.title} and its playback files will be removed.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <Button type="button" variant="outline" onClick={() => setConfirmDelete(false)} disabled={deleting}>
+                            Cancel
+                        </Button>
+                        <Button type="button" variant="destructive" onClick={() => void remove()} disabled={deleting}>
+                            {deleting ? "Deleting…" : "Delete video"}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
             <Dialog open={open} onOpenChange={setOpen}>
                 <DialogContent>
                     <DialogHeader>
@@ -88,6 +135,6 @@ export function VideoEditDialog({ video }: { video: AdminVideo }) {
                     </form>
                 </DialogContent>
             </Dialog>
-        </>
+        </div>
     )
 }

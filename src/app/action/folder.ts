@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { mkdir } from "fs/promises";
 import { join } from "path";
 import { canManageOwned, getActor, requirePermission } from "@/lib/access";
+import { deleteFolderAndReleaseVideos } from "@/lib/folder-release";
 import { isStaffRole, roleHasPermission } from "@/lib/permission-map";
 
 function failure(error: string) {
@@ -185,12 +186,18 @@ export async function deleteFolder(id: number) {
             return failure("Permission denied")
         }
 
-        await db.folder.delete({
-            where: { id }
-        });
+        const released = await deleteFolderAndReleaseVideos(id)
+        if ("error" in released) return failure(released.error)
 
         revalidatePath('/folders');
-        return { message: 'Folder deleted successfully' };
+        revalidatePath('/');
+        revalidatePath('/admin');
+        for (const videoId of released.videoIds) revalidatePath(`/${videoId}`)
+        return {
+            message: released.videoIds.length > 0
+                ? 'Folder deleted. Videos in it are now outside the folder.'
+                : 'Folder deleted successfully',
+        };
     } catch (error) {
         console.error("Failed to delete folder:", error);
         return failure("Failed to delete folder");
