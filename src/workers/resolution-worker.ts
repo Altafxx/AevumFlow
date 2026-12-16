@@ -50,6 +50,18 @@ const getResolutions = (originalHeight: number): Resolution[] => {
     return possibleResolutions.filter(res => res.height < originalHeight);
 };
 
+// nginx-vod cannot read a fragmented upload, so the top rendition never
+// appears in the master playlist and the player cannot switch to it.
+const remuxForVod = (inputPath: string, outputPath: string): Promise<void> => {
+    return new Promise((resolve, reject) => {
+        Ffmpeg(inputPath)
+            .outputOptions(['-c', 'copy', '-movflags', '+faststart'])
+            .on('end', () => resolve())
+            .on('error', reject)
+            .save(outputPath);
+    });
+};
+
 const processVideo = async (inputPath: string, outputPath: string, resolution: Resolution): Promise<void> => {
     return new Promise((resolve, reject) => {
         Ffmpeg(inputPath)
@@ -70,6 +82,7 @@ const processVideo = async (inputPath: string, outputPath: string, resolution: R
             .audioBitrate('128k')
             .videoCodec('libx264')
             .format('mp4')
+            .outputOptions('-movflags +faststart')
             .on('end', () => resolve())
             .on('error', reject)
             .save(outputPath);
@@ -144,7 +157,12 @@ parentPort?.on('message', async (data: {
         const rawFileName = `raw.mp4`;
         const rawPath = join(vodFolderPath, data.fileName, rawFileName);
 
-        await copyFile(data.videopath, originalPath);
+        try {
+            await remuxForVod(data.videopath, originalPath);
+        } catch (error) {
+            console.error('Failed to remux original rendition, copying it instead:', error);
+            await copyFile(data.videopath, originalPath);
+        }
         await copyFile(data.videopath, rawPath);
 
         // Get lower resolutions to process
