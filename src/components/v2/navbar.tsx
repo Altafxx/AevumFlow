@@ -1,11 +1,19 @@
+"use client"
+
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Upload, Home, FolderIcon, Shield } from "lucide-react";
 import { AuthStatus } from "@/components/auth-status";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { useSession } from "next-auth/react";
+import { isStaffRole, roleHasPermission } from "@/lib/permission-map";
 
 /** V2 of `src/components/navbar.tsx`. The original navbar is unchanged. */
 export default function NavbarV2() {
+    const { data } = useSession()
+    const canUpload = roleHasPermission(data?.user?.role, "VIDEO_CREATE")
+    const canOpenAdmin = isStaffRole(data?.user?.role)
+
     return (
         <nav className="border-b bg-background/50 backdrop-blur-xl sticky top-0 z-50">
             <div className="container mx-auto px-4 sm:px-6 lg:px-8">
@@ -30,18 +38,22 @@ export default function NavbarV2() {
                                 <span className="hidden sm:inline">Folders</span>
                             </Link>
                         </Button>
-                        <Button asChild variant="ghost" size="sm">
-                            <Link href="/admin" className="flex items-center gap-2">
-                                <Shield size={18} />
-                                <span className="hidden sm:inline">Admin</span>
-                            </Link>
-                        </Button>
-                        <Button asChild size="sm">
-                            <Link href="/upload" className="flex items-center gap-2">
-                                <Upload size={18} />
-                                <span className="hidden sm:inline">Upload</span>
-                            </Link>
-                        </Button>
+                        {canOpenAdmin && (
+                            <Button asChild variant="ghost" size="sm">
+                                <Link href="/admin" className="flex items-center gap-2">
+                                    <Shield size={18} />
+                                    <span className="hidden sm:inline">Admin</span>
+                                </Link>
+                            </Button>
+                        )}
+                        {canUpload && (
+                            <Button asChild size="sm">
+                                <Link href="/upload" className="flex items-center gap-2">
+                                    <Upload size={18} />
+                                    <span className="hidden sm:inline">Upload</span>
+                                </Link>
+                            </Button>
+                        )}
                         <div className="flex flex-row pl-4 border-l">
                             <ThemeToggle />
                             <AuthStatus />

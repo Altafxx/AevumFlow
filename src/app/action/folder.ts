@@ -3,10 +3,13 @@ import { db } from "@/lib/db-client";
 import { revalidatePath } from "next/cache";
 import { mkdir } from "fs/promises";
 import { join } from "path";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+import { canManageOwned, getActor, requirePermission } from "@/lib/access";
+import { isStaffRole, roleHasPermission } from "@/lib/permission-map";
 
 export async function fetchFolders() {
+    const actor = await getActor()
+    if (!roleHasPermission(actor.role, "FOLDER_READ")) return []
+
     const folder = await db.folder.findMany({
         orderBy: {
             createdAt: 'desc'
@@ -20,6 +23,9 @@ export async function fetchFolders() {
 }
 
 export async function fetchPublicFolders() {
+    const actor = await getActor()
+    if (!roleHasPermission(actor.role, "FOLDER_READ")) return []
+
     return await db.folder.findMany({
         where: {
             isPublic: true
@@ -34,6 +40,9 @@ export async function fetchPublicFolders() {
 }
 
 export async function fetchUserFolders(userId: string) {
+    const actor = await getActor()
+    if (!roleHasPermission(actor.role, "FOLDER_READ")) return []
+
     return await db.folder.findMany({
         where: {
             OR: [
@@ -58,9 +67,9 @@ export async function fetchUserFolders(userId: string) {
 export async function createFolder(name: string, isPublic: boolean = true, allowedUsers?: string[]) {
     const path = "/" + name.replaceAll(" ", "-").toLowerCase();
 
-    // Get current user session
-    const session = await getServerSession(authOptions);
-    const ownerId = session?.user?.id;
+    const { actor, allowed } = await requirePermission("FOLDER_CREATE")
+    if (!allowed) return Error('You do not have permission to create folders')
+    const ownerId = actor.id;
 
     const checkFolder = await db.folder.findMany({
         where: {
@@ -120,6 +129,12 @@ export async function createFolder(name: string, isPublic: boolean = true, allow
 }
 export async function deleteFolder(id: number) {
     try {
+        const actor = await getActor()
+        const folder = await db.folder.findUnique({ where: { id } })
+        if (!folder || !canManageOwned(actor, folder.ownerId, "FOLDER_DELETE")) {
+            return Error('Permission denied')
+        }
+
         await db.folder.delete({
             where: { id }
         });
@@ -133,7 +148,19 @@ export async function deleteFolder(id: number) {
 }
 
 export async function fetchFoldersWithStats() {
+    const actor = await getActor()
+    if (!roleHasPermission(actor.role, "FOLDER_READ")) return []
+
     const folders = await db.folder.findMany({
+        where: isStaffRole(actor.role) ? undefined : {
+            OR: [
+                { isPublic: true },
+                ...(actor.id ? [
+                    { ownerId: actor.id },
+                    { allowedUsers: { contains: actor.id } },
+                ] : []),
+            ],
+        },
         orderBy: {
             createdAt: 'desc'
         },
@@ -141,7 +168,6 @@ export async function fetchFoldersWithStats() {
             _count: {
                 select: { Video: true }
             },
-            owner: true
         }
     });
 
@@ -152,19 +178,17 @@ export async function fetchFoldersWithStats() {
 }
 
 export async function updateFolderPermissions(folderId: number, isPublic: boolean, allowedUsers?: string[]) {
-    const session = await getServerSession(authOptions);
-    const userId = session?.user?.id;
+    const actor = await getActor()
 
-    if (!userId) {
+    if (!actor.id) {
         return Error('Authentication required');
     }
 
-    // Check if user owns the folder
     const folder = await db.folder.findUnique({
         where: { id: folderId }
     });
 
-    if (!folder || folder.ownerId !== userId) {
+    if (!folder || !canManageOwned(actor, folder.ownerId, "FOLDER_UPDATE")) {
         return Error('Permission denied');
     }
 

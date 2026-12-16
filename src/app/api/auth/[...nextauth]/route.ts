@@ -51,10 +51,25 @@ export const authOptions = {
     strategy: "jwt"
   },
   callbacks: {
+    async jwt({ token, user }) {
+      if (user && "role" in user && user.role) {
+        token.role = user.role
+      } else if (!token.role && token.sub) {
+        const row = await db.user.findUnique({
+          where: { id: token.sub },
+          select: { role: true },
+        })
+        token.role = row?.role ?? "GUEST"
+      }
+      return token
+    },
     async session({ session, token }) {
       if (session.user) {
-        if (token.sub && session.user) {
+        if (token.sub) {
           session.user.id = token.sub;
+        }
+        if (token.role) {
+          session.user.role = token.role
         }
       }
       return session;

@@ -11,6 +11,8 @@ import { Clock, FolderIcon, Loader2 } from "lucide-react";
 // import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import Image from "next/image";
+import { canManageOwned, getActor } from "@/lib/access";
+import { VideoManage } from "@/components/video-manage";
 
 const getResolutionHeight = (resolution: string): number => {
     if (resolution.toLowerCase() === '4k') return 2160;
@@ -23,11 +25,15 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
 
     // Get current user session
     const session = await getServerSession(authOptions as any);
-    const userId = (session as any)?.user?.id;
+    const actor = await getActor();
+    const userId = actor.id ?? (session as any)?.user?.id;
 
     const video = await fetchVideoByIDWithAuth(+id, userId);
 
     if (!video) notFound()
+
+    const canUpdate = canManageOwned(actor, video.ownerId, "VIDEO_UPDATE")
+    const canDelete = canManageOwned(actor, video.ownerId, "VIDEO_DELETE")
 
     // Sort versions by resolution
     const sortedVersions = [...(video.versions || [])].sort(
@@ -132,6 +138,16 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
                     </Card>
 
                     {/* Video Permissions Card */}
+                    {(canUpdate || canDelete) && (
+                        <VideoManage
+                            videoId={video.id}
+                            title={video.title}
+                            description={video.description ?? ""}
+                            canUpdate={canUpdate}
+                            canDelete={canDelete}
+                        />
+                    )}
+
                     <VideoPermissions
                         videoId={video.id}
                         isPublic={video.isPublic}

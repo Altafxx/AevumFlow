@@ -19,6 +19,8 @@ import { useRouter } from 'next/navigation'
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
+import { useSession } from "next-auth/react";
+import { roleHasPermission } from "@/lib/permission-map";
 
 interface Folder {
     id: number;
@@ -37,6 +39,8 @@ export default function Upload() {
     const [allowedUsers, setAllowedUsers] = useState<string[]>([]);
     const [newUser, setNewUser] = useState<string>("");
     const router = useRouter();
+    const { data: session, status } = useSession();
+    const canUpload = roleHasPermission(session?.user?.role, "VIDEO_CREATE");
 
     const formSchema = z.object({
         title: z
@@ -165,6 +169,22 @@ export default function Upload() {
             submitFolder(input);
         }
     };
+
+    if (status === "loading") {
+        return (
+            <main className="flex min-h-screen items-center justify-center py-24">
+                <LoaderPinwheel className="animate-spin text-muted-foreground" />
+            </main>
+        )
+    }
+
+    if (!canUpload) {
+        return (
+            <main className="flex min-h-screen items-center justify-center py-24">
+                <p className="text-muted-foreground">You can view videos, but you cannot upload them.</p>
+            </main>
+        )
+    }
 
     return (
         <main className="flex flex-col min-h-screen place-items-center py-24">

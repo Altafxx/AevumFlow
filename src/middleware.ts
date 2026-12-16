@@ -1,6 +1,10 @@
 import { NextResponse, NextRequest } from 'next/server'
 import { getToken } from 'next-auth/jwt'
 
+function isStaffRole(role: unknown) {
+    return role === 'SUPER_ADMIN' || role === 'ADMIN'
+}
+
 export async function middleware(request: NextRequest) {
     const token = await getToken({ req: request })
     const { pathname, search } = request.nextUrl
@@ -12,9 +16,16 @@ export async function middleware(request: NextRequest) {
 
     if (isAuthPage) {
         if (token) {
+            if (isAdminLogin && !isStaffRole(token.role)) {
+                return NextResponse.redirect(new URL('/', request.url))
+            }
             return NextResponse.redirect(new URL(isAdminLogin ? '/admin' : '/', request.url))
         }
         return null
+    }
+
+    if (isAdminRoute && token && token.role && !isStaffRole(token.role)) {
+        return NextResponse.redirect(new URL('/', request.url))
     }
 
     if (!token) {

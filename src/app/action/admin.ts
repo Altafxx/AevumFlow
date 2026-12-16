@@ -1,9 +1,9 @@
 "use server"
 
-import { authOptions } from "@/app/api/auth/[...nextauth]/route"
 import type { AdminDirectory } from "@/components/admin/v1/types"
+import { getActor } from "@/lib/access"
 import { db } from "@/lib/db-client"
-import { getServerSession } from "next-auth"
+import { isStaffRole } from "@/lib/permission-map"
 import { redirect } from "next/navigation"
 
 function ownerLabel(owner: { name: string | null; email: string | null } | null) {
@@ -11,9 +11,12 @@ function ownerLabel(owner: { name: string | null; email: string | null } | null)
 }
 
 export async function fetchAdminDirectory(): Promise<AdminDirectory> {
-    const session = await getServerSession(authOptions)
-    if (!session?.user) {
+    const actor = await getActor()
+    if (!actor.id) {
         redirect("/admin/login?from=/admin")
+    }
+    if (!isStaffRole(actor.role)) {
+        redirect("/")
     }
 
     const [videos, folders, users] = await Promise.all([
@@ -38,6 +41,7 @@ export async function fetchAdminDirectory(): Promise<AdminDirectory> {
                 name: true,
                 email: true,
                 emailVerified: true,
+                role: true,
                 _count: { select: { videos: true, folders: true } },
             },
         }),
@@ -71,6 +75,7 @@ export async function fetchAdminDirectory(): Promise<AdminDirectory> {
             videoCount: user._count.videos,
             folderCount: user._count.folders,
             emailVerified: user.emailVerified != null,
+            role: user.role,
         })),
     }
 }

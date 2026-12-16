@@ -2,16 +2,19 @@
 
 import { db } from "@/lib/db-client";
 import { randomUUID } from "crypto";
-import { mkdir, writeFile } from "fs/promises";
+import { mkdir, rm, writeFile } from "fs/promises";
 import { revalidatePath } from "next/cache";
 import path, { join } from "path";
 import { initializeMinio } from "./minio";
 import { Worker } from 'worker_threads';
 import { tmpdir } from "os";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+import { canManageOwned, getActor, requirePermission } from "@/lib/access";
+import { roleHasPermission } from "@/lib/permission-map";
 
 export async function fetchVideos() {
+    const actor = await getActor()
+    if (!roleHasPermission(actor.role, "VIDEO_READ")) return []
+
     return await db.video.findMany({
         orderBy: {
             createdAt: 'desc'
@@ -24,15 +27,16 @@ export async function fetchVideos() {
 }
 
 export async function fetchPublicVideos() {
+    const actor = await getActor()
+    if (!roleHasPermission(actor.role, "VIDEO_READ")) return []
+
     return await db.video.findMany({
         where: {
             isPublic: true,
-            folder: {
-                OR: [
-                    { isPublic: true },
-                    { isPublic: null } // Handle null case for backwards compatibility
-                ]
-            }
+            OR: [
+                { folderID: null },
+                { folder: { isPublic: true } },
+            ],
         },
         orderBy: {
             createdAt: 'desc'
@@ -45,6 +49,9 @@ export async function fetchPublicVideos() {
 }
 
 export async function fetchUserVideos(userId: string) {
+    const actor = await getActor()
+    if (!roleHasPermission(actor.role, "VIDEO_READ")) return []
+
     return await db.video.findMany({
         where: {
             OR: [
@@ -79,6 +86,7 @@ export async function fetchVideoByID(id: number) {
 }
 
 export async function fetchVideoByIDWithAuth(id: number, userId?: string) {
+    const actor = await getActor()
     const video = await db.video.findUnique({
         where: { id },
         include: {
@@ -90,12 +98,17 @@ export async function fetchVideoByIDWithAuth(id: number, userId?: string) {
 
     if (!video) return null;
 
+    if (actor.role === "SUPER_ADMIN" || actor.role === "ADMIN") return video
+    if (!roleHasPermission(actor.role, "VIDEO_READ")) return null
+
+    const viewerId = actor.id ?? userId
+
     // Check if user has access to this video
     if (video.isPublic) {
         // If video is public, check folder permissions
         if (video.folder && !video.folder.isPublic) {
-            if (!userId) return null;
-            if (video.folder.ownerId !== userId && !isUserInAllowedList(video.folder.allowedUsers, userId)) {
+            if (!viewerId) return null;
+            if (video.folder.ownerId !== viewerId && !isUserInAllowedList(video.folder.allowedUsers, viewerId)) {
                 return null;
             }
         }
@@ -103,18 +116,18 @@ export async function fetchVideoByIDWithAuth(id: number, userId?: string) {
     }
 
     // Video is private, check permissions
-    if (!userId) return null;
+    if (!viewerId) return null;
 
     // Owner can always access
-    if (video.ownerId === userId) return video;
+    if (video.ownerId === viewerId) return video;
 
     // Check if user is in allowed list
-    if (isUserInAllowedList(video.allowedUsers, userId)) return video;
+    if (isUserInAllowedList(video.allowedUsers, viewerId)) return video;
 
     // Check folder permissions
     if (video.folder) {
-        if (video.folder.ownerId === userId) return video;
-        if (isUserInAllowedList(video.folder.allowedUsers, userId)) return video;
+        if (video.folder.ownerId === viewerId) return video;
+        if (isUserInAllowedList(video.folder.allowedUsers, viewerId)) return video;
     }
 
     return null;
@@ -130,20 +143,63 @@ function isUserInAllowedList(allowedUsers: string | null, userId: string): boole
     }
 }
 
-export async function updateVideoPermissions(videoId: number, isPublic: boolean, allowedUsers?: string[]) {
-    const session = await getServerSession(authOptions);
-    const userId = session?.user?.id;
+export async function updateVideoDetails(videoId: number, title: string, description?: string) {
+    const trimmedTitle = title.trim()
+    if (trimmedTitle.length < 2) return Error('Title must be at least 2 characters')
 
-    if (!userId) {
+    const actor = await getActor()
+    const video = await db.video.findUnique({ where: { id: videoId } })
+    if (!video || !canManageOwned(actor, video.ownerId, "VIDEO_UPDATE")) {
+        return Error('Permission denied')
+    }
+
+    const updated = await db.video.update({
+        where: { id: videoId },
+        data: {
+            title: trimmedTitle,
+            description: description?.trim() ? description.trim() : null,
+        },
+    })
+
+    revalidatePath('/')
+    revalidatePath(`/${videoId}`)
+    return { message: 'Video updated', video: updated }
+}
+
+export async function deleteVideo(videoId: number) {
+    const actor = await getActor()
+    const video = await db.video.findUnique({ where: { id: videoId } })
+    if (!video || !canManageOwned(actor, video.ownerId, "VIDEO_DELETE")) {
+        return Error('Permission denied')
+    }
+
+    await db.videoVersion.deleteMany({ where: { videoId } })
+    await db.video.delete({ where: { id: videoId } })
+
+    const stored = video.path.match(/^\/video\/(.+)\.json\/master\.m3u8$/)
+    if (stored?.[1]) {
+        await rm(join(process.cwd(), "data", "vod", stored[1]), { recursive: true, force: true }).catch(() => undefined)
+        await rm(join(process.cwd(), "data", "json", `${stored[1]}.json`), { force: true }).catch(() => undefined)
+    }
+
+    revalidatePath('/')
+    revalidatePath(`/${videoId}`)
+    return { message: 'Video deleted' }
+}
+
+export async function updateVideoPermissions(videoId: number, isPublic: boolean, allowedUsers?: string[]) {
+    const actor = await getActor()
+
+    if (!actor.id) {
         return Error('Authentication required');
     }
 
-    // Check if user owns the video
+    // Check if user owns the video, or is an admin with update permission
     const video = await db.video.findUnique({
         where: { id: videoId }
     });
 
-    if (!video || video.ownerId !== userId) {
+    if (!video || !canManageOwned(actor, video.ownerId, "VIDEO_UPDATE")) {
         return Error('Permission denied');
     }
 
@@ -167,9 +223,9 @@ export async function uploadVideo(title: string, file: File, description?: strin
     if (!file) return Error('No file provided');
     if (!title) return Error('No title provided');
 
-    // Get current user session
-    const session = await getServerSession(authOptions);
-    const ownerId = session?.user?.id;
+    const { actor, allowed } = await requirePermission("VIDEO_CREATE")
+    if (!allowed) return Error('You do not have permission to upload videos')
+    const ownerId = actor.id;
 
     await initializeMinio();
 

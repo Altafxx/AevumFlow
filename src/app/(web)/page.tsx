@@ -7,11 +7,13 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import Image from "next/image";
 
 import { Upload, PlayCircle, Clock, FolderIcon, Loader2 } from "lucide-react";
+import { roleHasPermission } from "@/lib/permission-map";
 
 export const revalidate = 300;
 export default async function Home() {
   // Get current user session
   const session = await getServerSession(authOptions as any);
+  const canUpload = roleHasPermission((session as any)?.user?.role, "VIDEO_CREATE");
 
   // Fetch videos based on authentication status
   const videos = (session as any)?.user?.id
@@ -30,12 +32,14 @@ export default async function Home() {
           A modern video hosting platform built with Next.js and NGINX. Upload, stream, and share your videos with ease.
         </p>
         <div className="flex items-center justify-center gap-4">
-          <Button asChild size="lg">
-            <Link href="/upload" className="flex items-center gap-2">
-              <Upload size={20} />
-              Upload Video
-            </Link>
-          </Button>
+          {canUpload && (
+            <Button asChild size="lg">
+              <Link href="/upload" className="flex items-center gap-2">
+                <Upload size={20} />
+                Upload Video
+              </Link>
+            </Button>
+          )}
           <Button variant="outline" size="lg" asChild>
             <Link href="#explore">
               Explore Videos
@@ -99,7 +103,9 @@ export default async function Home() {
               <Upload size={24} className="text-muted-foreground" />
             </div>
             <p className="text-lg font-medium">No videos found</p>
-            <p className="text-muted-foreground">Be the first to upload a video!</p>
+            <p className="text-muted-foreground">
+              {canUpload ? "Be the first to upload a video!" : "Videos you can view will show up here."}
+            </p>
           </div>
         )}
       </div>

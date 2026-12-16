@@ -1,3 +1,5 @@
+import type { Role } from "@/lib/permission-map"
+
 export type AdminVideo = {
     id: number
     title: string
@@ -27,6 +29,7 @@ export type AdminUser = {
     videoCount: number
     folderCount: number
     emailVerified: boolean
+    role: Role
 }
 
 export type AdminDirectory = {

@@ -78,6 +78,31 @@ model Session {
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  USER
+  GUEST
+}
+
+enum Permission {
+  VIDEO_CREATE
+  VIDEO_READ
+  VIDEO_UPDATE
+  VIDEO_DELETE
+  FOLDER_CREATE
+  FOLDER_READ
+  FOLDER_UPDATE
+  FOLDER_DELETE
+}
+
+model RolePermission {
+  role       Role
+  permission Permission
+
+  @@id([role, permission])
+}
+
 model User {
   id             String    @id @default(cuid())
   name           String?
@@ -85,6 +110,7 @@ model User {
   hashedPassword String? // Make sure this line exists
   emailVerified  DateTime?
   image          String?
+  role           Role      @default(GUEST)
   accounts       Account[]
   sessions       Session[]
   videos         Video[] // Videos owned by this user

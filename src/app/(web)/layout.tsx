@@ -3,6 +3,8 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "@/styles/globals.css";
 import Navbar from "@/components/v2/navbar";
 import Footer from "@/components/footer";
+import { hasSuperAdmin } from "@/lib/setup";
+import { redirect } from "next/navigation";
 
 //eslint-disable-next-line @typescript-eslint/no-unused-vars
 const geistSans = Geist({
@@ -21,11 +23,15 @@ export const metadata: Metadata = {
   description: "A simple VOD engine",
 };
 
-export default function WebLayout({
+export default async function WebLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  if (!(await hasSuperAdmin())) {
+    redirect("/setup");
+  }
+
   return (
     <>
       <Navbar />

@@ -5,7 +5,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from "@/components/ui/label";
 import { Plus, Folder as FolderIcon, Trash2, Loader2, Video } from "lucide-react";
 import { useEffect, useState } from "react";
-import { createFolder, fetchFoldersWithStats } from "@/app/action/folder";
+import { createFolder, deleteFolder, fetchFoldersWithStats } from "@/app/action/folder";
+import { useSession } from "next-auth/react";
+import { isStaffRole, roleHasPermission } from "@/lib/permission-map";
 import { toast } from "sonner";
 
 interface Folder {
@@ -14,12 +16,18 @@ interface Folder {
     path: string;
     createdAt: Date;
     videoCount: number;
+    ownerId: string | null;
 }
 
 export default function Folders() {
     const [folders, setFolders] = useState<Folder[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isDialogOpen, setIsDialogOpen] = useState(false);
+    const { data: session } = useSession();
+    const canCreate = roleHasPermission(session?.user?.role, "FOLDER_CREATE");
+    const canDelete = roleHasPermission(session?.user?.role, "FOLDER_DELETE");
+    const canDeleteFolder = (folder: Folder) =>
+        canDelete && (isStaffRole(session?.user?.role) || folder.ownerId === session?.user?.id);
 
     useEffect(() => {
         const getFolders = async () => {
@@ -68,7 +76,7 @@ export default function Folders() {
                         <h1 className="text-3xl font-bold">Folders</h1>
                         <p className="text-muted-foreground">Manage your video folders</p>
                     </div>
-                    <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                    {canCreate && <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
                         <DialogTrigger asChild>
                             <Button>
                                 <Plus className="mr-2 h-4 w-4" />
@@ -100,7 +108,7 @@ export default function Folders() {
                                 </Button>
                             </DialogFooter>
                         </DialogContent>
-                    </Dialog>
+                    </Dialog>}
                 </div>
 
                 {isLoading ? (
@@ -131,19 +139,30 @@ export default function Folders() {
                                             </div>
                                         </div>
                                     </div>
-                                    <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        className="opacity-0 group-hover:opacity-100 transition-opacity"
-                                    >
-                                        <Trash2 className="h-4 w-4 text-destructive" />
-                                    </Button>
+                                    {canDeleteFolder(folder) && (
+                                        <Button
+                                            variant="ghost"
+                                            size="icon"
+                                            className="opacity-0 group-hover:opacity-100 transition-opacity"
+                                            onClick={async () => {
+                                                const result = await deleteFolder(folder.id)
+                                                if (result instanceof Error) {
+                                                    toast.error(result.message)
+                                                    return
+                                                }
+                                                setFolders(folders.filter((item) => item.id !== folder.id))
+                                                toast.success(result.message)
+                                            }}
+                                        >
+                                            <Trash2 className="h-4 w-4 text-destructive" />
+                                        </Button>
+                                    )}
                                 </div>
                             </div>
                         ))}
                         {folders.length === 0 && (
                             <div className="col-span-full text-center py-12 text-muted-foreground">
-                                No folders found. Create one to get started.
+                                {canCreate ? "No folders found. Create one to get started." : "No folders found."}
                             </div>
                         )}
                     </div>
