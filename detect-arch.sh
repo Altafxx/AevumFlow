@@ -19,8 +19,14 @@ case $ARCH in
         ;;
 esac
 
-# Export the architecture
+# Export the architecture. Plain `docker compose up` already follows the
+# machine. These scripts pin it so `docker:up:arm` and `docker:up:amd` still work.
 export HOSTARCH
+if [ -n "${TARGETPLATFORM:-}" ]; then
+    export DOCKER_DEFAULT_PLATFORM="$TARGETPLATFORM"
+else
+    export DOCKER_DEFAULT_PLATFORM="linux/${HOSTARCH}"
+fi
 
 # Check if buildx is installed and set up
 if ! docker buildx ls | grep -q "mybuilder"; then

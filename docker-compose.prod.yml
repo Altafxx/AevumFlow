@@ -59,8 +59,7 @@ services:
         - minio
 
     minio:
-      image: minio/minio
-      platform: ${TARGETPLATFORM:-linux/${HOSTARCH:-amd64}}
+      image: pgsty/silo:latest
       ports:
         - "9000:9000"
         - "${MINIO_CONSOLE_PORT:-9001}:9001"

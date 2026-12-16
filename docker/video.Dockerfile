@@ -1,8 +1,9 @@
 # Specify platform-specific builder
-FROM --platform=$BUILDPLATFORM debian:11-slim AS builder
+FROM --platform=$BUILDPLATFORM debian:12-slim AS builder
 
 # Get architecture information
 ARG TARGETARCH
+ARG BUILDARCH
 ARG BUILDPLATFORM
 
 # Install common dependencies
@@ -31,7 +32,7 @@ RUN apt-get update && apt-get install -y \
     liblua5.1-0-dev
 
 # Install ARM-specific dependencies if building for ARM64
-RUN if [ "$TARGETARCH" = "arm64" ]; then \
+RUN if [ "$TARGETARCH" = "arm64" ] && [ "$BUILDARCH" != "arm64" ]; then \
         dpkg --add-architecture arm64 && \
         apt-get update && \
         apt-get install -y \
@@ -46,7 +47,7 @@ RUN if [ "$TARGETARCH" = "arm64" ]; then \
     fi
 
 # Verify cross-compiler installation
-RUN if [ "$TARGETARCH" = "arm64" ]; then \
+RUN if [ "$TARGETARCH" = "arm64" ] && [ "$BUILDARCH" != "arm64" ]; then \
         aarch64-linux-gnu-gcc --version; \
     fi
 
@@ -68,7 +69,7 @@ COPY docker/assets/nginx-1.27.4.tar.gz \
 # Extract and install LuaJIT with architecture-specific flags
 RUN tar xzf luajit2-2.1-20231117.tar.gz && \
     cd luajit2-2.1-20231117 && \
-    if [ "$TARGETARCH" = "arm64" ]; then \
+    if [ "$TARGETARCH" = "arm64" ] && [ "$BUILDARCH" != "arm64" ]; then \
         make HOST_CC="gcc" CROSS=aarch64-linux-gnu- TARGET_SYS=Linux CROSS_ROOT=/usr/aarch64-linux-gnu && \
         make install PREFIX=/usr/local CROSS=aarch64-linux-gnu- TARGET_SYS=Linux CROSS_ROOT=/usr/aarch64-linux-gnu; \
     else \
@@ -105,7 +106,7 @@ WORKDIR /tmp/nginx-1.27.4
 ENV LUAJIT_LIB=/usr/local/lib
 ENV LUAJIT_INC=/usr/local/include/luajit-2.1
 
-RUN if [ "$TARGETARCH" = "arm64" ]; then \
+RUN if [ "$TARGETARCH" = "arm64" ] && [ "$BUILDARCH" != "arm64" ]; then \
         export CC="aarch64-linux-gnu-gcc" && \
         export AR="aarch64-linux-gnu-ar" && \
         export LD="aarch64-linux-gnu-ld" && \
@@ -132,6 +133,28 @@ RUN if [ "$TARGETARCH" = "arm64" ]; then \
         --with-ld-opt="-L$CROSS_ROOT/lib" \
         --add-dynamic-module=../lua-nginx-module \
         --add-module=../nginx-vod-module-1.33; \
+    elif [ "$TARGETARCH" = "amd64" ] && [ "$BUILDARCH" = "arm64" ]; then \
+        echo "Cannot cross-compile the amd64 video image on an Apple Silicon builder." >&2 && \
+        echo "Run docker compose up without TARGETPLATFORM=linux/amd64." >&2 && \
+        exit 1; \
+    elif [ "$TARGETARCH" = "arm64" ]; then \
+        ./configure --prefix=/etc/nginx \
+        --conf-path=/etc/nginx/nginx.conf \
+        --error-log-path=/var/log/nginx/error.log \
+        --http-log-path=/var/log/nginx/access.log \
+        --pid-path=/var/run/nginx.pid \
+        --sbin-path=/usr/sbin/nginx \
+        --modules-path=/etc/nginx/modules \
+        --with-http_ssl_module \
+        --with-http_v2_module \
+        --with-http_stub_status_module \
+        --with-http_realip_module \
+        --with-file-aio \
+        --with-threads \
+        --with-stream \
+        --with-cc-opt="-O3" \
+        --add-dynamic-module=../lua-nginx-module \
+        --add-module=../nginx-vod-module-1.33; \
     else \
         ./configure --prefix=/etc/nginx \
         --conf-path=/etc/nginx/nginx.conf \
@@ -155,7 +178,7 @@ RUN if [ "$TARGETARCH" = "arm64" ]; then \
 RUN make -j$(nproc) && make install
 
 # Final stage
-FROM --platform=$TARGETPLATFORM debian:11-slim
+FROM debian:12-slim
 
 # Copy necessary files from builder
 COPY --from=builder /etc/nginx /etc/nginx
@@ -172,7 +195,7 @@ RUN apt-get update && \
     apt-get install -y \
     libpcre3 \
     zlib1g \
-    libssl1.1 \
+    libssl3 \
     ffmpeg \
     libaio1 \
     lua5.1 \

@@ -4,8 +4,6 @@ services:
       build:
         context: .
         dockerfile: docker/video.Dockerfile
-        platforms:
-          - ${TARGETPLATFORM:-linux/${HOSTARCH:-amd64}}
       environment:
         - LOCALHOST=${LOCALHOST:-false}
       deploy:
@@ -30,8 +28,6 @@ services:
       build:
         context: .
         dockerfile: docker/app.Dockerfile
-        platforms:
-          - ${TARGETPLATFORM:-linux/${HOSTARCH:-amd64}}
       command: npm run start
       environment:
         # Database
@@ -69,8 +65,7 @@ services:
         - minio
 
     minio:
-      image: minio/minio
-      platform: ${TARGETPLATFORM:-linux/${HOSTARCH:-amd64}}
+      image: pgsty/silo:latest
       ports:
         - "9000:9000"
         - "${MINIO_CONSOLE_PORT:-9001}:9001"
