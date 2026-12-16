@@ -20,6 +20,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { useSession } from "next-auth/react";
+import { ensurePlaceholderThumbnail } from "@/lib/draw-placeholder-thumbnail";
 import { roleHasPermission } from "@/lib/permission-map";
 
 interface Folder {
@@ -148,6 +149,12 @@ export default function Upload() {
         const { title, description, video, folder } = data;
 
         try {
+            try {
+                await ensurePlaceholderThumbnail();
+            } catch (error) {
+                console.error("Could not create the placeholder thumbnail", error);
+            }
+
             toast.promise(
                 uploadVideo(title, video[0], description, folder, isPublic, allowedUsers).then(() => router.refresh()),
                 {

@@ -15,6 +15,7 @@ import { canManageOwned, getActor } from "@/lib/access";
 import { VideoManage } from "@/components/video-manage";
 import { PlaybackUrl } from "@/components/playback-url";
 import { createPlaybackToken } from "@/lib/playback-token";
+import { placeholderThumbnailUrl } from "@/lib/placeholder-thumbnail-path";
 import { getSiteSettings } from "@/lib/site-settings";
 import { headers } from "next/headers";
 
@@ -101,9 +102,10 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
                         ) : (
                             <div className="aspect-video bg-card/50 backdrop-blur-sm relative">
                                 <Image
-                                    src={video.thumbnail ? `http://${process.env.MINIO_ENDPOINT}:${process.env.MINIO_PORT}${video.thumbnail}.webp` : "/thumbnail.webp"}
+                                    src={video.thumbnail ? `http://${process.env.MINIO_ENDPOINT}:${process.env.MINIO_PORT}${video.thumbnail}.webp` : placeholderThumbnailUrl}
                                     alt={video?.title}
                                     fill
+                                    unoptimized={!video.thumbnail}
                                     className="object-cover"
                                 />
                                 <div className="absolute inset-0 bg-black/60 flex items-center justify-center">

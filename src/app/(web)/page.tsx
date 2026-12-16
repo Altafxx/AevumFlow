@@ -8,6 +8,7 @@ import { authOptions } from "@/lib/auth-options";
 import { Upload } from "lucide-react";
 import { roleHasPermission } from "@/lib/permission-map";
 import { getSiteSettings } from "@/lib/site-settings";
+import { placeholderThumbnailUrl } from "@/lib/placeholder-thumbnail-path";
 import { hoverMediaAvailable } from "@/lib/video-preview-files";
 import type { HomeHoverPreview } from "@/lib/hover-preview";
 
@@ -77,7 +78,7 @@ export default async function Home() {
               title={video.title}
               description={video.description}
               createdLabel={new Date(video.createdAt).toLocaleString()}
-              thumbnailSrc={video.thumbnail ? `http://${process.env.MINIO_ENDPOINT}:${process.env.MINIO_PORT}` + video.thumbnail + ".webp" : "/thumbnail.webp"}
+              thumbnailSrc={video.thumbnail ? `http://${process.env.MINIO_ENDPOINT}:${process.env.MINIO_PORT}` + video.thumbnail + ".webp" : placeholderThumbnailUrl}
               isProcessing={video.isProcessing}
               isReady={video.isReady}
               folderName={video.folder?.name ?? null}

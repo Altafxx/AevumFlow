@@ -1,0 +1,27 @@
+"use server"
+
+import { requirePermission } from "@/lib/access"
+import { storePlaceholderThumbnail, placeholderThumbnailExists } from "@/lib/placeholder-thumbnail"
+import { hasSuperAdmin } from "@/lib/setup"
+
+export async function savePlaceholderThumbnail(formData: FormData) {
+    const setupOpen = !(await hasSuperAdmin())
+    if (!setupOpen) {
+        const { allowed } = await requirePermission("VIDEO_CREATE")
+        if (!allowed) return { error: "You do not have permission to create the placeholder thumbnail" }
+        if (await placeholderThumbnailExists()) return { ok: true as const }
+    }
+
+    const file = formData.get("thumbnail")
+    if (!(file instanceof File)) return { error: "Missing thumbnail" }
+    if (file.size <= 0 || file.size > 1_500_000) return { error: "Thumbnail file is invalid" }
+
+    try {
+        await storePlaceholderThumbnail(Buffer.from(await file.arrayBuffer()), setupOpen)
+    } catch (error) {
+        console.error("Could not store the placeholder thumbnail", error)
+        return { error: "Could not store the placeholder thumbnail" }
+    }
+
+    return { ok: true as const }
+}

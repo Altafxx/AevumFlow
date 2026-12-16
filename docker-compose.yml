@@ -69,6 +69,7 @@ services:
         - ./data/json:/app/data/json
         - ./data/vod:/app/data/vod
         - ./data/previews:/app/data/previews
+        - ./data/placeholder:/app/data/placeholder
         - ./src:/app/src
         - ./prisma:/app/prisma
         - ./data/sqlite:/data/sqlite

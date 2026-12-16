@@ -18,6 +18,6 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
         /* eslint-disable @typescript-eslint/no-unused-vars */
     } catch (_) {
-        redirect('/thumbnail.webp');
+        redirect("/placeholder/thumbnail");
     }
 }

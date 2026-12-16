@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label"
 import { Progress } from "@/components/ui/progress"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
+import { createPlaceholderThumbnail } from "@/lib/draw-placeholder-thumbnail"
 import { HOME_HOVER_OPTIONS, isHomeHoverPreview, type HomeHoverPreview } from "@/lib/hover-preview"
 import { useRouter } from "next/navigation"
 import { useState, type FormEvent } from "react"
@@ -132,6 +133,11 @@ export function SetupForm({
 
         try {
             setIsSubmitting(true)
+            try {
+                await createPlaceholderThumbnail()
+            } catch (error) {
+                console.error("Could not create the placeholder thumbnail", error)
+            }
             const result = await createInitialAdmin({
                 email,
                 password,
