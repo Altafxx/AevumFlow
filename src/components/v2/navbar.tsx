@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Upload, Home, FolderIcon, Shield } from "lucide-react";
+import { Upload, Home, FolderIcon, Shield, BarChart3 } from "lucide-react";
 import { AuthStatus } from "@/components/auth-status";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useSession } from "next-auth/react";
@@ -43,6 +43,14 @@ export default function NavbarV2() {
                                 <Link href="/admin" className="flex items-center gap-2">
                                     <Shield size={18} />
                                     <span className="hidden sm:inline">Admin</span>
+                                </Link>
+                            </Button>
+                        )}
+                        {canOpenAdmin && (
+                            <Button asChild variant="ghost" size="sm">
+                                <Link href="/admin/statistics" className="flex items-center gap-2">
+                                    <BarChart3 size={18} />
+                                    <span className="hidden sm:inline">Statistics</span>
                                 </Link>
                             </Button>
                         )}

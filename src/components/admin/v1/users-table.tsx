@@ -1,7 +1,7 @@
 import { Users } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { formatRole } from "@/lib/permission-map"
-import { displayName, formatBytes } from "./format"
+import { displayName } from "./format"
 import { ResourceTableV1 } from "./resource-table"
 import type { AdminUser } from "./types"
 
@@ -37,12 +37,6 @@ export function UsersTableV1({ users }: { users: AdminUser[] }) {
                     id: "folders",
                     header: "Folders",
                     cell: (user) => user.folderCount,
-                },
-                {
-                    id: "storage",
-                    header: "Storage",
-                    className: "whitespace-nowrap",
-                    cell: (user) => formatBytes(user.storageBytes),
                 },
                 {
                     id: "role",

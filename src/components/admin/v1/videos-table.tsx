@@ -2,7 +2,7 @@ import Link from "next/link"
 import { Video } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { AccessBadgeV1, VideoStatusBadgeV1 } from "./badges"
-import { displayName, formatBytes, formatCreatedAt } from "./format"
+import { displayName, formatCreatedAt } from "./format"
 import { ResourceTableV1 } from "./resource-table"
 import type { AdminVideo } from "./types"
 
@@ -46,17 +46,6 @@ export function VideosTableV1({ videos }: { videos: AdminVideo[] }) {
                     id: "owner",
                     header: "Owner",
                     cell: (video) => displayName(video.ownerName),
-                },
-                {
-                    id: "views",
-                    header: "Views",
-                    cell: (video) => video.viewCount.toLocaleString(),
-                },
-                {
-                    id: "storage",
-                    header: "Storage",
-                    className: "whitespace-nowrap",
-                    cell: (video) => formatBytes(video.storageBytes),
                 },
                 {
                     id: "access",

@@ -1,6 +1,6 @@
 import { Folder } from "lucide-react"
 import { AccessBadgeV1 } from "./badges"
-import { displayName, formatBytes, formatCreatedAt } from "./format"
+import { displayName, formatCreatedAt } from "./format"
 import { ResourceTableV1 } from "./resource-table"
 import type { AdminFolder } from "./types"
 
@@ -43,12 +43,6 @@ export function FoldersTableV1({ folders }: { folders: AdminFolder[] }) {
                     id: "videos",
                     header: "Videos",
                     cell: (folder) => folder.videoCount,
-                },
-                {
-                    id: "storage",
-                    header: "Storage",
-                    className: "whitespace-nowrap",
-                    cell: (folder) => formatBytes(folder.storageBytes),
                 },
                 {
                     id: "added",
