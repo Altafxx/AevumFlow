@@ -42,6 +42,8 @@ export const config = {
     matcher: [
         '/upload/:path*',
         '/folders/:path*',
+        '/api-keys',
+        '/api-keys/:path*',
         '/login',
         '/register',
         '/admin',

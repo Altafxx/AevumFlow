@@ -1,7 +1,7 @@
 import { fetchVideoByIDWithAuth } from "@/app/action/video";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
-import VideoWrapper from "@/components/video-wrapper";
+import { VideoPlayerSlot } from "@/components/video-player-slot";
 import VideoPermissions from "@/components/video-permissions";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 // import { CardFooter } from "@/components/ui/card";
@@ -13,12 +13,37 @@ import Link from "next/link";
 import Image from "next/image";
 import { canManageOwned, getActor } from "@/lib/access";
 import { VideoManage } from "@/components/video-manage";
+import { PlaybackUrl } from "@/components/playback-url";
+import { headers } from "next/headers";
 
 const getResolutionHeight = (resolution: string): number => {
     if (resolution.toLowerCase() === '4k') return 2160;
     if (resolution.toLowerCase() === '2k') return 1440;
     return parseInt(resolution.toLowerCase().replace('p', ''));
 };
+
+async function playbackUrl(path: string) {
+    const headerStore = await headers()
+    const requestHost = headerStore.get("x-forwarded-host") ?? headerStore.get("host") ?? ""
+    const forwardedProto = headerStore.get("x-forwarded-proto")?.split(",")[0]?.trim()
+    const proto = forwardedProto || (process.env.LOCALHOST === "true" ? "http" : "https")
+    const configured = (process.env.NEXTAUTH_URL?.trim() || "http://localhost:3000").replace(/\/+$/, "")
+
+    // The proxy forwards the hostname without a port. Keep the port from the site URL.
+    let host = requestHost
+    try {
+        const configuredUrl = new URL(configured)
+        const hostname = requestHost.split(":")[0]
+        if (hostname === configuredUrl.hostname && !requestHost.includes(":") && configuredUrl.port) {
+            host = `${hostname}:${configuredUrl.port}`
+        }
+    } catch {
+        host = requestHost
+    }
+
+    const origin = host ? `${proto}://${host}` : configured
+    return `${origin}${path.startsWith("/") ? path : `/${path}`}`
+}
 
 export default async function VideoByID({ params }: { params: Promise<{ id: string }> }) {
     const { id } = await params;
@@ -46,6 +71,8 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
         .map(v => getResolutionHeight(v.resolution))
         .sort((a, b) => b - a); // Sort in descending order
 
+    const streamUrl = video.path ? await playbackUrl(video.path) : null
+
     return (
         <main className="flex flex-col min-h-screen py-24 px-4 space-y-8">
             <div className="max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -53,7 +80,7 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
                     {/* Video Player Section */}
                     <div className="rounded-xl overflow-hidden bg-card/50 backdrop-blur-sm border">
                         {video?.path && !video.isProcessing ? (
-                            <VideoWrapper src={video.path} title={video.title} availableResolutions={availableResolutions} />
+                            <VideoPlayerSlot src={video.path} title={video.title} availableResolutions={availableResolutions} />
                         ) : (
                             <div className="aspect-video bg-card/50 backdrop-blur-sm relative">
                                 <Image
@@ -103,6 +130,7 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
                             <p className="text-muted-foreground whitespace-pre-wrap">
                                 {video?.description || "No description provided."}
                             </p>
+                            {streamUrl && <PlaybackUrl url={streamUrl} />}
                             {/* <div className="flex items-center gap-3">
                                 <Button variant="secondary" size="sm" className="gap-2">
                                     <Heart size={16} />
