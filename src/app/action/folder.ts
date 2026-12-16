@@ -1,5 +1,6 @@
 "use server"
 import { db } from "@/lib/db-client";
+import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { mkdir } from "fs/promises";
 import { join } from "path";
@@ -100,7 +101,7 @@ export async function createFolder(name: string, isPublic: boolean = true, allow
         return Error('Failed to create folder structure');
     }
 
-    const folderData: any = {
+    const folderData: Prisma.FolderUncheckedCreateInput = {
         name,
         path,
         isPublic
@@ -192,7 +193,7 @@ export async function updateFolderPermissions(folderId: number, isPublic: boolea
         return Error('Permission denied');
     }
 
-    const updateData: any = { isPublic };
+    const updateData: Prisma.FolderUncheckedUpdateInput = { isPublic };
     if (allowedUsers && allowedUsers.length > 0) {
         updateData.allowedUsers = JSON.stringify(allowedUsers);
     } else {

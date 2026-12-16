@@ -62,7 +62,7 @@ export default function VideoPermissions({ videoId, isPublic, allowedUsers = [],
             } else {
                 toast.success("Video permissions updated successfully");
             }
-        } catch (error) {
+        } catch {
             toast.error("Failed to update permissions");
         } finally {
             setIsLoading(false);

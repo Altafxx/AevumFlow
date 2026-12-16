@@ -1,6 +1,6 @@
 import { fetchVideoByIDWithAuth } from "@/app/action/video";
 import { getServerSession } from "next-auth";
-import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+import { authOptions } from "@/lib/auth-options";
 import VideoWrapper from "@/components/video-wrapper";
 import VideoPermissions from "@/components/video-permissions";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -24,9 +24,9 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
     const { id } = await params;
 
     // Get current user session
-    const session = await getServerSession(authOptions as any);
+    const session = await getServerSession(authOptions);
     const actor = await getActor();
-    const userId = actor.id ?? (session as any)?.user?.id;
+    const userId = actor.id ?? session?.user?.id;
 
     const video = await fetchVideoByIDWithAuth(+id, userId);
 

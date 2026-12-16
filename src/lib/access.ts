@@ -1,4 +1,4 @@
-import { authOptions } from "@/app/api/auth/[...nextauth]/route"
+import { authOptions } from "@/lib/auth-options"
 import { db } from "@/lib/db-client"
 import { isStaffRole, roleHasPermission, type Permission, type Role } from "@/lib/permission-map"
 import { getServerSession } from "next-auth"
@@ -9,7 +9,7 @@ export type Actor = {
 }
 
 export async function getActor(): Promise<Actor> {
-    const session = await getServerSession(authOptions as any)
+    const session = await getServerSession(authOptions)
     const id = session?.user?.id ?? null
 
     if (!id) return { id: null, role: "GUEST" }

@@ -1,6 +1,7 @@
 "use server"
 
 import { db } from "@/lib/db-client";
+import { Prisma } from "@prisma/client";
 import { randomUUID } from "crypto";
 import { mkdir, rm, writeFile } from "fs/promises";
 import { revalidatePath } from "next/cache";
@@ -203,7 +204,7 @@ export async function updateVideoPermissions(videoId: number, isPublic: boolean,
         return Error('Permission denied');
     }
 
-    const updateData: any = { isPublic };
+    const updateData: Prisma.VideoUncheckedUpdateInput = { isPublic };
     if (allowedUsers && allowedUsers.length > 0) {
         updateData.allowedUsers = JSON.stringify(allowedUsers);
     } else {

@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { fetchPublicVideos, fetchUserVideos } from "../action/video";
 import { getServerSession } from "next-auth";
-import { authOptions } from "../api/auth/[...nextauth]/route";
+import { authOptions } from "@/lib/auth-options";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import Image from "next/image";
 
@@ -12,12 +12,12 @@ import { roleHasPermission } from "@/lib/permission-map";
 export const revalidate = 300;
 export default async function Home() {
   // Get current user session
-  const session = await getServerSession(authOptions as any);
-  const canUpload = roleHasPermission((session as any)?.user?.role, "VIDEO_CREATE");
+  const session = await getServerSession(authOptions);
+  const canUpload = roleHasPermission(session?.user?.role, "VIDEO_CREATE");
 
   // Fetch videos based on authentication status
-  const videos = (session as any)?.user?.id
-    ? await fetchUserVideos((session as any).user.id)
+  const videos = session?.user?.id
+    ? await fetchUserVideos(session.user.id)
     : await fetchPublicVideos();
 
   return (
@@ -49,7 +49,7 @@ export default async function Home() {
       </div>
 
       <div id="explore" className="max-w-7xl w-full py-8 mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {videos && videos.map((video: any) => (
+        {videos && videos.map((video) => (
           <Link href={`/${video?.id}`} key={video?.id} className="group">
             <Card className="h-full overflow-hidden border bg-card/50 backdrop-blur-sm hover:bg-card/80 transition-all duration-300">
               <CardHeader className="relative p-0">

@@ -21,13 +21,11 @@ export async function GET(request: NextRequest) {
         const videoFileName = videoPathMatch[1];
         
         // Handle folder structure in path
-        let folderPath = '';
         let fileName = videoFileName;
-        
+
         if (videoFileName.includes('/')) {
             const pathParts = videoFileName.split('/');
             fileName = pathParts.pop() || '';
-            folderPath = pathParts.join('/');
         }
 
         // Find the video in database
@@ -96,7 +94,11 @@ export async function GET(request: NextRequest) {
     }
 }
 
-async function checkFolderAccess(request: NextRequest, folder: any) {
+async function checkFolderAccess(request: NextRequest, folder: {
+    isPublic: boolean
+    ownerId: string | null
+    allowedUsers: string | null
+}) {
     // If folder is public, grant access
     if (folder.isPublic) {
         return NextResponse.json({ access: 'granted' }, { status: 200 });
