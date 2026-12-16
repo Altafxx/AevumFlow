@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "@/styles/globals.css";
-import Navbar from "@/components/navbar";
+import Navbar from "@/components/v2/navbar";
 import Footer from "@/components/footer";
 
 //eslint-disable-next-line @typescript-eslint/no-unused-vars

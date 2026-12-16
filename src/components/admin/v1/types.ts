@@ -1,0 +1,36 @@
+export type AdminVideo = {
+    id: number
+    title: string
+    filename: string
+    isPublic: boolean
+    isProcessing: boolean
+    isReady: boolean
+    createdAt: string
+    folderName: string | null
+    ownerName: string | null
+}
+
+export type AdminFolder = {
+    id: number
+    name: string
+    path: string
+    isPublic: boolean
+    createdAt: string
+    videoCount: number
+    ownerName: string | null
+}
+
+export type AdminUser = {
+    id: string
+    name: string | null
+    email: string | null
+    videoCount: number
+    folderCount: number
+    emailVerified: boolean
+}
+
+export type AdminDirectory = {
+    videos: AdminVideo[]
+    folders: AdminFolder[]
+    users: AdminUser[]
+}

@@ -3,25 +3,27 @@ import { getToken } from 'next-auth/jwt'
 
 export async function middleware(request: NextRequest) {
     const token = await getToken({ req: request })
-    const isAuthPage = request.nextUrl.pathname.startsWith('/login') ||
-        request.nextUrl.pathname.startsWith('/register')
+    const { pathname, search } = request.nextUrl
+    const isAdminLogin = pathname === '/admin/login' || pathname.startsWith('/admin/login/')
+    const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/')
+    const isAuthPage = pathname.startsWith('/login') ||
+        pathname.startsWith('/register') ||
+        isAdminLogin
 
     if (isAuthPage) {
         if (token) {
-            return NextResponse.redirect(new URL('/', request.url))
+            return NextResponse.redirect(new URL(isAdminLogin ? '/admin' : '/', request.url))
         }
         return null
     }
 
     if (!token) {
-        let from = request.nextUrl.pathname;
-        if (request.nextUrl.search) {
-            from += request.nextUrl.search;
-        }
+        const from = `${pathname}${search}`
+        const loginPath = isAdminRoute
+            ? `/admin/login?from=${encodeURIComponent(from)}`
+            : `/login?from=${encodeURIComponent(from)}`
 
-        return NextResponse.redirect(
-            new URL(`/login?from=${encodeURIComponent(from)}`, request.url)
-        );
+        return NextResponse.redirect(new URL(loginPath, request.url))
     }
 }
 
@@ -31,6 +33,7 @@ export const config = {
         '/folders/:path*',
         '/login',
         '/register',
-        '/admin/:path*'  // Add admin routes if needed
+        '/admin',
+        '/admin/:path*',
     ]
 }
