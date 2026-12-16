@@ -3,8 +3,9 @@ import { AccessBadgeV1 } from "./badges"
 import { displayName, formatCreatedAt } from "./format"
 import { ResourceTableV1 } from "./resource-table"
 import type { AdminFolder } from "./types"
+import { FolderEditDialog } from "./folder-edit-dialog"
 
-export function FoldersTableV1({ folders }: { folders: AdminFolder[] }) {
+export function FoldersTableV1({ folders, canManage }: { folders: AdminFolder[]; canManage: boolean }) {
     return (
         <ResourceTableV1
             rows={folders}
@@ -50,6 +51,13 @@ export function FoldersTableV1({ folders }: { folders: AdminFolder[] }) {
                     className: "whitespace-nowrap",
                     cell: (folder) => formatCreatedAt(folder.createdAt),
                 },
+                ...(canManage
+                    ? [{
+                        id: "edit",
+                        header: "",
+                        cell: (folder: AdminFolder) => <FolderEditDialog folder={folder} />,
+                    }]
+                    : []),
             ]}
         />
     )

@@ -7,6 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { FoldersTableV1 } from "./folders-table"
 import { SummaryCardsV1 } from "./summary-cards"
 import type { AdminDirectory } from "./types"
+import { isSuperAdminRole, type Role } from "@/lib/permission-map"
 import { UsersTableV1 } from "./users-table"
 import { VideosTableV1 } from "./videos-table"
 import { SiteSettingsForm } from "./settings-form"
@@ -16,17 +17,20 @@ import type { SmtpAdminView } from "@/lib/smtp"
 
 export function AdminPanelV1({
     directory,
+    actorRole,
     requireEmailVerification,
     requireApiKeyForPublic,
     homeHoverPreview,
     smtp,
 }: {
     directory: AdminDirectory
+    actorRole: Role
     requireEmailVerification: boolean
     requireApiKeyForPublic: boolean
     homeHoverPreview: HomeHoverPreview
     smtp: SmtpAdminView
 }) {
+    const canManage = isSuperAdminRole(actorRole)
     return (
         <div className="flex flex-col gap-8 py-16">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -65,10 +69,14 @@ export function AdminPanelV1({
                     <Card>
                         <CardHeader>
                             <CardTitle>Videos</CardTitle>
-                            <CardDescription>Every upload, including ones still processing.</CardDescription>
+                            <CardDescription>
+                                {canManage
+                                    ? "You can edit the title, description, and access of any video."
+                                    : "Every upload, including ones still processing."}
+                            </CardDescription>
                         </CardHeader>
                         <CardContent>
-                            <VideosTableV1 videos={directory.videos} />
+                            <VideosTableV1 videos={directory.videos} canManage={canManage} />
                         </CardContent>
                     </Card>
                 </TabsContent>
@@ -77,10 +85,14 @@ export function AdminPanelV1({
                     <Card>
                         <CardHeader>
                             <CardTitle>Folders</CardTitle>
-                            <CardDescription>Folders used to group uploads.</CardDescription>
+                            <CardDescription>
+                                {canManage
+                                    ? "You can rename a folder and change whether it is public."
+                                    : "Folders used to group uploads."}
+                            </CardDescription>
                         </CardHeader>
                         <CardContent>
-                            <FoldersTableV1 folders={directory.folders} />
+                            <FoldersTableV1 folders={directory.folders} canManage={canManage} />
                         </CardContent>
                     </Card>
                 </TabsContent>
@@ -89,10 +101,14 @@ export function AdminPanelV1({
                     <Card>
                         <CardHeader>
                             <CardTitle>Users</CardTitle>
-                            <CardDescription>Registered accounts. Passwords are not shown.</CardDescription>
+                            <CardDescription>
+                                {canManage
+                                    ? "You can edit any account. Promoting someone to super admin demotes you to admin. There is only one super admin."
+                                    : "You can change a guest or user to guest, user, or admin. Passwords are not shown."}
+                            </CardDescription>
                         </CardHeader>
                         <CardContent>
-                            <UsersTableV1 users={directory.users} />
+                            <UsersTableV1 users={directory.users} actorRole={actorRole} />
                         </CardContent>
                     </Card>
                 </TabsContent>

@@ -8,7 +8,7 @@ export const metadata = {
 }
 
 export default async function StatisticsPage() {
-    const stats = await fetchUsageStatistics()
+    const usage = await fetchUsageStatistics()
 
-    return <StatisticsPanelV1 stats={stats} />
+    return <StatisticsPanelV1 stats={usage.stats} actorRole={usage.actorRole} />
 }

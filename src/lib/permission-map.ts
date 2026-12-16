@@ -36,8 +36,35 @@ export function roleHasPermission(role: Role | null | undefined, permission: Per
     return ROLE_PERMISSIONS[effective].includes(permission)
 }
 
+const ROLE_RANK: Record<Role, number> = {
+    GUEST: 0,
+    USER: 1,
+    ADMIN: 2,
+    SUPER_ADMIN: 3,
+}
+
+export function isRole(value: string): value is Role {
+    return (ROLES as readonly string[]).includes(value)
+}
+
 export function isStaffRole(role: Role | null | undefined) {
     return role === "SUPER_ADMIN" || role === "ADMIN"
+}
+
+export function isSuperAdminRole(role: Role | null | undefined) {
+    return role === "SUPER_ADMIN"
+}
+
+export function rolesUpTo(role: Role): Role[] {
+    const ceiling = ROLE_RANK[role]
+    return [...ROLES].sort((left, right) => ROLE_RANK[left] - ROLE_RANK[right]).filter((item) => ROLE_RANK[item] <= ceiling)
+}
+
+/** A staff account can set a lower account to any role up to and including their own. */
+export function canChangeUserRole(actorRole: Role, targetRole: Role, nextRole: Role) {
+    if (!isStaffRole(actorRole)) return false
+    if (ROLE_RANK[targetRole] >= ROLE_RANK[actorRole]) return false
+    return ROLE_RANK[nextRole] <= ROLE_RANK[actorRole]
 }
 
 export function formatRole(role: Role | null | undefined) {

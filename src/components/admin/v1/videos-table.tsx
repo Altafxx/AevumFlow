@@ -5,8 +5,9 @@ import { AccessBadgeV1, VideoStatusBadgeV1 } from "./badges"
 import { displayName, formatCreatedAt } from "./format"
 import { ResourceTableV1 } from "./resource-table"
 import type { AdminVideo } from "./types"
+import { VideoEditDialog } from "./video-edit-dialog"
 
-export function VideosTableV1({ videos }: { videos: AdminVideo[] }) {
+export function VideosTableV1({ videos, canManage }: { videos: AdminVideo[]; canManage: boolean }) {
     return (
         <ResourceTableV1
             rows={videos}
@@ -68,6 +69,13 @@ export function VideosTableV1({ videos }: { videos: AdminVideo[] }) {
                     className: "whitespace-nowrap",
                     cell: (video) => formatCreatedAt(video.createdAt),
                 },
+                ...(canManage
+                    ? [{
+                        id: "edit",
+                        header: "",
+                        cell: (video: AdminVideo) => <VideoEditDialog video={video} />,
+                    }]
+                    : []),
             ]}
         />
     )

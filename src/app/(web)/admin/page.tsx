@@ -10,7 +10,7 @@ export const metadata = {
 }
 
 export default async function AdminPage() {
-    const [directory, settings, smtp] = await Promise.all([
+    const [admin, settings, smtp] = await Promise.all([
         fetchAdminDirectory(),
         getSiteSettings(),
         getSmtpAdminView(),
@@ -18,7 +18,8 @@ export default async function AdminPage() {
 
     return (
         <AdminPanelV1
-            directory={directory}
+            directory={admin.directory}
+            actorRole={admin.actorRole}
             requireEmailVerification={settings.requireEmailVerification}
             requireApiKeyForPublic={settings.requireApiKeyForPublic}
             homeHoverPreview={settings.homeHoverPreview}

@@ -1,11 +1,15 @@
 "use server"
 
+import { readdir, readFile, rename, stat, writeFile } from "fs/promises"
+import { join } from "path"
+import { revalidatePath } from "next/cache"
+import { redirect } from "next/navigation"
 import type { AdminDirectory, UsageStatistics } from "@/components/admin/v1/types"
 import { getActor } from "@/lib/access"
 import { db } from "@/lib/db-client"
-import { isStaffRole } from "@/lib/permission-map"
+import { isStaffRole, isSuperAdminRole, type Role } from "@/lib/permission-map"
+import { changeUserRole, parseRole } from "@/lib/role-change"
 import { videoStorageMap } from "@/lib/storage-usage"
-import { redirect } from "next/navigation"
 
 function ownerLabel(owner: { name: string | null; email: string | null } | null) {
     return owner?.name || owner?.email || null
@@ -19,10 +23,17 @@ async function requireStaff(from: string) {
     if (!isStaffRole(actor.role)) {
         redirect("/")
     }
+    return { id: actor.id, role: actor.role }
 }
 
-export async function fetchAdminDirectory(): Promise<AdminDirectory> {
-    await requireStaff("/admin")
+async function requireSuperAdmin() {
+    const actor = await getActor()
+    if (!actor.id || !isSuperAdminRole(actor.role)) return null
+    return { id: actor.id, role: actor.role }
+}
+
+export async function fetchAdminDirectory(): Promise<{ directory: AdminDirectory; actorRole: Role }> {
+    const actor = await requireStaff("/admin")
 
     const [videos, folders, users] = await Promise.all([
         db.video.findMany({
@@ -53,9 +64,12 @@ export async function fetchAdminDirectory(): Promise<AdminDirectory> {
     ])
 
     return {
+        actorRole: actor.role,
+        directory: {
         videos: videos.map((video) => ({
             id: video.id,
             title: video.title,
+            description: video.description,
             filename: video.filename,
             isPublic: video.isPublic,
             isProcessing: video.isProcessing,
@@ -82,11 +96,12 @@ export async function fetchAdminDirectory(): Promise<AdminDirectory> {
             emailVerified: user.emailVerified != null,
             role: user.role,
         })),
+        },
     }
 }
 
-export async function fetchUsageStatistics(): Promise<UsageStatistics> {
-    await requireStaff("/admin/statistics")
+export async function fetchUsageStatistics(): Promise<{ stats: UsageStatistics; actorRole: Role }> {
+    const actor = await requireStaff("/admin/statistics")
 
     const [videos, folders, users, apiKeys] = await Promise.all([
         db.video.findMany({
@@ -135,7 +150,7 @@ export async function fetchUsageStatistics(): Promise<UsageStatistics> {
         }
     }
 
-    return {
+    const stats = {
         videos: videos
             .map((video) => ({
                 id: video.id,
@@ -176,4 +191,215 @@ export async function fetchUsageStatistics(): Promise<UsageStatistics> {
             }))
             .sort((a, b) => b.useCount - a.useCount),
     }
+
+    return { actorRole: actor.role, stats }
+}
+
+function folderSlug(name: string) {
+    const slug = name.trim().replaceAll(" ", "-").toLowerCase()
+    if (!slug || slug.length > 80 || /[^a-z0-9-]/.test(slug) || slug.startsWith("-") || slug.endsWith("-")) {
+        return null
+    }
+    return slug
+}
+
+async function pathExists(path: string) {
+    try {
+        await stat(path)
+        return true
+    } catch {
+        return false
+    }
+}
+
+async function moveFolderDir(from: string, to: string) {
+    if (!(await pathExists(from))) return "missing" as const
+    if (await pathExists(to)) return "taken" as const
+    await rename(from, to)
+    return "moved" as const
+}
+
+async function rewriteManifests(directory: string, oldSlug: string, newSlug: string) {
+    let names: string[]
+    try {
+        names = await readdir(directory)
+    } catch {
+        return
+    }
+    for (const name of names) {
+        if (!name.endsWith(".json")) continue
+        const file = join(directory, name)
+        const text = await readFile(file, "utf8")
+        const next = text.split(`/${oldSlug}/`).join(`/${newSlug}/`)
+        if (next !== text) await writeFile(file, next)
+    }
+}
+
+export async function updateUserRole(userId: string, role: string) {
+    const actor = await getActor()
+    if (!actor.id || !isStaffRole(actor.role)) return { error: "Permission denied" }
+    const nextRole = parseRole(role)
+    if (!nextRole) return { error: "Unknown role" }
+
+    const result = await changeUserRole({ actorId: actor.id, userId, nextRole })
+    if ("ok" in result) revalidatePath("/admin")
+    return result
+}
+
+export async function updateUserProfile(userId: string, name: string, email: string) {
+    const actor = await requireSuperAdmin()
+    if (!actor) return { error: "Only the super admin can change account details" }
+
+    const nextName = name.trim()
+    const nextEmail = email.trim().toLowerCase()
+    if (nextName.length < 1 || nextName.length > 80) return { error: "Name must be 1 to 80 characters" }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextEmail)) return { error: "Enter a valid email" }
+
+    try {
+        await db.user.update({
+            where: { id: userId },
+            data: { name: nextName, email: nextEmail },
+        })
+    } catch (error) {
+        console.error("Could not update account", error)
+        return { error: "That email is already used, or the account was not found" }
+    }
+
+    revalidatePath("/admin")
+    revalidatePath("/admin/statistics")
+    return { ok: true as const }
+}
+
+export async function updateAdminVideo(videoId: number, title: string, description: string, isPublic: boolean) {
+    const actor = await requireSuperAdmin()
+    if (!actor) return { error: "Only the super admin can change videos" }
+
+    const nextTitle = title.trim()
+    if (nextTitle.length < 2 || nextTitle.length > 120) return { error: "Title must be 2 to 120 characters" }
+    const nextDescription = description.trim()
+    if (nextDescription.length > 2000) return { error: "Description must be 2000 characters or fewer" }
+
+    const video = await db.video.findUnique({ where: { id: videoId }, select: { id: true } })
+    if (!video) return { error: "Video not found" }
+
+    await db.video.update({
+        where: { id: videoId },
+        data: {
+            title: nextTitle,
+            description: nextDescription ? nextDescription : null,
+            isPublic,
+        },
+    })
+
+    revalidatePath("/admin")
+    revalidatePath("/")
+    revalidatePath(`/${videoId}`)
+    return { ok: true as const }
+}
+
+export async function updateAdminFolder(folderId: number, name: string, isPublic: boolean) {
+    const actor = await requireSuperAdmin()
+    if (!actor) return { error: "Only the super admin can change folders" }
+
+    const nextName = name.trim()
+    const nextSlug = folderSlug(nextName)
+    if (!nextName || !nextSlug) {
+        return { error: "Use a folder name of letters, numbers, and spaces" }
+    }
+
+    const folder = await db.folder.findUnique({ where: { id: folderId } })
+    if (!folder) return { error: "Folder not found" }
+
+    const nextPath = `/${nextSlug}`
+    const oldSlug = folder.path.replace(/^\//, "")
+    const pathChanged = nextPath !== folder.path
+    if (pathChanged && (oldSlug.length === 0 || oldSlug.includes("/") || oldSlug.includes(".."))) {
+        return { error: "This folder path cannot be renamed" }
+    }
+
+    const clash = await db.folder.findFirst({
+        where: {
+            id: { not: folderId },
+            OR: [{ name: nextName }, { path: nextPath }],
+        },
+        select: { id: true },
+    })
+    if (clash) return { error: "A folder with that name already exists" }
+
+    const vodFrom = join(process.cwd(), "data", "vod", oldSlug)
+    const vodTo = join(process.cwd(), "data", "vod", nextSlug)
+    const jsonFrom = join(process.cwd(), "data", "json", oldSlug)
+    const jsonTo = join(process.cwd(), "data", "json", nextSlug)
+    let movedVod = false
+    let movedJson = false
+
+    if (pathChanged) {
+        const vod = await moveFolderDir(vodFrom, vodTo)
+        if (vod === "taken") return { error: "A folder path already exists on disk" }
+        movedVod = vod === "moved"
+        const json = await moveFolderDir(jsonFrom, jsonTo).catch(async (error) => {
+            if (movedVod) await rename(vodTo, vodFrom).catch(() => undefined)
+            throw error
+        })
+        if (json === "taken") {
+            if (movedVod) await rename(vodTo, vodFrom).catch(() => undefined)
+            return { error: "A folder path already exists on disk" }
+        }
+        movedJson = json === "moved"
+        try {
+            await rewriteManifests(movedJson ? jsonTo : jsonFrom, oldSlug, nextSlug)
+        } catch (error) {
+            if (movedVod) await rename(vodTo, vodFrom).catch(() => undefined)
+            if (movedJson) await rename(jsonTo, jsonFrom).catch(() => undefined)
+            console.error("Could not rewrite folder manifests", error)
+            return { error: "Could not update the folder files" }
+        }
+    }
+
+    try {
+        await db.$transaction(async (tx) => {
+            if (pathChanged) {
+                const videos = await tx.video.findMany({
+                    where: { folderID: folderId },
+                    select: { id: true, path: true },
+                })
+                for (const video of videos) {
+                    await tx.video.update({
+                        where: { id: video.id },
+                        data: { path: video.path.split(`/video/${oldSlug}/`).join(`/video/${nextSlug}/`) },
+                    })
+                }
+            }
+            await tx.folder.update({
+                where: { id: folderId },
+                data: { name: nextName, path: nextPath, isPublic },
+            })
+        })
+    } catch (error) {
+        if (movedVod) await rename(vodTo, vodFrom).catch(() => undefined)
+        if (movedJson) await rename(jsonTo, jsonFrom).catch(() => undefined)
+        if (movedJson) await rewriteManifests(jsonFrom, nextSlug, oldSlug).catch(() => undefined)
+        console.error("Could not update folder", error)
+        return { error: "Could not update the folder" }
+    }
+
+    revalidatePath("/admin")
+    revalidatePath("/folders")
+    revalidatePath("/")
+    return { ok: true as const }
+}
+
+export async function disableApiKey(id: string) {
+    const actor = await requireSuperAdmin()
+    if (!actor) return { error: "Only the super admin can disable API keys" }
+
+    const result = await db.apiKey.updateMany({
+        where: { id, revokedAt: null },
+        data: { revokedAt: new Date() },
+    })
+    if (result.count === 0) return { error: "That API key is already disabled" }
+
+    revalidatePath("/admin/statistics")
+    revalidatePath("/api-keys")
+    return { ok: true as const }
 }

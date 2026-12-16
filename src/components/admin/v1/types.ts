@@ -3,6 +3,7 @@ import type { Role } from "@/lib/permission-map"
 export type AdminVideo = {
     id: number
     title: string
+    description: string | null
     filename: string
     isPublic: boolean
     isProcessing: boolean

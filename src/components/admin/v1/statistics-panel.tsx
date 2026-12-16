@@ -7,9 +7,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ApiKeysTableV1 } from "./api-keys-table"
 import { displayName, formatBytes } from "./format"
 import { ResourceTableV1 } from "./resource-table"
+import { isSuperAdminRole, type Role } from "@/lib/permission-map"
 import type { UsageStatistics } from "./types"
 
-export function StatisticsPanelV1({ stats }: { stats: UsageStatistics }) {
+export function StatisticsPanelV1({ stats, actorRole }: { stats: UsageStatistics; actorRole: Role }) {
+    const canDisableKeys = isSuperAdminRole(actorRole)
     const views = stats.videos.reduce((total, video) => total + video.viewCount, 0)
     const storage = stats.videos.reduce((total, video) => total + video.storageBytes, 0)
     const uses = stats.apiKeys.reduce((total, key) => total + key.useCount, 0)
@@ -223,10 +225,14 @@ export function StatisticsPanelV1({ stats }: { stats: UsageStatistics }) {
                     <Card>
                         <CardHeader>
                             <CardTitle>API keys</CardTitle>
-                            <CardDescription>Sorted by how many playback starts each key has made.</CardDescription>
+                            <CardDescription>
+                                {canDisableKeys
+                                    ? "Sorted by playback starts. Disabling a key stops it from playing videos."
+                                    : "Sorted by how many playback starts each key has made."}
+                            </CardDescription>
                         </CardHeader>
                         <CardContent>
-                            <ApiKeysTableV1 apiKeys={stats.apiKeys} />
+                            <ApiKeysTableV1 apiKeys={stats.apiKeys} canDisable={canDisableKeys} />
                         </CardContent>
                     </Card>
                 </TabsContent>

@@ -58,15 +58,16 @@ export const authOptions: NextAuthOptions = {
   },
   callbacks: {
     async jwt({ token, user }) {
-      if (user && "role" in user && user.role) {
-        token.role = user.role
-      } else if (!token.role && token.sub) {
-        const row = await db.user.findUnique({
-          where: { id: token.sub },
-          select: { role: true },
-        })
-        token.role = row?.role ?? "GUEST"
+      if (user && "id" in user && typeof user.id === "string") {
+        token.sub = user.id
       }
+      if (!token.sub) return token
+
+      const row = await db.user.findUnique({
+        where: { id: token.sub },
+        select: { role: true },
+      })
+      token.role = row?.role ?? "GUEST"
       return token
     },
     async session({ session, token }) {

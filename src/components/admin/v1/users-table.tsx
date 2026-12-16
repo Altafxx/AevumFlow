@@ -1,11 +1,12 @@
 import { Users } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
-import { formatRole } from "@/lib/permission-map"
+import { isSuperAdminRole, type Role } from "@/lib/permission-map"
 import { displayName } from "./format"
 import { ResourceTableV1 } from "./resource-table"
 import type { AdminUser } from "./types"
+import { UserProfileButton, UserRoleControl } from "./user-controls"
 
-export function UsersTableV1({ users }: { users: AdminUser[] }) {
+export function UsersTableV1({ users, actorRole }: { users: AdminUser[]; actorRole: Role }) {
     return (
         <ResourceTableV1
             rows={users}
@@ -41,7 +42,7 @@ export function UsersTableV1({ users }: { users: AdminUser[] }) {
                 {
                     id: "role",
                     header: "Role",
-                    cell: (user) => <Badge variant="secondary">{formatRole(user.role)}</Badge>,
+                    cell: (user) => <UserRoleControl user={user} actorRole={actorRole} />,
                 },
                 {
                     id: "verification",
@@ -52,6 +53,13 @@ export function UsersTableV1({ users }: { users: AdminUser[] }) {
                         </Badge>
                     ),
                 },
+                ...(isSuperAdminRole(actorRole)
+                    ? [{
+                        id: "edit",
+                        header: "",
+                        cell: (user: AdminUser) => <UserProfileButton user={user} actorRole={actorRole} />,
+                    }]
+                    : []),
             ]}
         />
     )
