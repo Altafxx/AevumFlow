@@ -6,6 +6,7 @@ import { SummaryCardsV1 } from "./summary-cards"
 import type { AdminDirectory } from "./types"
 import { UsersTableV1 } from "./users-table"
 import { VideosTableV1 } from "./videos-table"
+import { ApiKeysTableV1 } from "./api-keys-table"
 import { SiteSettingsForm } from "./settings-form"
 import { SmtpSettingsForm } from "./smtp-form"
 import type { HomeHoverPreview } from "@/lib/hover-preview"
@@ -47,6 +48,10 @@ export function AdminPanelV1({
                         Users
                         <Badge variant="secondary">{directory.users.length}</Badge>
                     </TabsTrigger>
+                    <TabsTrigger value="api-keys" className="gap-2">
+                        API keys
+                        <Badge variant="secondary">{directory.apiKeys.length}</Badge>
+                    </TabsTrigger>
                     <TabsTrigger value="settings">Settings</TabsTrigger>
                 </TabsList>
 
@@ -54,7 +59,10 @@ export function AdminPanelV1({
                     <Card>
                         <CardHeader>
                             <CardTitle>Videos</CardTitle>
-                            <CardDescription>Every upload, including ones still processing.</CardDescription>
+                            <CardDescription>
+                                Every upload, including ones still processing. A view is one start of master.m3u8.
+                                The same viewer counts again after 30 minutes.
+                            </CardDescription>
                         </CardHeader>
                         <CardContent>
                             <VideosTableV1 videos={directory.videos} />
@@ -66,7 +74,7 @@ export function AdminPanelV1({
                     <Card>
                         <CardHeader>
                             <CardTitle>Folders</CardTitle>
-                            <CardDescription>Folders used to group uploads.</CardDescription>
+                            <CardDescription>Folders used to group uploads. Storage is the video files inside each folder.</CardDescription>
                         </CardHeader>
                         <CardContent>
                             <FoldersTableV1 folders={directory.folders} />
@@ -78,10 +86,24 @@ export function AdminPanelV1({
                     <Card>
                         <CardHeader>
                             <CardTitle>Users</CardTitle>
-                            <CardDescription>Registered accounts. Passwords are not shown.</CardDescription>
+                            <CardDescription>Registered accounts. Storage is the video files that account owns. Passwords are not shown.</CardDescription>
                         </CardHeader>
                         <CardContent>
                             <UsersTableV1 users={directory.users} />
+                        </CardContent>
+                    </Card>
+                </TabsContent>
+
+                <TabsContent value="api-keys" className="mt-4">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>API keys</CardTitle>
+                            <CardDescription>
+                                Uses count playback starts with that key. Segment requests are not counted.
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <ApiKeysTableV1 apiKeys={directory.apiKeys} />
                         </CardContent>
                     </Card>
                 </TabsContent>

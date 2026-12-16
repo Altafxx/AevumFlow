@@ -143,7 +143,7 @@ export function ApiKeysManager({ initialKeys }: { initialKeys: ApiKeyRecord[] })
                                 <p className="font-medium">{key.name}</p>
                                 <p className="truncate font-mono text-sm text-muted-foreground">{key.prefix}…</p>
                                 <p className="text-xs text-muted-foreground">
-                                    Created {formatWhen(key.createdAt)} · Last used {formatWhen(key.lastUsedAt)}
+                                    Created {formatWhen(key.createdAt)} · Used {key.useCount.toLocaleString()} times · Last used {formatWhen(key.lastUsedAt)}
                                 </p>
                             </div>
                             <Button

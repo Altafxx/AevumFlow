@@ -32,10 +32,12 @@ model Video {
   isPublic     Boolean        @default(true) // Public by default
   allowedUsers String? // JSON array of user IDs who can access this video
   ownerId      String? // User who uploaded/owns the video
+  viewCount    Int            @default(0)
   createdAt    DateTime       @default(now())
   folder       Folder?        @relation(fields: [folderID], references: [id])
   owner        User?          @relation(fields: [ownerId], references: [id])
   versions     VideoVersion[]
+  playbackDedupes PlaybackDedupe[]
 }
 
 model Folder {
@@ -124,12 +126,22 @@ model ApiKey {
   name       String
   prefix     String
   keyHash    String    @unique
+  useCount   Int       @default(0)
   lastUsedAt DateTime?
   revokedAt  DateTime?
   createdAt  DateTime  @default(now())
   user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+model PlaybackDedupe {
+  videoId   Int
+  viewerKey String
+  countedAt DateTime
+  video     Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@id([videoId, viewerKey])
 }
 
 model VerificationToken {

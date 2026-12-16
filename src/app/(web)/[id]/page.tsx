@@ -134,6 +134,9 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
                             </div>
                             <div className="flex items-center gap-4 text-sm text-muted-foreground">
                                 <div className="flex items-center gap-2">
+                                    <span>{video.viewCount.toLocaleString()} {video.viewCount === 1 ? "view" : "views"}</span>
+                                </div>
+                                <div className="flex items-center gap-2">
                                     <Clock size={16} />
                                     {new Date(video?.createdAt).toLocaleDateString(undefined, {
                                         year: 'numeric',

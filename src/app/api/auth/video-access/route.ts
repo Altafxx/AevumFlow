@@ -3,6 +3,7 @@ import { getToken } from "next-auth/jwt"
 import { db } from "@/lib/db-client"
 import { viewerForApiKey } from "@/lib/api-key"
 import { verifyPlaybackToken, videoFileKey } from "@/lib/playback-token"
+import { isMasterPlaylist, playbackViewerKey, recordPlayback } from "@/lib/playback-stats"
 import { getSiteSettings } from "@/lib/site-settings"
 
 type Viewer = {
@@ -12,7 +13,8 @@ type Viewer = {
 
 type ResolvedViewer =
     | { error: NextResponse }
-    | { via: "api-key" | "session"; viewer: Viewer }
+    | { via: "api-key"; viewer: Viewer; apiKeyId: string }
+    | { via: "session"; viewer: Viewer }
     | { via: "playback"; viewer: Viewer; fileKey: string }
 
 function readApiKey(request: NextRequest) {
@@ -57,7 +59,7 @@ async function resolveViewer(request: NextRequest): Promise<ResolvedViewer> {
         if (!viewer) {
             return { error: NextResponse.json({ error: "Invalid API key" }, { status: 401 }) }
         }
-        return { via: "api-key", viewer }
+        return { via: "api-key", apiKeyId: viewer.apiKeyId, viewer }
     }
 
     const token = await getToken({ req: request })
@@ -90,6 +92,32 @@ function userAllowed(userId: string | null, ownerId: string | null, allowedUsers
 
 function granted() {
     return NextResponse.json({ access: "granted" }, { status: 200 })
+}
+
+async function allow(
+    request: NextRequest,
+    originalUri: string,
+    videoId: number,
+    resolved: Exclude<ResolvedViewer, { error: NextResponse }>,
+) {
+    if (isMasterPlaylist(originalUri)) {
+        const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
+            || request.headers.get("x-real-ip")
+        try {
+            await recordPlayback({
+                videoId,
+                viewerKey: playbackViewerKey({
+                    apiKeyId: resolved.via === "api-key" ? resolved.apiKeyId : null,
+                    userId: resolved.viewer.userId,
+                    ip,
+                }),
+                apiKeyId: resolved.via === "api-key" ? resolved.apiKeyId : null,
+            })
+        } catch (error) {
+            console.error("Could not record playback", error)
+        }
+    }
+    return granted()
 }
 
 function denied(viewer: Viewer) {
@@ -125,6 +153,7 @@ export async function GET(request: NextRequest) {
                 path: { contains: `${fileName}.json` },
             },
             select: {
+                id: true,
                 path: true,
                 isPublic: true,
                 ownerId: true,
@@ -145,23 +174,29 @@ export async function GET(request: NextRequest) {
 
         if (video.isPublic && (!video.folder || video.folder.isPublic)) {
             if ((await getSiteSettings()).requireApiKeyForPublic) {
-                if (resolved.via === "api-key") return granted()
-                if (resolved.via === "playback" && resolved.fileKey === videoFileKey(video.path)) return granted()
+                if (resolved.via === "api-key") return allow(request, originalUri, video.id, resolved)
+                if (resolved.via === "playback" && resolved.fileKey === videoFileKey(video.path)) {
+                    return allow(request, originalUri, video.id, resolved)
+                }
                 return NextResponse.json({ error: "API key required" }, { status: 401 })
             }
-            return granted()
+            return allow(request, originalUri, video.id, resolved)
         }
 
-        if (isStaff(viewer.role)) return granted()
+        if (isStaff(viewer.role)) return allow(request, originalUri, video.id, resolved)
 
         if (video.isPublic) {
-            if (video.folder && userAllowed(viewer.userId, video.folder.ownerId, video.folder.allowedUsers)) return granted()
+            if (video.folder && userAllowed(viewer.userId, video.folder.ownerId, video.folder.allowedUsers)) {
+                return allow(request, originalUri, video.id, resolved)
+            }
             return denied(viewer)
         }
 
-        if (userAllowed(viewer.userId, video.ownerId, video.allowedUsers)) return granted()
+        if (userAllowed(viewer.userId, video.ownerId, video.allowedUsers)) {
+            return allow(request, originalUri, video.id, resolved)
+        }
         if (video.folder && userAllowed(viewer.userId, video.folder.ownerId, video.folder.allowedUsers)) {
-            return granted()
+            return allow(request, originalUri, video.id, resolved)
         }
         return denied(viewer)
     } catch (error) {

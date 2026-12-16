@@ -9,6 +9,7 @@ export type ApiKeyRecord = {
     id: string
     name: string
     prefix: string
+    useCount: number
     createdAt: string
     lastUsedAt: string | null
 }
@@ -34,6 +35,7 @@ function toRecord(row: {
     id: string
     name: string
     prefix: string
+    useCount: number
     createdAt: Date
     lastUsedAt: Date | null
 }): ApiKeyRecord {
@@ -41,6 +43,7 @@ function toRecord(row: {
         id: row.id,
         name: row.name,
         prefix: row.prefix,
+        useCount: row.useCount,
         createdAt: row.createdAt.toISOString(),
         lastUsedAt: row.lastUsedAt ? row.lastUsedAt.toISOString() : null,
     }
@@ -50,7 +53,7 @@ export async function listApiKeysForUser(userId: string) {
     const rows = await db.apiKey.findMany({
         where: { userId, revokedAt: null },
         orderBy: { createdAt: "desc" },
-        select: { id: true, name: true, prefix: true, createdAt: true, lastUsedAt: true },
+        select: { id: true, name: true, prefix: true, useCount: true, createdAt: true, lastUsedAt: true },
     })
     return rows.map(toRecord)
 }
@@ -80,7 +83,7 @@ export async function createApiKeyForUser(userId: string, rawName: string) {
                     prefix: secret.slice(0, 11),
                     keyHash: hashApiKey(secret),
                 },
-                select: { id: true, name: true, prefix: true, createdAt: true, lastUsedAt: true },
+                select: { id: true, name: true, prefix: true, useCount: true, createdAt: true, lastUsedAt: true },
             })
         })
         return { secret, apiKey: toRecord(row) }
@@ -127,5 +130,5 @@ export async function viewerForApiKey(secret: string) {
         }
     }
 
-    return { userId: row.user.id, role: row.user.role }
+    return { userId: row.user.id, role: row.user.role, apiKeyId: row.id }
 }
