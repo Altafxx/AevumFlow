@@ -40,6 +40,11 @@ export const authOptions: NextAuthOptions = {
           throw new Error('Invalid credentials');
         }
 
+        // The sign-in response exposes this code so the form can offer a new link.
+        if (!user.emailVerified) {
+          throw new Error('EMAIL_NOT_VERIFIED');
+        }
+
         return user;
       }
     })

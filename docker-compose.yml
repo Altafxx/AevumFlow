@@ -47,6 +47,15 @@ services:
         - GITHUB_ID=${GITHUB_ID}
         - GITHUB_SECRET=${GITHUB_SECRET}
 
+        # SMTP account verification
+        - SMTP_HOST=${SMTP_HOST:-}
+        - SMTP_PORT=${SMTP_PORT:-587}
+        - SMTP_SECURE=${SMTP_SECURE:-false}
+        - SMTP_USER=${SMTP_USER:-}
+        - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+        - SMTP_FROM=${SMTP_FROM:-}
+        - SMTP_TLS_REJECT_UNAUTHORIZED=${SMTP_TLS_REJECT_UNAUTHORIZED:-true}
+
         # Security Configuration
         - ALLOWED_ORIGINS=${ALLOWED_ORIGINS}
         - ALLOWED_REMOTE_IMAGES=${ALLOWED_REMOTE_IMAGES}

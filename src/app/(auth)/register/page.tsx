@@ -5,9 +5,9 @@ import { Input } from "@/components/ui/input"
 import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { toast } from "sonner"
-import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { registerUser } from "@/app/action/auth"
+import { ResendVerificationButton } from "@/components/email-verification-controls"
 
 type FormData = {
     email: string
@@ -16,21 +16,49 @@ type FormData = {
 }
 
 export default function Register() {
-    const router = useRouter()
     const [isLoading, setIsLoading] = useState(false)
+    const [pendingEmail, setPendingEmail] = useState<string | null>(null)
     const { register, handleSubmit } = useForm<FormData>()
 
     const onSubmit = async (data: FormData) => {
         try {
             setIsLoading(true)
-            await registerUser(data.email, data.name, data.password)
-            toast.success('Registration successful')
-            router.push('/login')
+            const result = await registerUser(data.email, data.name, data.password)
+
+            if ("error" in result) {
+                toast.error(result.error)
+                return
+            }
+
+            setPendingEmail(result.email)
         } catch (error) {
             toast.error(error instanceof Error ? error.message : 'Something went wrong')
         } finally {
             setIsLoading(false)
         }
+    }
+
+    if (pendingEmail) {
+        return (
+            <main className="flex min-h-screen flex-col items-center justify-center p-24">
+                <div className="w-full max-w-md space-y-8">
+                    <div className="text-center">
+                        <h1 className="text-4xl font-bold">Check your email</h1>
+                        <p className="mt-2 text-muted-foreground">
+                            We sent a verification link to{" "}
+                            <span className="break-all text-foreground">{pendingEmail}</span>.
+                            Open it to activate the account. The link expires in 24 hours.
+                        </p>
+                    </div>
+                    <ResendVerificationButton email={pendingEmail} />
+                    <p className="text-center text-sm text-muted-foreground">
+                        <Link href="/login" className="font-medium text-primary hover:underline">
+                            Back to sign in
+                        </Link>
+                    </p>
+                </div>
+            </main>
+        )
     }
 
     return (
@@ -65,6 +93,10 @@ export default function Register() {
                         Sign up
                     </Button>
                 </form>
+
+                <p className="text-center text-sm text-muted-foreground">
+                    We will email you a link to verify the account.
+                </p>
 
                 <p className="text-center text-sm text-gray-600">
                     Already have an account?{" "}

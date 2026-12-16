@@ -46,6 +46,9 @@ export async function createInitialAdmin(email: string, password: string) {
                 name,
                 hashedPassword,
                 role: "SUPER_ADMIN",
+                // The first account is created by the person installing the app,
+                // before SMTP is necessarily available.
+                emailVerified: new Date(),
             },
         })
     })

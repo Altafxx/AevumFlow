@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { ResendVerificationButton } from "@/components/email-verification-controls"
 import { signIn } from "next-auth/react"
 import { useSearchParams } from "next/navigation"
 import { useState, Suspense } from "react"
@@ -18,16 +19,24 @@ function LoginForm() {
     const searchParams = useSearchParams()
     const from = searchParams.get('from') || '/'
     const [isLoading, setIsLoading] = useState(false)
+    const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null)
 
     const { register, handleSubmit } = useForm<FormData>()
 
     const onSubmit = async (data: FormData) => {
         try {
             setIsLoading(true)
+            setUnverifiedEmail(null)
             const result = await signIn('credentials', {
                 ...data,
                 redirect: false,
             })
+
+            if (result?.error === 'EMAIL_NOT_VERIFIED') {
+                setUnverifiedEmail(data.email.trim().toLowerCase())
+                toast.error('Verify your email before signing in')
+                return
+            }
 
             if (result?.error) {
                 toast.error('Invalid credentials')
@@ -69,6 +78,15 @@ function LoginForm() {
                     Sign in
                 </Button>
             </form>
+
+            {unverifiedEmail ? (
+                <div className="space-y-3 rounded-md border p-4">
+                    <p className="text-sm text-muted-foreground">
+                        Verify your email before signing in. We can send the link again.
+                    </p>
+                    <ResendVerificationButton email={unverifiedEmail} />
+                </div>
+            ) : null}
 
             {/* <div className="relative">
                 <div className="absolute inset-0 flex items-center">

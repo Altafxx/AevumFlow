@@ -11,7 +11,7 @@ const nextConfig: NextConfig = {
       allowedOrigins: allowedOrigins() as string[],
     },
   },
-  serverExternalPackages: ["fluent-ffmpeg"],
+  serverExternalPackages: ["fluent-ffmpeg", "nodemailer"],
   images: {
     remotePatterns: allowedRemotePattern() as RemotePattern[],
   },
