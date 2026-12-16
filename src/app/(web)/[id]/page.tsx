@@ -22,13 +22,15 @@ const getResolutionHeight = (resolution: string): number => {
 
 export default async function VideoByID({ params }: { params: Promise<{ id: string }> }) {
     const { id } = await params;
+    const numericId = Number(id)
+    if (!Number.isInteger(numericId) || numericId < 1) notFound()
 
     // Get current user session
     const session = await getServerSession(authOptions);
     const actor = await getActor();
     const userId = actor.id ?? session?.user?.id;
 
-    const video = await fetchVideoByIDWithAuth(+id, userId);
+    const video = await fetchVideoByIDWithAuth(numericId, userId);
 
     if (!video) notFound()
 

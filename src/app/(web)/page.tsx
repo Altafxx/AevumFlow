@@ -9,7 +9,6 @@ import Image from "next/image";
 import { Upload, PlayCircle, Clock, FolderIcon, Loader2 } from "lucide-react";
 import { roleHasPermission } from "@/lib/permission-map";
 
-export const revalidate = 300;
 export default async function Home() {
   // Get current user session
   const session = await getServerSession(authOptions);

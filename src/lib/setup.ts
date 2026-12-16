@@ -1,6 +1,12 @@
+import { connection } from "next/server"
 import { db } from "@/lib/db-client"
 
 export async function hasSuperAdmin() {
+    // Prisma does not opt a route out of static rendering. Without this,
+    // the first build caches "redirect to /setup" and keeps serving it
+    // after the admin account exists.
+    await connection()
+
     const admin = await db.user.findFirst({
         where: { role: "SUPER_ADMIN" },
         select: { id: true },
