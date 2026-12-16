@@ -126,7 +126,14 @@ model VerificationToken {
 }
 
 model SiteSettings {
-  id                       Int     @id
-  requireEmailVerification Boolean @default(true)
-  homeHoverPreview         String  @default("zoom")
+  id                          Int      @id
+  requireEmailVerification    Boolean  @default(true)
+  homeHoverPreview            String   @default("zoom")
+  smtpHost                    String?
+  smtpPort                    Int?
+  smtpSecure                  Boolean?
+  smtpUser                    String?
+  smtpPassword                String?
+  smtpFrom                    String?
+  smtpTlsRejectUnauthorized   Boolean  @default(true)
 }

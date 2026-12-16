@@ -7,16 +7,20 @@ import type { AdminDirectory } from "./types"
 import { UsersTableV1 } from "./users-table"
 import { VideosTableV1 } from "./videos-table"
 import { SiteSettingsForm } from "./settings-form"
+import { SmtpSettingsForm } from "./smtp-form"
 import type { HomeHoverPreview } from "@/lib/hover-preview"
+import type { SmtpAdminView } from "@/lib/smtp"
 
 export function AdminPanelV1({
     directory,
     requireEmailVerification,
     homeHoverPreview,
+    smtp,
 }: {
     directory: AdminDirectory
     requireEmailVerification: boolean
     homeHoverPreview: HomeHoverPreview
+    smtp: SmtpAdminView
 }) {
     return (
         <div className="flex flex-col gap-8 py-16">
@@ -80,7 +84,7 @@ export function AdminPanelV1({
                     </Card>
                 </TabsContent>
 
-                <TabsContent value="settings" className="mt-4">
+                <TabsContent value="settings" className="mt-4" forceMount>
                     <Card>
                         <CardHeader>
                             <CardTitle>Settings</CardTitle>
@@ -94,6 +98,17 @@ export function AdminPanelV1({
                                 requireEmailVerification={requireEmailVerification}
                                 homeHoverPreview={homeHoverPreview}
                             />
+                        </CardContent>
+                    </Card>
+                    <Card className="mt-4">
+                        <CardHeader>
+                            <CardTitle>Email</CardTitle>
+                            <CardDescription>
+                                SMTP settings used to verify new accounts. The password is not shown after it is saved.
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <SmtpSettingsForm {...smtp} />
                         </CardContent>
                     </Card>
                 </TabsContent>

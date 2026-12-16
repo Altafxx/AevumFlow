@@ -54,7 +54,7 @@ function verificationMessage(email: string, rawToken: string) {
 }
 
 export async function issueVerificationEmail(email: string) {
-    const configError = smtpConfigurationError()
+    const configError = await smtpConfigurationError()
     if (configError) {
         throw new Error(configError)
     }

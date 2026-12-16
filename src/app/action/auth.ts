@@ -71,7 +71,7 @@ export async function registerUser(email: string, name: string, password: string
     }
 
     if (existingUser) {
-        const configError = smtpConfigurationError()
+        const configError = await smtpConfigurationError()
         if (configError) return { error: configError }
 
         try {
@@ -84,7 +84,7 @@ export async function registerUser(email: string, name: string, password: string
         return { status: "pending" as const, email: normalizedEmail }
     }
 
-    const configError = smtpConfigurationError()
+    const configError = await smtpConfigurationError()
     if (configError) {
         return { error: configError }
     }
@@ -127,7 +127,7 @@ export async function resendVerificationEmail(email: string) {
         return { error: "Enter a valid email" }
     }
 
-    const configError = smtpConfigurationError()
+    const configError = await smtpConfigurationError()
     if (configError) {
         return { error: configError }
     }
