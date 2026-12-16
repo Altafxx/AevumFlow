@@ -14,6 +14,7 @@ import Image from "next/image";
 import { canManageOwned, getActor } from "@/lib/access";
 import { VideoManage } from "@/components/video-manage";
 import { PlaybackUrl } from "@/components/playback-url";
+import { getSiteSettings } from "@/lib/site-settings";
 import { headers } from "next/headers";
 
 const getResolutionHeight = (resolution: string): number => {
@@ -72,6 +73,11 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
         .sort((a, b) => b - a); // Sort in descending order
 
     const streamUrl = video.path ? await playbackUrl(video.path) : null
+    const settings = await getSiteSettings()
+    const publicPlaybackNeedsKey = settings.requireApiKeyForPublic
+        && video.isPublic
+        && (!video.folder || video.folder.isPublic)
+    const guestNeedsKey = publicPlaybackNeedsKey && !userId
 
     return (
         <main className="flex flex-col min-h-screen py-24 px-4 space-y-8">
@@ -79,8 +85,15 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
                 <div className="lg:col-span-3 space-y-6">
                     {/* Video Player Section */}
                     <div className="rounded-xl overflow-hidden bg-card/50 backdrop-blur-sm border">
-                        {video?.path && !video.isProcessing ? (
+                        {video?.path && !video.isProcessing && !guestNeedsKey ? (
                             <VideoPlayerSlot src={video.path} title={video.title} availableResolutions={availableResolutions} />
+                        ) : guestNeedsKey ? (
+                            <div className="aspect-video bg-card/50 flex items-center justify-center px-6 text-center">
+                                <p className="max-w-md text-sm text-muted-foreground">
+                                    This public video needs an API key. Sign in to watch it here, or add{" "}
+                                    <span className="font-mono text-foreground">?key=</span> to the playback URL.
+                                </p>
+                            </div>
                         ) : (
                             <div className="aspect-video bg-card/50 backdrop-blur-sm relative">
                                 <Image
@@ -130,7 +143,7 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
                             <p className="text-muted-foreground whitespace-pre-wrap">
                                 {video?.description || "No description provided."}
                             </p>
-                            {streamUrl && <PlaybackUrl url={streamUrl} />}
+                            {streamUrl && <PlaybackUrl url={streamUrl} requireApiKey={publicPlaybackNeedsKey} />}
                             {/* <div className="flex items-center gap-3">
                                 <Button variant="secondary" size="sm" className="gap-2">
                                     <Heart size={16} />

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { getToken } from "next-auth/jwt"
 import { db } from "@/lib/db-client"
 import { viewerForApiKey } from "@/lib/api-key"
+import { getSiteSettings } from "@/lib/site-settings"
 
 type Viewer = {
     userId: string | null
@@ -125,7 +126,10 @@ export async function GET(request: NextRequest) {
         if (isStaff(viewer.role)) return granted()
 
         if (video.isPublic) {
-            if (!video.folder || video.folder.isPublic) return granted()
+            if (!video.folder || video.folder.isPublic) {
+                if ((await getSiteSettings()).requireApiKeyForPublic && !viewer.userId) return denied(viewer)
+                return granted()
+            }
             if (userAllowed(viewer.userId, video.folder.ownerId, video.folder.allowedUsers)) return granted()
             return denied(viewer)
         }

@@ -3,11 +3,13 @@ import { isHomeHoverPreview, type HomeHoverPreview } from "@/lib/hover-preview"
 
 export type SiteSettings = {
     requireEmailVerification: boolean
+    requireApiKeyForPublic: boolean
     homeHoverPreview: HomeHoverPreview
 }
 
 const DEFAULT_SETTINGS: SiteSettings = {
     requireEmailVerification: false,
+    requireApiKeyForPublic: false,
     homeHoverPreview: "zoom",
 }
 
@@ -19,12 +21,14 @@ export async function getSiteSettings(): Promise<SiteSettings> {
         })
         return {
             requireEmailVerification: created.requireEmailVerification,
+            requireApiKeyForPublic: created.requireApiKeyForPublic,
             homeHoverPreview: "zoom",
         }
     }
 
     return {
         requireEmailVerification: row.requireEmailVerification,
+        requireApiKeyForPublic: row.requireApiKeyForPublic,
         homeHoverPreview: isHomeHoverPreview(row.homeHoverPreview) ? row.homeHoverPreview : "zoom",
     }
 }

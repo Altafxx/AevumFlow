@@ -6,7 +6,7 @@ import Link from "next/link"
 import { useState } from "react"
 import { toast } from "sonner"
 
-export function PlaybackUrl({ url }: { url: string }) {
+export function PlaybackUrl({ url, requireApiKey = false }: { url: string; requireApiKey?: boolean }) {
     const [copied, setCopied] = useState(false)
 
     const copy = async () => {
@@ -35,8 +35,13 @@ export function PlaybackUrl({ url }: { url: string }) {
                 </Button>
             </div>
             <p className="text-sm text-muted-foreground">
-                For a private video, add <span className="font-mono text-foreground">?key=</span> and an API key before
-                opening this link in another player.{" "}
+                {requireApiKey
+                    ? "This link needs an API key. Add "
+                    : "For a private video, add "}
+                <span className="font-mono text-foreground">?key=</span>
+                {requireApiKey
+                    ? " before opening it in another player. A signed-in session can still play it on this site. "
+                    : " and an API key before opening this link in another player. "}
                 <Link href="/api-keys" className="font-medium text-foreground underline underline-offset-4">
                     Create an API key
                 </Link>

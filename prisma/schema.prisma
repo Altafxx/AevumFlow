@@ -143,6 +143,7 @@ model VerificationToken {
 model SiteSettings {
   id                          Int      @id
   requireEmailVerification    Boolean  @default(false)
+  requireApiKeyForPublic      Boolean  @default(false)
   homeHoverPreview            String   @default("zoom")
   smtpHost                    String?
   smtpPort                    Int?

@@ -11,12 +11,15 @@ import { toast } from "sonner"
 
 export function SiteSettingsForm({
     requireEmailVerification,
+    requireApiKeyForPublic,
     homeHoverPreview,
 }: {
     requireEmailVerification: boolean
+    requireApiKeyForPublic: boolean
     homeHoverPreview: HomeHoverPreview
 }) {
     const [requireVerification, setRequireVerification] = useState(requireEmailVerification)
+    const [requirePublicKey, setRequirePublicKey] = useState(requireApiKeyForPublic)
     const [hoverPreview, setHoverPreview] = useState<HomeHoverPreview>(homeHoverPreview)
     const [isSaving, setIsSaving] = useState(false)
     const selected = HOME_HOVER_OPTIONS.find((option) => option.value === hoverPreview)
@@ -26,6 +29,7 @@ export function SiteSettingsForm({
             setIsSaving(true)
             const result = await updateSiteSettings({
                 requireEmailVerification: requireVerification,
+                requireApiKeyForPublic: requirePublicKey,
                 homeHoverPreview: hoverPreview,
             })
 
@@ -55,6 +59,21 @@ export function SiteSettingsForm({
                     id="require-verification"
                     checked={requireVerification}
                     onCheckedChange={setRequireVerification}
+                />
+            </div>
+
+            <div className="flex items-start justify-between gap-6">
+                <div className="space-y-1">
+                    <Label htmlFor="require-api-key">Require an API key for public videos</Label>
+                    <p className="text-sm text-muted-foreground">
+                        A public playback link needs a valid API key, or a signed-in session on this site.
+                        Other players add <span className="font-mono">?key=</span> to the link.
+                    </p>
+                </div>
+                <Switch
+                    id="require-api-key"
+                    checked={requirePublicKey}
+                    onCheckedChange={setRequirePublicKey}
                 />
             </div>
 

@@ -20,6 +20,7 @@ export default async function AdminPage() {
         <AdminPanelV1
             directory={directory}
             requireEmailVerification={settings.requireEmailVerification}
+            requireApiKeyForPublic={settings.requireApiKeyForPublic}
             homeHoverPreview={settings.homeHoverPreview}
             smtp={smtp}
         />

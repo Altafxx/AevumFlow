@@ -10,6 +10,7 @@ import { composeSmtpSettings, deliverMail, mailErrorMessage } from "@/lib/smtp"
 
 export async function updateSiteSettings(input: {
     requireEmailVerification: boolean
+    requireApiKeyForPublic: boolean
     homeHoverPreview: HomeHoverPreview
 }) {
     const actor = await getActor()
@@ -25,11 +26,13 @@ export async function updateSiteSettings(input: {
         where: { id: 1 },
         update: {
             requireEmailVerification: input.requireEmailVerification,
+            requireApiKeyForPublic: input.requireApiKeyForPublic,
             homeHoverPreview: input.homeHoverPreview,
         },
         create: {
             id: 1,
             requireEmailVerification: input.requireEmailVerification,
+            requireApiKeyForPublic: input.requireApiKeyForPublic,
             homeHoverPreview: input.homeHoverPreview,
         },
     })

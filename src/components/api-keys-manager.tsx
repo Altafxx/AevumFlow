@@ -83,7 +83,8 @@ export function ApiKeysManager({ initialKeys }: { initialKeys: ApiKeyRecord[] })
                 <p className="text-muted-foreground">
                     Create a key to play videos from a <span className="font-mono text-sm">master.m3u8</span> link in
                     VLC, QuickTime, or another player. The key acts as your account, so it can open any video you are
-                    allowed to watch. Add it to the playback URL as <span className="font-mono text-sm">?key=</span>.
+                    allowed to watch, including public videos when an admin requires a key. Add it to the playback URL
+                    as <span className="font-mono text-sm">?key=</span>.
                 </p>
             </div>
 

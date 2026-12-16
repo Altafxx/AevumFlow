@@ -14,11 +14,13 @@ import type { SmtpAdminView } from "@/lib/smtp"
 export function AdminPanelV1({
     directory,
     requireEmailVerification,
+    requireApiKeyForPublic,
     homeHoverPreview,
     smtp,
 }: {
     directory: AdminDirectory
     requireEmailVerification: boolean
+    requireApiKeyForPublic: boolean
     homeHoverPreview: HomeHoverPreview
     smtp: SmtpAdminView
 }) {
@@ -96,6 +98,7 @@ export function AdminPanelV1({
                         <CardContent>
                             <SiteSettingsForm
                                 requireEmailVerification={requireEmailVerification}
+                                requireApiKeyForPublic={requireApiKeyForPublic}
                                 homeHoverPreview={homeHoverPreview}
                             />
                         </CardContent>
