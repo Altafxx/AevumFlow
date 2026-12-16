@@ -14,7 +14,7 @@ interface Folder {
     id: number;
     name: string;
     path: string;
-    createdAt: Date;
+    createdAt: string;
     videoCount: number;
     ownerId: string | null;
 }
@@ -55,17 +55,21 @@ export default function Folders() {
     };
 
     const submitFolder = async (e: HTMLInputElement) => {
-        const res = await createFolder(e.value);
+        try {
+            const res = await createFolder(e.value);
 
-        if (res instanceof Error) {
-            toast.error(res.message);
-            return;
+            if ("error" in res) {
+                toast.error(res.error);
+                return;
+            }
+
+            setFolders([...folders, { ...res.folder, videoCount: 0 }]);
+            toast.success(res.message);
+            setIsDialogOpen(false);
+            e.value = '';
+        } catch {
+            toast.error("Could not create the folder");
         }
-
-        setFolders([...folders, { ...res.folder, videoCount: 0 }]);
-        toast.success(res.message);
-        setIsDialogOpen(false);
-        e.value = '';
     };
 
     return (
@@ -78,7 +82,7 @@ export default function Folders() {
                     </div>
                     {canCreate && <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
                         <DialogTrigger asChild>
-                            <Button>
+                            <Button type="button">
                                 <Plus className="mr-2 h-4 w-4" />
                                 New Folder
                             </Button>
@@ -102,6 +106,7 @@ export default function Folders() {
                             </div>
                             <DialogFooter>
                                 <Button
+                                    type="button"
                                     onClick={() => submitFolder(document.getElementById("name") as HTMLInputElement)}
                                 >
                                     Create Folder
@@ -146,8 +151,8 @@ export default function Folders() {
                                             className="opacity-0 group-hover:opacity-100 transition-opacity"
                                             onClick={async () => {
                                                 const result = await deleteFolder(folder.id)
-                                                if (result instanceof Error) {
-                                                    toast.error(result.message)
+                                                if ("error" in result) {
+                                                    toast.error(result.error)
                                                     return
                                                 }
                                                 setFolders(folders.filter((item) => item.id !== folder.id))

@@ -7,44 +7,82 @@ import { join } from "path";
 import { canManageOwned, getActor, requirePermission } from "@/lib/access";
 import { isStaffRole, roleHasPermission } from "@/lib/permission-map";
 
+function failure(error: string) {
+    return { error }
+}
+
+function toFolderRecord(folder: {
+    id: number
+    name: string
+    path: string
+    isPublic: boolean
+    ownerId: string | null
+    allowedUsers: string | null
+    createdAt: Date
+}) {
+    return {
+        id: folder.id,
+        name: folder.name,
+        path: folder.path,
+        isPublic: folder.isPublic,
+        ownerId: folder.ownerId,
+        allowedUsers: folder.allowedUsers,
+        createdAt: folder.createdAt.toISOString(),
+    }
+}
+
 export async function fetchFolders() {
     const actor = await getActor()
     if (!roleHasPermission(actor.role, "FOLDER_READ")) return []
 
-    const folder = await db.folder.findMany({
+    const folders = await db.folder.findMany({
         orderBy: {
             createdAt: 'desc'
         },
-        include: {
-            owner: true
+        select: {
+            id: true,
+            name: true,
+            path: true,
+            isPublic: true,
+            ownerId: true,
+            allowedUsers: true,
+            createdAt: true,
         }
     });
 
-    return folder;
+    return folders.map(toFolderRecord);
 }
 
 export async function fetchPublicFolders() {
     const actor = await getActor()
     if (!roleHasPermission(actor.role, "FOLDER_READ")) return []
 
-    return await db.folder.findMany({
+    const folders = await db.folder.findMany({
         where: {
             isPublic: true
         },
         orderBy: {
             createdAt: 'desc'
         },
-        include: {
-            owner: true
+        select: {
+            id: true,
+            name: true,
+            path: true,
+            isPublic: true,
+            ownerId: true,
+            allowedUsers: true,
+            createdAt: true,
         }
     });
+
+    return folders.map(toFolderRecord);
 }
 
 export async function fetchUserFolders(userId: string) {
     const actor = await getActor()
     if (!roleHasPermission(actor.role, "FOLDER_READ")) return []
 
-    return await db.folder.findMany({
+    const folders = await db.folder.findMany({
         where: {
             OR: [
                 { ownerId: userId },
@@ -59,30 +97,41 @@ export async function fetchUserFolders(userId: string) {
         orderBy: {
             createdAt: 'desc'
         },
-        include: {
-            owner: true
+        select: {
+            id: true,
+            name: true,
+            path: true,
+            isPublic: true,
+            ownerId: true,
+            allowedUsers: true,
+            createdAt: true,
         }
     });
+
+    return folders.map(toFolderRecord);
 }
 
 export async function createFolder(name: string, isPublic: boolean = true, allowedUsers?: string[]) {
-    const path = "/" + name.replaceAll(" ", "-").toLowerCase();
+    const trimmed = name.trim()
+    if (!trimmed) return failure("Enter a folder name")
+
+    const path = "/" + trimmed.replaceAll(" ", "-").toLowerCase();
 
     const { actor, allowed } = await requirePermission("FOLDER_CREATE")
-    if (!allowed) return Error('You do not have permission to create folders')
+    if (!allowed) return failure("You do not have permission to create folders")
     const ownerId = actor.id;
 
     const checkFolder = await db.folder.findMany({
         where: {
             OR: [
-                { name },
+                { name: trimmed },
                 { path }
             ]
         }
     })
 
     if (checkFolder.length > 0) {
-        return Error('Folder already exists');
+        return failure("Folder already exists");
     }
 
     // Create the physical folder structure
@@ -98,11 +147,11 @@ export async function createFolder(name: string, isPublic: boolean = true, allow
         ]);
     } catch (error) {
         console.error('Failed to create folder structure:', error);
-        return Error('Failed to create folder structure');
+        return failure("Failed to create folder structure");
     }
 
     const folderData: Prisma.FolderUncheckedCreateInput = {
-        name,
+        name: trimmed,
         path,
         isPublic
     };
@@ -126,14 +175,14 @@ export async function createFolder(name: string, isPublic: boolean = true, allow
     })
 
     revalidatePath('/folders');
-    return { message: 'Folder created', folder };
+    return { message: 'Folder created', folder: toFolderRecord(folder) };
 }
 export async function deleteFolder(id: number) {
     try {
         const actor = await getActor()
         const folder = await db.folder.findUnique({ where: { id } })
         if (!folder || !canManageOwned(actor, folder.ownerId, "FOLDER_DELETE")) {
-            return Error('Permission denied')
+            return failure("Permission denied")
         }
 
         await db.folder.delete({
@@ -142,9 +191,9 @@ export async function deleteFolder(id: number) {
 
         revalidatePath('/folders');
         return { message: 'Folder deleted successfully' };
-        //eslint-disable-next-line  @typescript-eslint/no-unused-vars
     } catch (error) {
-        return Error('Failed to delete folder');
+        console.error("Failed to delete folder:", error);
+        return failure("Failed to delete folder");
     }
 }
 
@@ -173,7 +222,7 @@ export async function fetchFoldersWithStats() {
     });
 
     return folders.map(folder => ({
-        ...folder,
+        ...toFolderRecord(folder),
         videoCount: folder._count.Video
     }));
 }
@@ -182,7 +231,7 @@ export async function updateFolderPermissions(folderId: number, isPublic: boolea
     const actor = await getActor()
 
     if (!actor.id) {
-        return Error('Authentication required');
+        return failure("Authentication required");
     }
 
     const folder = await db.folder.findUnique({
@@ -190,7 +239,7 @@ export async function updateFolderPermissions(folderId: number, isPublic: boolea
     });
 
     if (!folder || !canManageOwned(actor, folder.ownerId, "FOLDER_UPDATE")) {
-        return Error('Permission denied');
+        return failure("Permission denied");
     }
 
     const updateData: Prisma.FolderUncheckedUpdateInput = { isPublic };
@@ -206,5 +255,5 @@ export async function updateFolderPermissions(folderId: number, isPublic: boolea
     });
 
     revalidatePath('/folders');
-    return { message: 'Folder permissions updated', folder: updatedFolder };
+    return { message: 'Folder permissions updated', folder: toFolderRecord(updatedFolder) };
 }

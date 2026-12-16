@@ -10,16 +10,28 @@ export type Actor = {
 
 export async function getActor(): Promise<Actor> {
     const session = await getServerSession(authOptions)
-    const id = session?.user?.id ?? null
+    const sessionId = session?.user?.id ?? null
 
-    if (!id) return { id: null, role: "GUEST" }
+    if (sessionId) {
+        const user = await db.user.findUnique({
+            where: { id: sessionId },
+            select: { role: true },
+        })
+        if (user) return { id: sessionId, role: user.role }
+    }
 
-    const user = await db.user.findUnique({
-        where: { id },
-        select: { role: true },
-    })
+    // A session issued before the database file was recreated still carries the
+    // old user id. The signed email identifies the account that exists now.
+    const email = session?.user?.email
+    if (email) {
+        const user = await db.user.findUnique({
+            where: { email },
+            select: { id: true, role: true },
+        })
+        if (user) return { id: user.id, role: user.role }
+    }
 
-    return { id, role: user?.role ?? "GUEST" }
+    return { id: null, role: "GUEST" }
 }
 
 export async function requirePermission(permission: Permission) {

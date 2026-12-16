@@ -111,21 +111,26 @@ export default function Upload() {
     }, [isFetch]);
 
     const submitFolder = async (e: HTMLInputElement) => {
-        const res = await createFolder(e.value);
+        try {
+            const res = await createFolder(e.value);
 
-        if (res instanceof Error) {
-            toast.error(res.message);
-            return;
+            if ("error" in res) {
+                toast.error(res.error);
+                return;
+            }
+
+            const newFolderId = res.folder.id.toString();
+            setFolders([...folders, res.folder]);
+            setSelectedFolder(newFolderId);
+            form.setValue('folder', newFolderId);
+
+            toast.success(res.message);
+            setIsDialogOpen(false);
+            setSelectDisabled(false);
+            e.value = "";
+        } catch {
+            toast.error("Could not create the folder");
         }
-
-        const newFolderId = res.folder.id.toString();
-        setFolders([...folders, res.folder]);
-        setSelectedFolder(newFolderId);
-        form.setValue('folder', newFolderId);
-
-        toast.success(res.message);
-        setIsDialogOpen(false);
-        setSelectDisabled(false);
     }
 
     const addUser = () => {
@@ -337,7 +342,7 @@ export default function Upload() {
                                                             }}
                                                         >
                                                             <DialogTrigger asChild>
-                                                                <Button variant="ghost" className="w-full">
+                                                                <Button type="button" variant="ghost" className="w-full">
                                                                     <Plus className="mr-2 h-4 w-4" />
                                                                     Create folder
                                                                 </Button>
@@ -361,6 +366,7 @@ export default function Upload() {
                                                                 </div>
                                                                 <DialogFooter>
                                                                     <Button
+                                                                        type="button"
                                                                         onClick={() => submitFolder(document.getElementById("name") as HTMLInputElement)}
                                                                     >
                                                                         Create Folder
