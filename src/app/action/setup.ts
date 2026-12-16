@@ -1,23 +1,88 @@
 "use server"
 
 import { db } from "@/lib/db-client"
+import { normalizeEmail } from "@/lib/email-verification"
+import { isHomeHoverPreview, type HomeHoverPreview } from "@/lib/hover-preview"
 import { hasSuperAdmin } from "@/lib/setup"
+import { composeSmtpSettings, deliverMail, mailErrorMessage } from "@/lib/smtp"
 import { hash } from "bcrypt"
 
-export async function createInitialAdmin(email: string, password: string) {
-    const normalizedEmail = email.trim().toLowerCase()
+type SmtpInput = {
+    host: string
+    port: number
+    secure: boolean
+    user: string
+    password: string
+    from: string
+    rejectUnauthorized: boolean
+}
+
+function smtpFields(input: SmtpInput) {
+    return {
+        host: input.host,
+        port: Number(input.port),
+        secure: input.secure,
+        user: input.user,
+        password: input.password,
+        from: input.from,
+        rejectUnauthorized: input.rejectUnauthorized,
+    }
+}
+
+async function assertSetupOpen() {
+    if (await hasSuperAdmin()) {
+        return { error: "Setup is already complete" as const }
+    }
+    return null
+}
+
+export async function testSetupSmtp(input: SmtpInput & { to: string }) {
+    const closed = await assertSetupOpen()
+    if (closed) return closed
+
+    const to = normalizeEmail(input.to || "")
+    if (!to) return { error: "Enter a valid recipient email" }
+
+    const parsed = await composeSmtpSettings(smtpFields(input))
+    if (!parsed.ok) return parsed
+
+    try {
+        await deliverMail(parsed.settings, {
+            to,
+            subject: "AevumFlow SMTP test",
+            text: "This message confirms that AevumFlow can send mail with the current SMTP settings.",
+            html: "<p>This message confirms that AevumFlow can send mail with the current SMTP settings.</p>",
+        })
+    } catch (error) {
+        console.error("Setup SMTP test failed:", mailErrorMessage(error, parsed.settings.pass))
+        return { error: mailErrorMessage(error, parsed.settings.pass) }
+    }
+
+    return { ok: true as const }
+}
+
+export async function createInitialAdmin(input: {
+    email: string
+    password: string
+    homeHoverPreview: HomeHoverPreview
+    smtp: SmtpInput
+}) {
+    const normalizedEmail = input.email.trim().toLowerCase()
 
     if (!normalizedEmail || !normalizedEmail.includes("@")) {
         return { error: "Enter a valid email" }
     }
 
-    if (password.length < 8) {
+    if (input.password.length < 8) {
         return { error: "Password must be at least 8 characters" }
     }
 
-    if (await hasSuperAdmin()) {
-        return { error: "An admin account already exists" }
+    if (!isHomeHoverPreview(input.homeHoverPreview)) {
+        return { error: "Choose a hover style" }
     }
+
+    const closed = await assertSetupOpen()
+    if (closed) return closed
 
     const existing = await db.user.findUnique({
         where: { email: normalizedEmail },
@@ -27,31 +92,55 @@ export async function createInitialAdmin(email: string, password: string) {
         return { error: "Email already exists" }
     }
 
-    const hashedPassword = await hash(password, 12)
+    const parsed = await composeSmtpSettings(smtpFields(input.smtp))
+    if (!parsed.ok) return parsed
+
+    const hashedPassword = await hash(input.password, 12)
     const name = normalizedEmail.split("@")[0]
+    const settings = {
+        homeHoverPreview: input.homeHoverPreview,
+        smtpHost: parsed.settings.host,
+        smtpPort: parsed.settings.port,
+        smtpSecure: parsed.settings.secure,
+        smtpUser: parsed.settings.user ?? "",
+        smtpPassword: parsed.settings.pass ?? "",
+        smtpFrom: parsed.settings.from,
+        smtpTlsRejectUnauthorized: parsed.settings.rejectUnauthorized,
+    }
 
-    await db.$transaction(async (tx) => {
-        const admin = await tx.user.findFirst({
-            where: { role: "SUPER_ADMIN" },
-            select: { id: true },
+    try {
+        await db.$transaction(async (tx) => {
+            const admin = await tx.user.findFirst({
+                where: { role: "SUPER_ADMIN" },
+                select: { id: true },
+            })
+
+            if (admin) {
+                throw new Error("An admin account already exists")
+            }
+
+            await tx.user.create({
+                data: {
+                    email: normalizedEmail,
+                    name,
+                    hashedPassword,
+                    role: "SUPER_ADMIN",
+                    emailVerified: new Date(),
+                },
+            })
+
+            await tx.siteSettings.upsert({
+                where: { id: 1 },
+                update: settings,
+                create: { id: 1, ...settings },
+            })
         })
-
-        if (admin) {
-            throw new Error("An admin account already exists")
+    } catch (error) {
+        if (error instanceof Error && error.message === "An admin account already exists") {
+            return { error: error.message }
         }
-
-        await tx.user.create({
-            data: {
-                email: normalizedEmail,
-                name,
-                hashedPassword,
-                role: "SUPER_ADMIN",
-                // The first account is created by the person installing the app,
-                // before SMTP is necessarily available.
-                emailVerified: new Date(),
-            },
-        })
-    })
+        throw error
+    }
 
     return { ok: true as const }
 }
