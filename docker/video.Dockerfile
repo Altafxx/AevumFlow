@@ -125,6 +125,7 @@ RUN if [ "$TARGETARCH" = "arm64" ] && [ "$BUILDARCH" != "arm64" ]; then \
         --with-http_v2_module \
         --with-http_stub_status_module \
         --with-http_realip_module \
+        --with-http_auth_request_module \
         --with-file-aio \
         --with-threads \
         --with-stream \
@@ -149,6 +150,7 @@ RUN if [ "$TARGETARCH" = "arm64" ] && [ "$BUILDARCH" != "arm64" ]; then \
         --with-http_v2_module \
         --with-http_stub_status_module \
         --with-http_realip_module \
+        --with-http_auth_request_module \
         --with-file-aio \
         --with-threads \
         --with-stream \
@@ -167,6 +169,7 @@ RUN if [ "$TARGETARCH" = "arm64" ] && [ "$BUILDARCH" != "arm64" ]; then \
         --with-http_v2_module \
         --with-http_stub_status_module \
         --with-http_realip_module \
+        --with-http_auth_request_module \
         --with-file-aio \
         --with-threads \
         --with-stream \
