@@ -65,6 +65,7 @@ export async function createInitialAdmin(input: {
     email: string
     password: string
     homeHoverPreview: HomeHoverPreview
+    skipSmtp: boolean
     smtp: SmtpInput
 }) {
     const normalizedEmail = input.email.trim().toLowerCase()
@@ -92,20 +93,33 @@ export async function createInitialAdmin(input: {
         return { error: "Email already exists" }
     }
 
-    const parsed = await composeSmtpSettings(smtpFields(input.smtp))
-    if (!parsed.ok) return parsed
-
     const hashedPassword = await hash(input.password, 12)
     const name = normalizedEmail.split("@")[0]
-    const settings = {
+    const settings: {
+        homeHoverPreview: HomeHoverPreview
+        requireEmailVerification: false
+        smtpHost?: string
+        smtpPort?: number
+        smtpSecure?: boolean
+        smtpUser?: string
+        smtpPassword?: string
+        smtpFrom?: string
+        smtpTlsRejectUnauthorized?: boolean
+    } = {
         homeHoverPreview: input.homeHoverPreview,
-        smtpHost: parsed.settings.host,
-        smtpPort: parsed.settings.port,
-        smtpSecure: parsed.settings.secure,
-        smtpUser: parsed.settings.user ?? "",
-        smtpPassword: parsed.settings.pass ?? "",
-        smtpFrom: parsed.settings.from,
-        smtpTlsRejectUnauthorized: parsed.settings.rejectUnauthorized,
+        requireEmailVerification: false,
+    }
+
+    if (!input.skipSmtp) {
+        const parsed = await composeSmtpSettings(smtpFields(input.smtp))
+        if (!parsed.ok) return parsed
+        settings.smtpHost = parsed.settings.host
+        settings.smtpPort = parsed.settings.port
+        settings.smtpSecure = parsed.settings.secure
+        settings.smtpUser = parsed.settings.user ?? ""
+        settings.smtpPassword = parsed.settings.pass ?? ""
+        settings.smtpFrom = parsed.settings.from
+        settings.smtpTlsRejectUnauthorized = parsed.settings.rejectUnauthorized
     }
 
     try {

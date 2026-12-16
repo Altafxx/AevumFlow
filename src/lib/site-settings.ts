@@ -7,7 +7,7 @@ export type SiteSettings = {
 }
 
 const DEFAULT_SETTINGS: SiteSettings = {
-    requireEmailVerification: true,
+    requireEmailVerification: false,
     homeHoverPreview: "zoom",
 }
 

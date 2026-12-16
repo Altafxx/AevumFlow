@@ -20,7 +20,7 @@ const STEPS = [
     },
     {
         title: "Communications",
-        description: "Values already set in the server environment are filled in here. The password is not shown. Send a test before continuing. Nothing is saved until the last step.",
+        description: "Mail is optional. Values already set in the server environment are filled in here, and the password is not shown. Skip this step to leave email verification off. You can turn verification on later from admin settings.",
     },
     {
         title: "Personalize Experience",
@@ -56,6 +56,7 @@ export function SetupForm({
     const [smtpFrom, setSmtpFrom] = useState(smtp.from)
     const [tlsRejectUnauthorized, setTlsRejectUnauthorized] = useState(smtp.rejectUnauthorized)
     const [hoverPreview, setHoverPreview] = useState<HomeHoverPreview>(homeHoverPreview)
+    const [smtpSkipped, setSmtpSkipped] = useState(false)
     const [recipient, setRecipient] = useState("")
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [isTesting, setIsTesting] = useState(false)
@@ -120,11 +121,13 @@ export function SetupForm({
             return
         }
 
-        const mailProblem = communicationsError()
-        if (mailProblem) {
-            setStep(1)
-            toast.error(mailProblem)
-            return
+        if (!smtpSkipped) {
+            const mailProblem = communicationsError()
+            if (mailProblem) {
+                setStep(1)
+                toast.error(mailProblem)
+                return
+            }
         }
 
         try {
@@ -133,6 +136,7 @@ export function SetupForm({
                 email,
                 password,
                 homeHoverPreview: hoverPreview,
+                skipSmtp: smtpSkipped,
                 smtp: smtpInput(),
             })
 
@@ -170,6 +174,7 @@ export function SetupForm({
                 toast.error(error)
                 return
             }
+            setSmtpSkipped(false)
             setStep(2)
             return
         }
@@ -375,9 +380,24 @@ export function SetupForm({
                             ) : (
                                 <span />
                             )}
-                            <Button type="submit" disabled={isSubmitting || isTesting}>
-                                {step < 2 ? "Continue" : isSubmitting ? "Finishing setup" : "Finish setup"}
-                            </Button>
+                            <div className="flex items-center gap-2">
+                                {step === 1 && (
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        onClick={() => {
+                                            setSmtpSkipped(true)
+                                            setStep(2)
+                                        }}
+                                        disabled={isSubmitting || isTesting}
+                                    >
+                                        Skip
+                                    </Button>
+                                )}
+                                <Button type="submit" disabled={isSubmitting || isTesting}>
+                                    {step < 2 ? "Continue" : isSubmitting ? "Finishing setup" : "Finish setup"}
+                                </Button>
+                            </div>
                         </div>
                     </form>
                 </CardContent>
