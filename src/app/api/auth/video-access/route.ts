@@ -2,12 +2,18 @@ import { NextRequest, NextResponse } from "next/server"
 import { getToken } from "next-auth/jwt"
 import { db } from "@/lib/db-client"
 import { viewerForApiKey } from "@/lib/api-key"
+import { verifyPlaybackToken, videoFileKey } from "@/lib/playback-token"
 import { getSiteSettings } from "@/lib/site-settings"
 
 type Viewer = {
     userId: string | null
     role: string | null
 }
+
+type ResolvedViewer =
+    | { error: NextResponse }
+    | { via: "api-key" | "session"; viewer: Viewer }
+    | { via: "playback"; viewer: Viewer; fileKey: string }
 
 function readApiKey(request: NextRequest) {
     const header = request.headers.get("x-api-key")?.trim()
@@ -32,18 +38,31 @@ function readApiKey(request: NextRequest) {
     return request.nextUrl.searchParams.get("key")?.trim() || null
 }
 
-async function resolveViewer(request: NextRequest): Promise<{ viewer: Viewer } | { error: NextResponse }> {
+async function resolveViewer(request: NextRequest): Promise<ResolvedViewer> {
     const apiKey = readApiKey(request)
     if (apiKey) {
+        if (apiKey.startsWith("afp.")) {
+            const playback = verifyPlaybackToken(apiKey)
+            if (!playback) {
+                return { error: NextResponse.json({ error: "Invalid API key" }, { status: 401 }) }
+            }
+            return {
+                via: "playback",
+                fileKey: playback.fileKey,
+                viewer: { userId: playback.userId, role: null },
+            }
+        }
+
         const viewer = await viewerForApiKey(apiKey)
         if (!viewer) {
             return { error: NextResponse.json({ error: "Invalid API key" }, { status: 401 }) }
         }
-        return { viewer }
+        return { via: "api-key", viewer }
     }
 
     const token = await getToken({ req: request })
     return {
+        via: "session",
         viewer: {
             userId: typeof token?.sub === "string" ? token.sub : null,
             role: typeof token?.role === "string" ? token.role : null,
@@ -106,6 +125,7 @@ export async function GET(request: NextRequest) {
                 path: { contains: `${fileName}.json` },
             },
             select: {
+                path: true,
                 isPublic: true,
                 ownerId: true,
                 allowedUsers: true,
@@ -123,14 +143,19 @@ export async function GET(request: NextRequest) {
             return NextResponse.json({ error: "Video not found" }, { status: 404 })
         }
 
+        if (video.isPublic && (!video.folder || video.folder.isPublic)) {
+            if ((await getSiteSettings()).requireApiKeyForPublic) {
+                if (resolved.via === "api-key") return granted()
+                if (resolved.via === "playback" && resolved.fileKey === videoFileKey(video.path)) return granted()
+                return NextResponse.json({ error: "API key required" }, { status: 401 })
+            }
+            return granted()
+        }
+
         if (isStaff(viewer.role)) return granted()
 
         if (video.isPublic) {
-            if (!video.folder || video.folder.isPublic) {
-                if ((await getSiteSettings()).requireApiKeyForPublic && !viewer.userId) return denied(viewer)
-                return granted()
-            }
-            if (userAllowed(viewer.userId, video.folder.ownerId, video.folder.allowedUsers)) return granted()
+            if (video.folder && userAllowed(viewer.userId, video.folder.ownerId, video.folder.allowedUsers)) return granted()
             return denied(viewer)
         }
 

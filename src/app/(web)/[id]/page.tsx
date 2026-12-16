@@ -14,6 +14,7 @@ import Image from "next/image";
 import { canManageOwned, getActor } from "@/lib/access";
 import { VideoManage } from "@/components/video-manage";
 import { PlaybackUrl } from "@/components/playback-url";
+import { createPlaybackToken } from "@/lib/playback-token";
 import { getSiteSettings } from "@/lib/site-settings";
 import { headers } from "next/headers";
 
@@ -78,6 +79,9 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
         && video.isPublic
         && (!video.folder || video.folder.isPublic)
     const guestNeedsKey = publicPlaybackNeedsKey && !userId
+    const playerSrc = video.path && publicPlaybackNeedsKey && userId
+        ? `${video.path}?key=${encodeURIComponent(createPlaybackToken(userId, video.path))}`
+        : video.path
 
     return (
         <main className="flex flex-col min-h-screen py-24 px-4 space-y-8">
@@ -85,8 +89,8 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
                 <div className="lg:col-span-3 space-y-6">
                     {/* Video Player Section */}
                     <div className="rounded-xl overflow-hidden bg-card/50 backdrop-blur-sm border">
-                        {video?.path && !video.isProcessing && !guestNeedsKey ? (
-                            <VideoPlayerSlot src={video.path} title={video.title} availableResolutions={availableResolutions} />
+                        {playerSrc && !video.isProcessing && !guestNeedsKey ? (
+                            <VideoPlayerSlot src={playerSrc} title={video.title} availableResolutions={availableResolutions} />
                         ) : guestNeedsKey ? (
                             <div className="aspect-video bg-card/50 flex items-center justify-center px-6 text-center">
                                 <p className="max-w-md text-sm text-muted-foreground">

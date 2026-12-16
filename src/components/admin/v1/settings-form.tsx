@@ -66,8 +66,7 @@ export function SiteSettingsForm({
                 <div className="space-y-1">
                     <Label htmlFor="require-api-key">Require an API key for public videos</Label>
                     <p className="text-sm text-muted-foreground">
-                        A public playback link needs a valid API key, or a signed-in session on this site.
-                        Other players add <span className="font-mono">?key=</span> to the link.
+                        A public master.m3u8 link plays only with a valid API key. Signing in plays the video on its page.
                     </p>
                 </div>
                 <Switch

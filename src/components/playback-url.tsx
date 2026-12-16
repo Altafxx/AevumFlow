@@ -40,7 +40,7 @@ export function PlaybackUrl({ url, requireApiKey = false }: { url: string; requi
                     : "For a private video, add "}
                 <span className="font-mono text-foreground">?key=</span>
                 {requireApiKey
-                    ? " before opening it in another player. A signed-in session can still play it on this site. "
+                    ? " before opening it. Signing in plays the video on this page, and the link still needs the key. "
                     : " and an API key before opening this link in another player. "}
                 <Link href="/api-keys" className="font-medium text-foreground underline underline-offset-4">
                     Create an API key
