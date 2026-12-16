@@ -6,6 +6,8 @@ services:
         dockerfile: docker/video.Dockerfile
       environment:
         - LOCALHOST=${LOCALHOST:-false}
+      depends_on:
+        - app
       deploy:
         resources:
           limits:
@@ -28,10 +30,10 @@ services:
       build:
         context: .
         dockerfile: docker/app.Dockerfile
-      command: npm run start
+      command: sh /docker-start.sh
       environment:
-        # Database
-        - DATABASE_URL=${DATABASE_URL:-file:./prisma/data.db}
+        # From .env when set. Empty or unset falls back to file:/data/sqlite/data.db.
+        - DATABASE_URL=${DATABASE_URL:-file:/data/sqlite/data.db}
 
         # Minio Configuration
         - MINIO_ENDPOINT=${MINIO_ENDPOINT:-minio}
@@ -68,7 +70,9 @@ services:
         - ./data/vod:/app/data/vod
         - ./data/previews:/app/data/previews
         - ./src:/app/src
-        - ./prisma/data.db:/app/prisma/data.db
+        - ./prisma:/app/prisma
+        - ./data/sqlite:/data/sqlite
+        - ./scripts/docker-start.sh:/docker-start.sh:ro
       networks:
         - aevumflow
       depends_on:
