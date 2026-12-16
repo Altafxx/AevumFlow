@@ -4,7 +4,8 @@ import { dirname, join, relative } from 'path';
 
 /**
  * Preview files that can stand in for the still thumbnail.
- * Nothing calls this yet: upload, the thumbnail worker, and the UI stay on the single WebP frame.
+ * The thumbnail worker stores the GIF, and the resolution worker stores preview.mp4.
+ * The home page plays whichever one the admin selected.
  *
  * A GIF can be made from the source file during thumbnail processing.
  * A video preview reuses a rendition the resolution worker has already written, so it has to run

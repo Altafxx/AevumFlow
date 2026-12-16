@@ -4,6 +4,7 @@ import { join } from 'path';
 import { PrismaClient } from '@prisma/client';
 import { Client } from 'minio';
 import defaultConfig from '../lib/default-config';
+import { generateGifPreview } from '../lib/thumbnail-preview';
 import { mkdir, unlink } from 'fs/promises';
 import { tmpdir } from 'os';
 
@@ -32,6 +33,18 @@ parentPort?.on('message', async (data: {
     try {
         // Ensure temporary directory exists
         await mkdir(tempThumbnailPath, { recursive: true });
+
+        const gifFile = join(process.cwd(), 'data', 'previews', `${data.fileName}.gif`);
+        try {
+            await mkdir(join(process.cwd(), 'data', 'previews'), { recursive: true });
+            await generateGifPreview({
+                videoPath: data.videopath,
+                outputPath: gifFile,
+            });
+        } catch (error) {
+            console.error('Failed to generate GIF preview:', error);
+            await unlink(gifFile).catch(() => undefined);
+        }
 
         // Generate thumbnail
         await new Promise((resolve, reject) => {

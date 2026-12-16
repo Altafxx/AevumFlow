@@ -3,6 +3,7 @@ import { type NextAuthOptions } from "next-auth"
 import GithubProvider from "next-auth/providers/github"
 import CredentialsProvider from "next-auth/providers/credentials"
 import { db } from "@/lib/db-client"
+import { getSiteSettings } from "@/lib/site-settings"
 import { compare } from "bcrypt"
 
 export const authOptions: NextAuthOptions = {
@@ -40,8 +41,8 @@ export const authOptions: NextAuthOptions = {
           throw new Error('Invalid credentials');
         }
 
-        // The sign-in response exposes this code so the form can offer a new link.
-        if (!user.emailVerified) {
+        const settings = await getSiteSettings()
+        if (settings.requireEmailVerification && !user.emailVerified) {
           throw new Error('EMAIL_NOT_VERIFIED');
         }
 

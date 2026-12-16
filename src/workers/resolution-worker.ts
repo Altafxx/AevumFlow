@@ -4,6 +4,7 @@ import { join } from 'path';
 import { PrismaClient } from '@prisma/client';
 import { Client } from 'minio';
 import defaultConfig from '../lib/default-config';
+import { createLowestResolutionPreview } from '../lib/thumbnail-preview';
 import { copyFile, writeFile, rm, mkdir } from 'fs/promises';
 
 const db = new PrismaClient();
@@ -193,6 +194,15 @@ parentPort?.on('message', async (data: {
                 path: `/${data.folderPath ? data.folderPath + '/' : ''}${data.fileName}/raw.mp4`
             }
         });
+
+        try {
+            await createLowestResolutionPreview({
+                renditionDirectory: join(vodFolderPath, data.fileName),
+                outputPath: join(vodFolderPath, data.fileName, 'preview.mp4'),
+            });
+        } catch (error) {
+            console.error('Failed to create hover video preview:', error);
+        }
 
         // Update JSON manifest
         await updateJsonManifest(data.fileName, data.folderPath, [

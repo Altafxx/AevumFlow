@@ -6,13 +6,23 @@ import { SummaryCardsV1 } from "./summary-cards"
 import type { AdminDirectory } from "./types"
 import { UsersTableV1 } from "./users-table"
 import { VideosTableV1 } from "./videos-table"
+import { SiteSettingsForm } from "./settings-form"
+import type { HomeHoverPreview } from "@/lib/hover-preview"
 
-export function AdminPanelV1({ directory }: { directory: AdminDirectory }) {
+export function AdminPanelV1({
+    directory,
+    requireEmailVerification,
+    homeHoverPreview,
+}: {
+    directory: AdminDirectory
+    requireEmailVerification: boolean
+    homeHoverPreview: HomeHoverPreview
+}) {
     return (
         <div className="flex flex-col gap-8 py-16">
             <div className="flex flex-col gap-2">
                 <h1 className="text-3xl font-bold">Admin</h1>
-                <p className="text-muted-foreground">Folders, videos, and users.</p>
+                <p className="text-muted-foreground">Folders, videos, users, and site settings.</p>
             </div>
 
             <SummaryCardsV1 directory={directory} />
@@ -31,6 +41,7 @@ export function AdminPanelV1({ directory }: { directory: AdminDirectory }) {
                         Users
                         <Badge variant="secondary">{directory.users.length}</Badge>
                     </TabsTrigger>
+                    <TabsTrigger value="settings">Settings</TabsTrigger>
                 </TabsList>
 
                 <TabsContent value="videos" className="mt-4">
@@ -65,6 +76,24 @@ export function AdminPanelV1({ directory }: { directory: AdminDirectory }) {
                         </CardHeader>
                         <CardContent>
                             <UsersTableV1 users={directory.users} />
+                        </CardContent>
+                    </Card>
+                </TabsContent>
+
+                <TabsContent value="settings" className="mt-4">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Settings</CardTitle>
+                            <CardDescription>
+                                Signup verification, and what a home-page video shows while the pointer is over it.
+                                A GIF or muted preview is created for new uploads. A video that does not have one yet keeps the zoom.
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <SiteSettingsForm
+                                requireEmailVerification={requireEmailVerification}
+                                homeHoverPreview={homeHoverPreview}
+                            />
                         </CardContent>
                     </Card>
                 </TabsContent>

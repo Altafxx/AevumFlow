@@ -60,6 +60,7 @@ services:
       volumes: 
         - ./data/json:/app/data/json
         - ./data/vod:/app/data/vod
+        - ./data/previews:/app/data/previews
         - ./src:/app/src
         - ./prisma/data.db:/app/prisma/data.db
       networks:

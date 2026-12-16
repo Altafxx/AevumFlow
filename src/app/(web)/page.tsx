@@ -1,13 +1,14 @@
+import { HomeVideoCard } from "@/components/home-video-card";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { fetchPublicVideos, fetchUserVideos } from "../action/video";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import Image from "next/image";
-
-import { Upload, PlayCircle, Clock, FolderIcon, Loader2 } from "lucide-react";
+import { Upload } from "lucide-react";
 import { roleHasPermission } from "@/lib/permission-map";
+import { getSiteSettings } from "@/lib/site-settings";
+import { hoverMediaAvailable } from "@/lib/video-preview-files";
+import type { HomeHoverPreview } from "@/lib/hover-preview";
 
 export default async function Home() {
   // Get current user session
@@ -15,9 +16,11 @@ export default async function Home() {
   const canUpload = roleHasPermission(session?.user?.role, "VIDEO_CREATE");
 
   // Fetch videos based on authentication status
-  const videos = session?.user?.id
-    ? await fetchUserVideos(session.user.id)
-    : await fetchPublicVideos();
+  const [videos, settings] = await Promise.all([
+    session?.user?.id ? fetchUserVideos(session.user.id) : fetchPublicVideos(),
+    getSiteSettings(),
+  ]);
+  const previews = await Promise.all(videos.map((video) => hoverMediaAvailable(video.path)));
 
   return (
     <main className="flex flex-col min-h-screen py-24 space-y-16">
@@ -48,54 +51,32 @@ export default async function Home() {
       </div>
 
       <div id="explore" className="max-w-7xl w-full py-8 mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {videos && videos.map((video) => (
-          <Link href={`/${video?.id}`} key={video?.id} className="group">
-            <Card className="h-full overflow-hidden border bg-card/50 backdrop-blur-sm hover:bg-card/80 transition-all duration-300">
-              <CardHeader className="relative p-0">
-                <div className="overflow-hidden aspect-video relative">
-                  <Image
-                    src={video.thumbnail ? `http://${process.env.MINIO_ENDPOINT}:${process.env.MINIO_PORT}` + video.thumbnail + ".webp" : "/thumbnail.webp"}
-                    alt={video?.title}
-                    fill
-                    className="object-cover transition-transform duration-300 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-black/60 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-300">
-                    <PlayCircle className="w-12 h-12 text-white" />
-                  </div>
-                  {/* Add status indicators */}
-                  {video.isProcessing && (
-                    <div className="absolute right-2 top-2 flex items-center gap-1 bg-background/80 backdrop-blur-sm text-foreground rounded-full px-3 py-1 text-xs">
-                      <Loader2 size={12} className="animate-spin" />
-                      Processing
-                    </div>
-                  )}
-                  {!video.isProcessing && video.isReady && (
-                    <div className="absolute right-2 top-2 bg-green-500/80 text-white px-2 py-1 rounded-full text-xs flex items-center gap-1.5">
-                      <div className="w-1.5 h-1.5 bg-white rounded-full" />
-                      Ready
-                    </div>
-                  )}
-                  {video?.folder?.name && (
-                    <div className="absolute left-2 top-2 flex items-center gap-1 bg-background/80 backdrop-blur-sm text-foreground rounded-full px-3 py-1 text-xs">
-                      <FolderIcon size={12} />
-                      {video?.folder?.name}
-                    </div>
-                  )}
-                </div>
-              </CardHeader>
-              <CardContent className="p-4">
-                <CardTitle className="line-clamp-1 text-lg">{video?.title}</CardTitle>
-                <CardDescription className="line-clamp-2 mt-2">{video?.description}</CardDescription>
-              </CardContent>
-              <CardFooter className="p-4 pt-0">
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <Clock size={12} />
-                  {new Date(video?.createdAt).toLocaleString()}
-                </div>
-              </CardFooter>
-            </Card>
-          </Link>
-        ))}
+        {videos && videos.map((video, index) => {
+          const preview = previews[index]
+          const hover: HomeHoverPreview =
+            settings.homeHoverPreview === "gif" && !preview?.gif
+              ? "zoom"
+              : settings.homeHoverPreview === "video" && !preview?.video
+                ? "zoom"
+                : settings.homeHoverPreview
+
+          return (
+            <HomeVideoCard
+              key={video.id}
+              href={`/${video.id}`}
+              title={video.title}
+              description={video.description}
+              createdLabel={new Date(video.createdAt).toLocaleString()}
+              thumbnailSrc={video.thumbnail ? `http://${process.env.MINIO_ENDPOINT}:${process.env.MINIO_PORT}` + video.thumbnail + ".webp" : "/thumbnail.webp"}
+              isProcessing={video.isProcessing}
+              isReady={video.isReady}
+              folderName={video.folder?.name ?? null}
+              hover={hover}
+              gifSrc={preview?.gif ? `/previews/${video.id}?kind=gif` : null}
+              videoSrc={preview?.video ? `/previews/${video.id}?kind=video` : null}
+            />
+          )
+        })}
         {videos.length === 0 && (
           <div className="col-span-full flex flex-col items-center justify-center py-16 space-y-4">
             <div className="w-16 h-16 border-2 rounded-full flex items-center justify-center">

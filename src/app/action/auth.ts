@@ -9,6 +9,7 @@ import {
     issueVerificationEmail,
     normalizeEmail,
 } from "@/lib/email-verification"
+import { getSiteSettings } from "@/lib/site-settings"
 import { smtpConfigurationError } from "@/lib/smtp"
 
 const SEND_FAILURE = "Could not send the verification email. Check the SMTP settings and try again."
@@ -37,21 +38,42 @@ export async function registerUser(email: string, name: string, password: string
         return { error: "Enter a password" }
     }
 
-    const configError = smtpConfigurationError()
-    if (configError) {
-        return { error: configError }
-    }
-
+    const settings = await getSiteSettings()
     const existingUser = await db.user.findUnique({
         where: { email: normalizedEmail },
         select: { emailVerified: true },
     })
 
-    if (existingUser?.emailVerified) {
+    if (existingUser && (!settings.requireEmailVerification || existingUser.emailVerified)) {
         return { error: "Email already exists" }
     }
 
+    if (!settings.requireEmailVerification) {
+        try {
+            await db.user.create({
+                data: {
+                    email: normalizedEmail,
+                    name: normalizedName,
+                    hashedPassword: await hash(password, 12),
+                    emailVerified: new Date(),
+                },
+            })
+        } catch (error) {
+            if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+                return { error: "Email already exists" }
+            }
+
+            console.error("account creation failed:", error instanceof Error ? error.message : error)
+            return { error: "Could not create the account" }
+        }
+
+        return { status: "created" as const }
+    }
+
     if (existingUser) {
+        const configError = smtpConfigurationError()
+        if (configError) return { error: configError }
+
         try {
             await issueVerificationEmail(normalizedEmail)
         } catch (error) {
@@ -60,6 +82,11 @@ export async function registerUser(email: string, name: string, password: string
         }
 
         return { status: "pending" as const, email: normalizedEmail }
+    }
+
+    const configError = smtpConfigurationError()
+    if (configError) {
+        return { error: configError }
     }
 
     const hashedPassword = await hash(password, 12)
