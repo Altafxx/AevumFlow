@@ -1,0 +1,35 @@
+import { z } from "zod"
+
+const MAX_UPLOAD_BYTES = 100 * 1024 * 1024
+
+export const uploadDetailsSchema = z.object({
+    title: z.string().min(2).max(50),
+    description: z.string().optional(),
+    folder: z.string().optional(),
+})
+
+export const uploadFileSchema = z.custom<File>((value) => value instanceof File, {
+    message: "Please upload a video.",
+}).refine((file) => file.size > 0, "Please upload at least one video.").refine((file) => file.type.startsWith("video/"), "Please upload a valid video file.").refine((file) => file.size <= MAX_UPLOAD_BYTES, "Video size must be less than 100MB.")
+
+export const uploadFormSchema = uploadDetailsSchema.extend({
+    video: z.any()
+        .refine((files) => files instanceof FileList, { message: "Please upload a video." })
+        .refine((files) => files?.length > 0, { message: "Please upload at least one video." })
+        .refine((files) => files[0]?.type.startsWith("video/"), { message: "Please upload a valid video file." })
+        .refine((files) => files[0]?.size <= MAX_UPLOAD_BYTES, { message: "Video size must be less than 100MB." }),
+})
+
+export const adminVideoSchema = z.object({
+    title: z.string().trim().min(2, "Title must be 2 to 120 characters").max(120, "Title must be 2 to 120 characters"),
+    description: z.string().trim().max(2000, "Description must be 2000 characters or fewer"),
+    isPublic: z.boolean(),
+})
+
+export const ownerVideoSchema = z.object({
+    title: z.string().trim().min(2, "Title must be at least 2 characters"),
+    description: z.string().optional().transform((value) => {
+        const trimmed = value?.trim()
+        return trimmed ? trimmed : null
+    }),
+})

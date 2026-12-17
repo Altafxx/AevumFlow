@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import { z } from "zod";
+import { uploadFormSchema } from "@/lib/schemas/video";
 import { uploadVideo } from "@/app/action/video";
 import { createFolder, fetchFolders } from "@/app/action/folder";
 import { useRouter } from 'next/navigation'
@@ -46,35 +47,8 @@ export default function Upload() {
 
     useEffect(() => subscribeActiveUploads(setIsUploading), []);
 
-    const formSchema = z.object({
-        title: z
-            .string()
-            .min(2)
-            .max(50),
-        description: z
-            .string()
-            .optional(),
-        folder: z
-            .string()
-            .optional(),
-        video: z
-            .any()
-            .refine((files) => files instanceof FileList, {
-                message: "Please upload a video.",
-            })
-            .refine((files) => files?.length > 0, {
-                message: "Please upload at least one video.",
-            })
-            .refine((files) => files[0]?.type.startsWith("video/"), {
-                message: "Please upload a valid video file.",
-            })
-            .refine((files) => files[0]?.size <= 100 * 1024 * 1024, {
-                message: "Video size must be less than 100MB.",
-            })
-    })
-
-    const form = useForm<z.infer<typeof formSchema>>({
-        resolver: zodResolver(formSchema),
+    const form = useForm<z.infer<typeof uploadFormSchema>>({
+        resolver: zodResolver(uploadFormSchema),
         defaultValues: {
             title: "",
             folder: "", // Add default value for folder
@@ -148,7 +122,7 @@ export default function Upload() {
         setAllowedUsers(allowedUsers.filter(user => user !== userToRemove));
     };
 
-    const onSubmit = async (data: z.infer<typeof formSchema>) => {
+    const onSubmit = async (data: z.infer<typeof uploadFormSchema>) => {
         if (hasActiveUpload()) return
         const { title, description, video, folder } = data;
         const finishUpload = beginActiveUpload()
@@ -161,7 +135,10 @@ export default function Upload() {
             }
 
             await toast.promise(
-                uploadVideo(title, video[0], description, folder, isPublic, allowedUsers).then(() => router.refresh()),
+                uploadVideo(title, video[0], description, folder, isPublic, allowedUsers).then((result) => {
+                    if (result instanceof Error) throw result
+                    return router.refresh()
+                }),
                 {
                     loading: 'Uploading video...',
                     success: 'Video uploaded successfully',

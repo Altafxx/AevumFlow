@@ -4,6 +4,8 @@ import { Prisma } from "@prisma/client"
 import { db } from "@/lib/db-client"
 import { getActor } from "@/lib/access"
 import { normalizeEmail } from "@/lib/email-verification"
+import { accountNameSchema, passwordChangeSchema } from "@/lib/schemas/account"
+import { zodError } from "@/lib/schemas/result"
 import { getSiteSettings } from "@/lib/site-settings"
 import { sendMail, smtpConfigurationError } from "@/lib/smtp"
 import type { AccountSettingsView, EmailStep, PasswordStep } from "@/lib/account-settings"
@@ -146,9 +148,8 @@ async function fail(userId: string, error: string): Promise<Result> {
 }
 
 function passwordError(password: string, confirmation: string) {
-    if (password !== confirmation) return "Passwords do not match"
-    if (password.length < 8) return "Password must be at least 8 characters"
-    if (password.length > 72) return "Password must be 72 characters or less"
+    const parsed = passwordChangeSchema.safeParse({ password, confirmation })
+    if (!parsed.success) return zodError(parsed.error)
     return null
 }
 
@@ -260,10 +261,9 @@ export async function updateAccountName(name: string): Promise<Result> {
     const user = await signedInUser()
     if (!user) return { error: "Sign in to change your account" }
 
-    const nextName = name.trim()
-    if (nextName.length < 1 || nextName.length > 80) {
-        return fail(user.id, "Name must be 1 to 80 characters")
-    }
+    const parsedName = accountNameSchema.safeParse(name)
+    if (!parsedName.success) return fail(user.id, zodError(parsedName.error))
+    const nextName = parsedName.data
 
     await db.user.update({ where: { id: user.id }, data: { name: nextName } })
     const settings = await accountSettingsFor(user.id)

@@ -11,6 +11,8 @@ import { Worker } from 'worker_threads';
 import { tmpdir } from "os";
 import { canManageOwned, getActor, requirePermission } from "@/lib/access";
 import { roleHasPermission } from "@/lib/permission-map";
+import { zodError } from "@/lib/schemas/result";
+import { ownerVideoSchema, uploadDetailsSchema, uploadFileSchema } from "@/lib/schemas/video";
 
 export async function fetchVideos() {
     const actor = await getActor()
@@ -178,8 +180,10 @@ function isUserInAllowedList(allowedUsers: string | null, userId: string): boole
 }
 
 export async function updateVideoDetails(videoId: number, title: string, description?: string) {
-    const trimmedTitle = title.trim()
-    if (trimmedTitle.length < 2) return Error('Title must be at least 2 characters')
+    const parsed = ownerVideoSchema.safeParse({ title, description })
+    if (!parsed.success) return Error(zodError(parsed.error))
+    const trimmedTitle = parsed.data.title
+    const nextDescription = parsed.data.description
 
     const actor = await getActor()
     const video = await db.video.findUnique({ where: { id: videoId } })
@@ -191,7 +195,7 @@ export async function updateVideoDetails(videoId: number, title: string, descrip
         where: { id: videoId },
         data: {
             title: trimmedTitle,
-            description: description?.trim() ? description.trim() : null,
+            description: nextDescription,
         },
     })
 
@@ -254,8 +258,12 @@ export async function updateVideoPermissions(videoId: number, isPublic: boolean,
 }
 
 export async function uploadVideo(title: string, file: File, description?: string, folderID?: string, isPublic: boolean = true, allowedUsers?: string[]) {
-    if (!file) return Error('No file provided');
-    if (!title) return Error('No title provided');
+    const details = uploadDetailsSchema.safeParse({ title, description, folder: folderID })
+    if (!details.success) return Error(zodError(details.error))
+    const uploaded = uploadFileSchema.safeParse(file)
+    if (!uploaded.success) return Error(zodError(uploaded.error))
+    title = details.data.title
+    description = details.data.description
 
     const { actor, allowed } = await requirePermission("VIDEO_CREATE")
     if (!allowed) return Error('You do not have permission to upload videos')

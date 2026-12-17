@@ -11,6 +11,8 @@ import { Pencil } from "lucide-react"
 import { useSession } from "next-auth/react"
 import { useState } from "react"
 import { toast } from "sonner"
+import { accountProfileSchema } from "@/lib/schemas/account"
+import { zodError } from "@/lib/schemas/result"
 import { displayName } from "./format"
 import type { AdminUser } from "./types"
 
@@ -105,9 +107,14 @@ export function UserProfileButton({ user, actorRole }: { user: AdminUser; actorR
     if (!isSuperAdminRole(actorRole)) return null
 
     async function save() {
+        const parsed = accountProfileSchema.safeParse({ name, email })
+        if (!parsed.success) {
+            toast.error(zodError(parsed.error))
+            return
+        }
         try {
             setSaving(true)
-            const result = await updateUserProfile(user.id, name, email)
+            const result = await updateUserProfile(user.id, parsed.data.name, parsed.data.email)
             if ("error" in result) {
                 toast.error(result.error)
                 return

@@ -1,15 +1,14 @@
 import { createHash, randomBytes } from "crypto"
 import { db } from "@/lib/db-client"
 import { sendMail, smtpConfigurationError } from "@/lib/smtp"
+import { emailSchema } from "@/lib/schemas/account"
 
 const VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000
 const RESEND_COOLDOWN_MS = 60 * 1000
 
 export function normalizeEmail(value: string) {
-    const email = value.trim().toLowerCase()
-    if (email.length > 254) return null
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return null
-    return email
+    const parsed = emailSchema.safeParse(value || "")
+    return parsed.success ? parsed.data : null
 }
 
 function hashToken(raw: string) {

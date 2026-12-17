@@ -9,6 +9,8 @@ import { useRouter } from "next/navigation"
 import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { toast } from "sonner"
+import { registerSchema } from "@/lib/schemas/account"
+import { zodError } from "@/lib/schemas/result"
 
 type FormData = {
     email: string
@@ -23,9 +25,14 @@ export function RegisterForm({ requireVerification }: { requireVerification: boo
     const { register, handleSubmit } = useForm<FormData>()
 
     const onSubmit = async (data: FormData) => {
+        const parsed = registerSchema.safeParse(data)
+        if (!parsed.success) {
+            toast.error(zodError(parsed.error))
+            return
+        }
         try {
             setIsLoading(true)
-            const result = await registerUser(data.email, data.name, data.password)
+            const result = await registerUser(parsed.data.email, parsed.data.name, parsed.data.password)
 
             if ("error" in result) {
                 toast.error(result.error)
@@ -81,17 +88,17 @@ export function RegisterForm({ requireVerification }: { requireVerification: boo
                     <Input
                         type="text"
                         placeholder="Name"
-                        {...register("name", { required: true })}
+                        {...register("name")}
                     />
                     <Input
                         type="email"
                         placeholder="Email"
-                        {...register("email", { required: true })}
+                        {...register("email")}
                     />
                     <Input
                         type="password"
                         placeholder="Password"
-                        {...register("password", { required: true })}
+                        {...register("password")}
                     />
                     <Button
                         className="w-full"

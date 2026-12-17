@@ -24,6 +24,8 @@ import { LoaderPinwheel } from "lucide-react"
 import { useSession } from "next-auth/react"
 import { useState } from "react"
 import { toast } from "sonner"
+import { accountNameSchema, emailSchema, passwordChangeSchema } from "@/lib/schemas/account"
+import { zodError } from "@/lib/schemas/result"
 
 function CodeField({
     id,
@@ -108,7 +110,14 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                     <Button
                         type="button"
                         disabled={busy !== null}
-                        onClick={() => apply("name", () => saveAccountName(name), "Name updated")}
+                        onClick={() => {
+                            const parsed = accountNameSchema.safeParse(name)
+                            if (!parsed.success) {
+                                toast.error(zodError(parsed.error))
+                                return
+                            }
+                            apply("name", () => saveAccountName(parsed.data), "Name updated")
+                        }}
                     >
                         {busy === "name" ? <LoaderPinwheel className="h-4 w-4 animate-spin" /> : null}
                         Save name
@@ -173,7 +182,14 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                                 <Button
                                     type="button"
                                     disabled={busy !== null}
-                                    onClick={() => apply("email-new", () => requestNewEmailCode(email), "Code sent to the new email")}
+                                    onClick={() => {
+                                        const parsed = emailSchema.safeParse(email)
+                                        if (!parsed.success) {
+                                            toast.error(zodError(parsed.error))
+                                            return
+                                        }
+                                        apply("email-new", () => requestNewEmailCode(parsed.data), "Code sent to the new email")
+                                    }}
                                 >
                                     {busy === "email-new" ? <LoaderPinwheel className="h-4 w-4 animate-spin" /> : null}
                                     Send code
@@ -234,14 +250,21 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                             <Button
                                 type="button"
                                 disabled={busy !== null}
-                                onClick={() => apply("email-save", async () => {
-                                    const result = await saveEmailWithPassword(email, emailPassword)
-                                    if (!("error" in result)) {
-                                        setEmail("")
-                                        setEmailPassword("")
+                                onClick={() => {
+                                    const parsed = emailSchema.safeParse(email)
+                                    if (!parsed.success) {
+                                        toast.error(zodError(parsed.error))
+                                        return
                                     }
-                                    return result
-                                }, "Email updated")}
+                                    apply("email-save", async () => {
+                                        const result = await saveEmailWithPassword(parsed.data, emailPassword)
+                                        if (!("error" in result)) {
+                                            setEmail("")
+                                            setEmailPassword("")
+                                        }
+                                        return result
+                                    }, "Email updated")
+                                }}
                             >
                                 {busy === "email-save" ? <LoaderPinwheel className="h-4 w-4 animate-spin" /> : null}
                                 Save email
@@ -312,14 +335,21 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                                 <Button
                                     type="button"
                                     disabled={busy !== null}
-                                    onClick={() => apply("password-save", async () => {
-                                        const result = await savePasswordAfterCode(password, confirmation)
-                                        if (!("error" in result)) {
-                                            setPassword("")
-                                            setConfirmation("")
+                                    onClick={() => {
+                                        const parsed = passwordChangeSchema.safeParse({ password, confirmation })
+                                        if (!parsed.success) {
+                                            toast.error(zodError(parsed.error))
+                                            return
                                         }
-                                        return result
-                                    }, "Password updated")}
+                                        apply("password-save", async () => {
+                                            const result = await savePasswordAfterCode(parsed.data.password, parsed.data.confirmation)
+                                            if (!("error" in result)) {
+                                                setPassword("")
+                                                setConfirmation("")
+                                            }
+                                            return result
+                                        }, "Password updated")
+                                    }}
                                 >
                                     {busy === "password-save" ? <LoaderPinwheel className="h-4 w-4 animate-spin" /> : null}
                                     Save password
@@ -350,15 +380,22 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                             <Button
                                 type="button"
                                 disabled={busy !== null}
-                                onClick={() => apply("password-save", async () => {
-                                    const result = await savePasswordWithCurrent(currentPassword, password, confirmation)
-                                    if (!("error" in result)) {
-                                        setCurrentPassword("")
-                                        setPassword("")
-                                        setConfirmation("")
+                                onClick={() => {
+                                    const parsed = passwordChangeSchema.safeParse({ password, confirmation })
+                                    if (!parsed.success) {
+                                        toast.error(zodError(parsed.error))
+                                        return
                                     }
-                                    return result
-                                }, "Password updated")}
+                                    apply("password-save", async () => {
+                                        const result = await savePasswordWithCurrent(currentPassword, parsed.data.password, parsed.data.confirmation)
+                                        if (!("error" in result)) {
+                                            setCurrentPassword("")
+                                            setPassword("")
+                                            setConfirmation("")
+                                        }
+                                        return result
+                                    }, "Password updated")
+                                }}
                             >
                                 {busy === "password-save" ? <LoaderPinwheel className="h-4 w-4 animate-spin" /> : null}
                                 Save password

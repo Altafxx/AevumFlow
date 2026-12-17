@@ -17,6 +17,8 @@ import { Textarea } from "@/components/ui/textarea"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 import { toast } from "sonner"
+import { ownerVideoSchema } from "@/lib/schemas/video"
+import { zodError } from "@/lib/schemas/result"
 
 export function VideoManage({
     videoId,
@@ -41,9 +43,14 @@ export function VideoManage({
     if (!canUpdate && !canDelete) return null
 
     const save = async () => {
+        const parsed = ownerVideoSchema.safeParse({ title: nextTitle, description: nextDescription })
+        if (!parsed.success) {
+            toast.error(zodError(parsed.error))
+            return
+        }
         try {
             setIsSaving(true)
-            const result = await updateVideoDetails(videoId, nextTitle, nextDescription)
+            const result = await updateVideoDetails(videoId, parsed.data.title, parsed.data.description ?? undefined)
             if (result instanceof Error) {
                 toast.error(result.message)
                 return

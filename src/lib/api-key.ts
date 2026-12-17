@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "crypto"
 import { db } from "@/lib/db-client"
-import { defaultApiKeyExpiry, isApiKeyExpired, parseApiKeyExpiry } from "@/lib/api-key-expiry"
+import { isApiKeyExpired } from "@/lib/api-key-expiry"
+import { readApiKeyWrite, type ApiKeyWriteInput } from "@/lib/schemas/api-key"
 
 const KEY_PREFIX = "af_"
 const MAX_ACTIVE_KEYS = 10
@@ -82,40 +83,14 @@ export async function listApiKeysForUser(userId: string) {
     return rows.map(toRecord)
 }
 
-export type ApiKeyExpiryInput = {
-    disableExpiry?: boolean
-    expiresAt?: string | null
-}
-
-function expiryFromInput(input?: ApiKeyExpiryInput | boolean): { expiresAt: Date | null } | { error: string } {
-    const disableExpiry = typeof input === "boolean" ? input : input?.disableExpiry === true
-    const requested = typeof input === "boolean" ? null : input?.expiresAt
-    if (disableExpiry) return { expiresAt: null }
-    if (requested) {
-        const parsed = parseApiKeyExpiry(requested)
-        if ("error" in parsed) return { error: parsed.error }
-        return { expiresAt: parsed.expiresAt }
-    }
-    return { expiresAt: defaultApiKeyExpiry() }
-}
-
-function parseKeyName(rawName: string): { name: string } | { error: string } {
-    const name = rawName.trim()
-    if (!name) return { error: "Enter a name for this key" }
-    if (name.length > 60) return { error: "Name must be 60 characters or fewer" }
-    if (/[\u0000-\u001F]/.test(name)) return { error: "Name cannot include line breaks" }
-    return { name }
-}
+export type ApiKeyExpiryInput = ApiKeyWriteInput
 
 export async function createApiKeyForUser(userId: string, rawName: string, input?: ApiKeyExpiryInput | boolean) {
-    const parsedName = parseKeyName(rawName)
-    if ("error" in parsedName) return parsedName
-    const name = parsedName.name
-
-    const expiry = expiryFromInput(input)
-    if ("error" in expiry) return { error: expiry.error }
+    const parsed = readApiKeyWrite(rawName, input)
+    if ("error" in parsed) return parsed
+    const name = parsed.name
+    const expiresAt = parsed.expiresAt
     const secret = generateApiKey()
-    const expiresAt = expiry.expiresAt
     const active = await db.apiKey.count({ where: usableKeyWhere(userId) })
     if (active >= MAX_ACTIVE_KEYS) {
         return { error: `You can have up to ${MAX_ACTIVE_KEYS} active API keys` as const }
@@ -158,18 +133,16 @@ export async function revokeApiKeyForUser(userId: string, id: string) {
 }
 
 export async function updateApiKeyForUser(userId: string, id: string, rawName: string, input: ApiKeyExpiryInput) {
-    const parsedName = parseKeyName(rawName)
-    if ("error" in parsedName) return parsedName
-    const expiry = expiryFromInput(input)
-    if ("error" in expiry) return { error: expiry.error }
+    const parsed = readApiKeyWrite(rawName, input)
+    if ("error" in parsed) return parsed
     const result = await db.apiKey.updateMany({
         where: { id, userId, revokedAt: null },
-        data: { name: parsedName.name, expiresAt: expiry.expiresAt },
+        data: { name: parsed.name, expiresAt: parsed.expiresAt },
     })
     if (result.count === 0) return { error: "API key not found" as const }
     return {
-        name: parsedName.name,
-        expiresAt: expiry.expiresAt ? expiry.expiresAt.toISOString() : null,
+        name: parsed.name,
+        expiresAt: parsed.expiresAt ? parsed.expiresAt.toISOString() : null,
     }
 }
 

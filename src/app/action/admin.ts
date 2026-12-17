@@ -11,6 +11,9 @@ import { isStaffRole, isSuperAdminRole, type Role } from "@/lib/permission-map"
 import { deleteFolderAndReleaseVideos, removeStoredVideo } from "@/lib/folder-release"
 import { changeUserRole, parseRole } from "@/lib/role-change"
 import { videoStorageMap } from "@/lib/storage-usage"
+import { accountProfileSchema } from "@/lib/schemas/account"
+import { zodError } from "@/lib/schemas/result"
+import { adminVideoSchema } from "@/lib/schemas/video"
 
 function ownerLabel(owner: { name: string | null; email: string | null } | null) {
     return owner?.name || owner?.email || null
@@ -253,10 +256,10 @@ export async function updateUserProfile(userId: string, name: string, email: str
     const actor = await requireSuperAdmin()
     if (!actor) return { error: "Only the super admin can change account details" }
 
-    const nextName = name.trim()
-    const nextEmail = email.trim().toLowerCase()
-    if (nextName.length < 1 || nextName.length > 80) return { error: "Name must be 1 to 80 characters" }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextEmail)) return { error: "Enter a valid email" }
+    const parsed = accountProfileSchema.safeParse({ name, email })
+    if (!parsed.success) return { error: zodError(parsed.error) }
+    const nextName = parsed.data.name
+    const nextEmail = parsed.data.email
 
     try {
         await db.user.update({
@@ -277,10 +280,10 @@ export async function updateAdminVideo(videoId: number, title: string, descripti
     const actor = await requireSuperAdmin()
     if (!actor) return { error: "Only the super admin can change videos" }
 
-    const nextTitle = title.trim()
-    if (nextTitle.length < 2 || nextTitle.length > 120) return { error: "Title must be 2 to 120 characters" }
-    const nextDescription = description.trim()
-    if (nextDescription.length > 2000) return { error: "Description must be 2000 characters or fewer" }
+    const parsed = adminVideoSchema.safeParse({ title, description, isPublic })
+    if (!parsed.success) return { error: zodError(parsed.error) }
+    const nextTitle = parsed.data.title
+    const nextDescription = parsed.data.description
 
     const video = await db.video.findUnique({ where: { id: videoId }, select: { id: true } })
     if (!video) return { error: "Video not found" }
@@ -290,7 +293,7 @@ export async function updateAdminVideo(videoId: number, title: string, descripti
         data: {
             title: nextTitle,
             description: nextDescription ? nextDescription : null,
-            isPublic,
+            isPublic: parsed.data.isPublic,
         },
     })
 

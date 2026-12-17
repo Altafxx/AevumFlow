@@ -2,6 +2,7 @@
 
 import { createApiKey, revokeApiKey, updateApiKey } from "@/app/action/api-key"
 import { defaultApiKeyExpiry, expiryInstantFromDateInput, toDateInputValue } from "@/lib/api-key-expiry"
+import { readApiKeyWrite } from "@/lib/schemas/api-key"
 import type { ApiKeyRecord } from "@/lib/api-key"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -52,13 +53,17 @@ function EditApiKeyButton({
 
     const save = async () => {
         const expiresAt = disableExpiry ? null : expiryInstantFromDateInput(expiresOn)
-        if (!disableExpiry && !expiresAt) {
-            toast.error("Choose an expiry date")
+        const parsed = readApiKeyWrite(name, { disableExpiry, expiresAt })
+        if ("error" in parsed) {
+            toast.error(parsed.error)
             return
         }
         setSaving(true)
         try {
-            const result = await updateApiKey(apiKey.id, name, { disableExpiry, expiresAt })
+            const result = await updateApiKey(apiKey.id, parsed.name, {
+                disableExpiry: parsed.expiresAt == null,
+                expiresAt: parsed.expiresAt ? parsed.expiresAt.toISOString() : null,
+            })
             if ("error" in result) {
                 toast.error(result.error)
                 return
@@ -208,13 +213,17 @@ export function ApiKeysManager({ initialKeys }: { initialKeys: ApiKeyRecord[] })
 
     const create = async () => {
         const expiresAt = disableExpiry ? null : expiryInstantFromDateInput(expiresOn)
-        if (!disableExpiry && !expiresAt) {
-            toast.error("Choose an expiry date")
+        const parsed = readApiKeyWrite(name, { disableExpiry, expiresAt })
+        if ("error" in parsed) {
+            toast.error(parsed.error)
             return
         }
         setCreating(true)
         try {
-            const result = await createApiKey(name, { disableExpiry, expiresAt })
+            const result = await createApiKey(parsed.name, {
+                disableExpiry: parsed.expiresAt == null,
+                expiresAt: parsed.expiresAt ? parsed.expiresAt.toISOString() : null,
+            })
             if ("error" in result) {
                 toast.error(result.error)
                 return

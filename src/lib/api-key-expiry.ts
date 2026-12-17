@@ -1,5 +1,4 @@
 export const API_KEY_EXPIRY_MONTHS = 3
-const MAX_EXPIRY_MONTHS = 12 * 10
 
 export function addCalendarMonths(date: Date, months: number) {
     const next = new Date(date.getTime())
@@ -36,15 +35,4 @@ export function expiryInstantFromDateInput(value: string) {
     const end = new Date(year, month - 1, day, 23, 59, 59, 999)
     if (end.getFullYear() !== year || end.getMonth() !== month - 1 || end.getDate() !== day) return null
     return end.toISOString()
-}
-
-export function parseApiKeyExpiry(value: unknown, now = new Date()): { expiresAt: Date } | { error: string } {
-    if (typeof value !== "string" || !value.trim()) return { error: "Choose an expiry date" }
-    const parsed = new Date(value)
-    if (!Number.isFinite(parsed.getTime())) return { error: "Choose a valid expiry date" }
-    if (parsed.getTime() <= now.getTime()) return { error: "Choose an expiry date in the future" }
-    if (parsed.getTime() > addCalendarMonths(now, MAX_EXPIRY_MONTHS).getTime()) {
-        return { error: "Expiry must be within 10 years" }
-    }
-    return { expiresAt: parsed }
 }

@@ -10,6 +10,8 @@ import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { useState } from "react"
 import { toast } from "sonner"
+import { adminVideoSchema } from "@/lib/schemas/video"
+import { zodError } from "@/lib/schemas/result"
 import type { AdminVideo } from "./types"
 
 export function VideoEditDialog({ video }: { video: AdminVideo }) {
@@ -22,9 +24,14 @@ export function VideoEditDialog({ video }: { video: AdminVideo }) {
     const [deleting, setDeleting] = useState(false)
 
     async function save() {
+        const parsed = adminVideoSchema.safeParse({ title, description, isPublic })
+        if (!parsed.success) {
+            toast.error(zodError(parsed.error))
+            return
+        }
         try {
             setSaving(true)
-            const result = await updateAdminVideo(video.id, title, description, isPublic)
+            const result = await updateAdminVideo(video.id, parsed.data.title, parsed.data.description, parsed.data.isPublic)
             if ("error" in result) {
                 toast.error(result.error)
                 return

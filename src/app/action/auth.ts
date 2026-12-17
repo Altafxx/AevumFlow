@@ -11,6 +11,8 @@ import {
 } from "@/lib/email-verification"
 import { getSiteSettings } from "@/lib/site-settings"
 import { smtpConfigurationError } from "@/lib/smtp"
+import { registerSchema } from "@/lib/schemas/account"
+import { zodError } from "@/lib/schemas/result"
 
 const SEND_FAILURE = "Could not send the verification email. Check the SMTP settings and try again."
 
@@ -19,24 +21,10 @@ function logMailFailure(error: unknown) {
 }
 
 export async function registerUser(email: string, name: string, password: string) {
-    const normalizedEmail = normalizeEmail(email || "")
-    const normalizedName = name?.trim() ?? ""
-
-    if (!normalizedEmail) {
-        return { error: "Enter a valid email" }
-    }
-
-    if (!normalizedName) {
-        return { error: "Enter a name" }
-    }
-
-    if (normalizedName.length > 80) {
-        return { error: "Name must be 80 characters or less" }
-    }
-
-    if (!password) {
-        return { error: "Enter a password" }
-    }
+    const parsed = registerSchema.safeParse({ email, name, password })
+    if (!parsed.success) return { error: zodError(parsed.error) }
+    const normalizedEmail = parsed.data.email
+    const normalizedName = parsed.data.name
 
     const settings = await getSiteSettings()
     const existingUser = await db.user.findUnique({
