@@ -1,5 +1,21 @@
-import type { ReactNode } from "react"
+"use client"
+
+import { useId, useState, type ReactNode } from "react"
+import {
+    createColumnHelper,
+    createPaginatedRowModel,
+    createSortedRowModel,
+    rowPaginationFeature,
+    rowSortingFeature,
+    tableFeatures,
+    useTable,
+    type ColumnDef,
+    type PaginationState,
+    type SortingState,
+} from "@tanstack/react-table"
 import type { LucideIcon } from "lucide-react"
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import {
     Empty,
     EmptyDescription,
@@ -7,6 +23,8 @@ import {
     EmptyMedia,
     EmptyTitle,
 } from "@/components/ui/empty"
+import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
     Table,
     TableBody,
@@ -15,19 +33,86 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table"
+import { cn } from "@/lib/utils"
+
+const PAGE_SIZES = [10, 25, 50, 100] as const
+
+const features = tableFeatures({
+    rowPaginationFeature,
+    rowSortingFeature,
+    paginatedRowModel: createPaginatedRowModel(),
+    sortedRowModel: createSortedRowModel(),
+    sortFns: {
+        value: (rowA, rowB, columnId) => compareSortValues(rowA.getValue(columnId), rowB.getValue(columnId)),
+    },
+})
+
+type DataTableFeatures = typeof features
+
+export type ColumnSort = {
+    id: string
+    desc: boolean
+}
+
+type ColumnMeta = {
+    className?: string
+}
 
 type Column<Row> = {
     id: string
     header: string
     className?: string
     cell: (row: Row) => ReactNode
+    sortValue?: (row: Row) => string | number | null
 }
 
-export function ResourceTableV1<Row>({
+function compareSortValues(left: unknown, right: unknown) {
+    if (typeof left === "number" && typeof right === "number") {
+        return left - right
+    }
+    return String(left).localeCompare(String(right), undefined, { numeric: true, sensitivity: "base" })
+}
+
+function SortHeading({
+    title,
+    column,
+    sortingCount,
+}: {
+    title: string
+    column: {
+        getIsSorted: () => false | "asc" | "desc"
+        getSortIndex: () => number
+        getToggleSortingHandler: () => ((event: unknown) => void) | undefined
+    }
+    sortingCount: number
+}) {
+    const sorted = column.getIsSorted()
+    const Icon = sorted === "asc" ? ArrowUp : sorted === "desc" ? ArrowDown : ArrowUpDown
+    return (
+        <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="-ml-3"
+            onClick={(event) => column.getToggleSortingHandler()?.(event)}
+        >
+            {title}
+            <Icon data-icon="inline-end" />
+            {sorted && sortingCount > 1 ? <span>{column.getSortIndex() + 1}</span> : null}
+        </Button>
+    )
+}
+
+function columnClassName<Row extends Record<string, unknown>>(column: { columnDef: ColumnDef<DataTableFeatures, Row> }) {
+    return (column.columnDef.meta as ColumnMeta | undefined)?.className
+}
+
+export function ResourceTableV1<Row extends Record<string, unknown>>({
     rows,
     columns,
     empty,
     getRowKey,
+    initialSorting = [],
 }: {
     rows: Row[]
     columns: Column<Row>[]
@@ -37,10 +122,52 @@ export function ResourceTableV1<Row>({
         icon: LucideIcon
     }
     getRowKey: (row: Row) => string | number
+    initialSorting?: ColumnSort[]
 }) {
+    const pageSizeId = useId()
+    const [sorting, setSorting] = useState<SortingState>(initialSorting)
+    const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 })
+    const helper = createColumnHelper<DataTableFeatures, Row>()
+    const columnDefs = columns.map((column) => {
+        const meta: ColumnMeta = { className: column.className }
+        if (!column.sortValue) {
+            return helper.display({
+                id: column.id,
+                header: column.header,
+                cell: (info) => column.cell(info.row.original),
+                enableSorting: false,
+                meta,
+            })
+        }
+        const sortValue = column.sortValue
+        return helper.accessor((row) => {
+            const value = sortValue(row)
+            return value == null || value === "" ? undefined : value
+        }, {
+            id: column.id,
+            header: ({ column: tableColumn }) => (
+                <SortHeading title={column.header} column={tableColumn} sortingCount={sorting.length} />
+            ),
+            cell: (info) => column.cell(info.row.original),
+            sortFn: "value",
+            sortUndefined: "last",
+            meta,
+        })
+    })
+    const table = useTable({
+        features,
+        data: rows,
+        columns: columnDefs as ColumnDef<DataTableFeatures, Row>[],
+        getRowId: (row) => String(getRowKey(row)),
+        state: { sorting, pagination },
+        onSortingChange: setSorting,
+        onPaginationChange: setPagination,
+        enableMultiSort: true,
+        enableSortingRemoval: true,
+    })
+
     if (rows.length === 0) {
         const Icon = empty.icon
-
         return (
             <Empty className="border">
                 <EmptyHeader>
@@ -54,28 +181,118 @@ export function ResourceTableV1<Row>({
         )
     }
 
+    const pageCount = Math.max(table.getPageCount(), 1)
+    const pageIndex = table.state.pagination.pageIndex
+
     return (
-        <Table>
-            <TableHeader>
-                <TableRow>
-                    {columns.map((column) => (
-                        <TableHead key={column.id} className={column.className}>
-                            {column.header}
-                        </TableHead>
+        <div className="flex flex-col gap-4">
+            <Table>
+                <TableHeader>
+                    {table.getHeaderGroups().map((headerGroup) => (
+                        <TableRow key={headerGroup.id}>
+                            {headerGroup.headers.map((header) => {
+                                const sorted = header.column.getIsSorted()
+                                return (
+                                    <TableHead
+                                        key={header.id}
+                                        className={columnClassName(header.column)}
+                                        aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : header.column.getCanSort() ? "none" : undefined}
+                                    >
+                                        {header.isPlaceholder ? null : <table.FlexRender header={header} />}
+                                    </TableHead>
+                                )
+                            })}
+                        </TableRow>
                     ))}
-                </TableRow>
-            </TableHeader>
-            <TableBody>
-                {rows.map((row) => (
-                    <TableRow key={getRowKey(row)}>
-                        {columns.map((column) => (
-                            <TableCell key={column.id} className={column.className}>
-                                {column.cell(row)}
-                            </TableCell>
-                        ))}
-                    </TableRow>
-                ))}
-            </TableBody>
-        </Table>
+                </TableHeader>
+                <TableBody>
+                    {table.getRowModel().rows.map((row) => (
+                        <TableRow key={row.id}>
+                            {row.getAllCells().map((cell) => (
+                                <TableCell key={cell.id} className={cn(columnClassName(cell.column))}>
+                                    <table.FlexRender cell={cell} />
+                                </TableCell>
+                            ))}
+                        </TableRow>
+                    ))}
+                </TableBody>
+            </Table>
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-sm text-muted-foreground">
+                    Click a heading to sort. Shift-click to sort by another column too.
+                </p>
+                <div className="flex flex-wrap items-center gap-4">
+                    <div className="flex items-center gap-2">
+                        <Label htmlFor={pageSizeId}>Rows per page</Label>
+                        <Select
+                            value={`${table.state.pagination.pageSize}`}
+                            onValueChange={(value) => table.setPageSize(Number(value))}
+                        >
+                            <SelectTrigger id={pageSizeId} className="w-20">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent side="top">
+                                <SelectGroup>
+                                    {PAGE_SIZES.map((pageSize) => (
+                                        <SelectItem key={pageSize} value={`${pageSize}`}>
+                                            {pageSize}
+                                        </SelectItem>
+                                    ))}
+                                </SelectGroup>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <p className="text-sm font-medium">
+                        Page {pageIndex + 1} of {pageCount}
+                    </p>
+                    <div className="flex items-center gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            className="hidden size-8 lg:inline-flex"
+                            onClick={() => table.setPageIndex(0)}
+                            disabled={!table.getCanPreviousPage()}
+                        >
+                            <span className="sr-only">First page</span>
+                            <ChevronsLeft />
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            className="size-8"
+                            onClick={() => table.previousPage()}
+                            disabled={!table.getCanPreviousPage()}
+                        >
+                            <span className="sr-only">Previous page</span>
+                            <ChevronLeft />
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            className="size-8"
+                            onClick={() => table.nextPage()}
+                            disabled={!table.getCanNextPage()}
+                        >
+                            <span className="sr-only">Next page</span>
+                            <ChevronRight />
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            className="hidden size-8 lg:inline-flex"
+                            onClick={() => table.setPageIndex(pageCount - 1)}
+                            disabled={!table.getCanNextPage()}
+                        >
+                            <span className="sr-only">Last page</span>
+                            <ChevronsRight />
+                        </Button>
+                    </div>
+                </div>
+            </div>
+        </div>
     )
 }

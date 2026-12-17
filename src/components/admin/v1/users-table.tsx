@@ -1,3 +1,5 @@
+"use client"
+
 import { Users } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { isSuperAdminRole, type Role } from "@/lib/permission-map"
@@ -11,6 +13,7 @@ export function UsersTableV1({ users, actorRole }: { users: AdminUser[]; actorRo
         <ResourceTableV1
             rows={users}
             getRowKey={(user) => user.id}
+            initialSorting={[{ id: "email", desc: false }]}
             empty={{
                 title: "No users",
                 description: "Registered accounts will show up here.",
@@ -20,11 +23,13 @@ export function UsersTableV1({ users, actorRole }: { users: AdminUser[]; actorRo
                 {
                     id: "name",
                     header: "Name",
+                    sortValue: (user) => user.name,
                     cell: (user) => <span className="font-medium">{displayName(user.name)}</span>,
                 },
                 {
                     id: "email",
                     header: "Email",
+                    sortValue: (user) => user.email,
                     cell: (user) => (
                         <span className="block max-w-64 truncate">{displayName(user.email)}</span>
                     ),
@@ -32,21 +37,25 @@ export function UsersTableV1({ users, actorRole }: { users: AdminUser[]; actorRo
                 {
                     id: "videos",
                     header: "Videos",
+                    sortValue: (user) => user.videoCount,
                     cell: (user) => user.videoCount,
                 },
                 {
                     id: "folders",
                     header: "Folders",
+                    sortValue: (user) => user.folderCount,
                     cell: (user) => user.folderCount,
                 },
                 {
                     id: "role",
                     header: "Role",
+                    sortValue: (user) => ({ GUEST: 0, USER: 1, ADMIN: 2, SUPER_ADMIN: 3 }[user.role]),
                     cell: (user) => <UserRoleControl user={user} actorRole={actorRole} />,
                 },
                 {
                     id: "verification",
                     header: "Verification",
+                    sortValue: (user) => user.emailVerified ? "Verified" : "Unverified",
                     cell: (user) => (
                         <Badge variant={user.emailVerified ? "secondary" : "outline"}>
                             {user.emailVerified ? "Verified" : "Unverified"}

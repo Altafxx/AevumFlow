@@ -1,3 +1,5 @@
+"use client"
+
 import Link from "next/link"
 import { Video } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -12,6 +14,7 @@ export function VideosTableV1({ videos, canManage }: { videos: AdminVideo[]; can
         <ResourceTableV1
             rows={videos}
             getRowKey={(video) => video.id}
+            initialSorting={[{ id: "added", desc: true }]}
             empty={{
                 title: "No videos",
                 description: "Uploaded videos will show up here.",
@@ -21,6 +24,7 @@ export function VideosTableV1({ videos, canManage }: { videos: AdminVideo[]; can
                 {
                     id: "title",
                     header: "Title",
+                    sortValue: (video) => video.title,
                     cell: (video) => (
                         <Button variant="link" size="sm" className="h-auto max-w-64 px-0" asChild>
                             <Link href={`/${video.id}`} className="truncate">
@@ -32,6 +36,7 @@ export function VideosTableV1({ videos, canManage }: { videos: AdminVideo[]; can
                 {
                     id: "file",
                     header: "File",
+                    sortValue: (video) => video.filename,
                     cell: (video) => (
                         <span className="block max-w-48 truncate text-muted-foreground">
                             {video.filename}
@@ -41,21 +46,25 @@ export function VideosTableV1({ videos, canManage }: { videos: AdminVideo[]; can
                 {
                     id: "folder",
                     header: "Folder",
+                    sortValue: (video) => video.folderName,
                     cell: (video) => displayName(video.folderName),
                 },
                 {
                     id: "owner",
                     header: "Owner",
+                    sortValue: (video) => video.ownerName,
                     cell: (video) => displayName(video.ownerName),
                 },
                 {
                     id: "access",
                     header: "Access",
+                    sortValue: (video) => video.isPublic ? "Public" : "Private",
                     cell: (video) => <AccessBadgeV1 isPublic={video.isPublic} />,
                 },
                 {
                     id: "status",
                     header: "Status",
+                    sortValue: (video) => video.isProcessing ? "Processing" : video.isReady ? "Ready" : "Not ready",
                     cell: (video) => (
                         <VideoStatusBadgeV1
                             isProcessing={video.isProcessing}
@@ -67,6 +76,7 @@ export function VideosTableV1({ videos, canManage }: { videos: AdminVideo[]; can
                     id: "added",
                     header: "Added",
                     className: "whitespace-nowrap",
+                    sortValue: (video) => video.createdAt,
                     cell: (video) => formatCreatedAt(video.createdAt),
                 },
                 ...(canManage

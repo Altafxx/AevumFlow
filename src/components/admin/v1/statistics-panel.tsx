@@ -1,3 +1,5 @@
+"use client"
+
 import Link from "next/link"
 import { Folder, UserRound, Video } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
@@ -83,12 +85,13 @@ export function StatisticsPanelV1({ stats, actorRole }: { stats: UsageStatistics
                     <Card>
                         <CardHeader>
                             <CardTitle>Videos</CardTitle>
-                            <CardDescription>Sorted by views. A view is one start of master.m3u8.</CardDescription>
+                            <CardDescription>A view is one start of master.m3u8.</CardDescription>
                         </CardHeader>
                         <CardContent>
                             <ResourceTableV1
                                 rows={stats.videos}
                                 getRowKey={(video) => video.id}
+                                initialSorting={[{ id: "views", desc: true }]}
                                 empty={{
                                     title: "No videos",
                                     description: "Uploaded videos will show up here.",
@@ -98,6 +101,7 @@ export function StatisticsPanelV1({ stats, actorRole }: { stats: UsageStatistics
                                     {
                                         id: "title",
                                         header: "Title",
+                                        sortValue: (video) => video.title,
                                         cell: (video) => (
                                             <Button variant="link" size="sm" className="h-auto max-w-64 px-0" asChild>
                                                 <Link href={`/${video.id}`} className="truncate">
@@ -109,22 +113,26 @@ export function StatisticsPanelV1({ stats, actorRole }: { stats: UsageStatistics
                                     {
                                         id: "folder",
                                         header: "Folder",
+                                        sortValue: (video) => video.folderName,
                                         cell: (video) => displayName(video.folderName),
                                     },
                                     {
                                         id: "owner",
                                         header: "Owner",
+                                        sortValue: (video) => video.ownerName,
                                         cell: (video) => displayName(video.ownerName),
                                     },
                                     {
                                         id: "views",
                                         header: "Views",
+                                        sortValue: (video) => video.viewCount,
                                         cell: (video) => video.viewCount.toLocaleString(),
                                     },
                                     {
                                         id: "storage",
                                         header: "Storage",
                                         className: "whitespace-nowrap",
+                                        sortValue: (video) => video.storageBytes,
                                         cell: (video) => formatBytes(video.storageBytes),
                                     },
                                 ]}
@@ -143,6 +151,7 @@ export function StatisticsPanelV1({ stats, actorRole }: { stats: UsageStatistics
                             <ResourceTableV1
                                 rows={stats.folders}
                                 getRowKey={(folder) => folder.id}
+                                initialSorting={[{ id: "storage", desc: true }]}
                                 empty={{
                                     title: "No folders",
                                     description: "Folders created for uploads will show up here.",
@@ -152,22 +161,26 @@ export function StatisticsPanelV1({ stats, actorRole }: { stats: UsageStatistics
                                     {
                                         id: "name",
                                         header: "Name",
+                                        sortValue: (folder) => folder.name,
                                         cell: (folder) => <span className="font-medium">{folder.name}</span>,
                                     },
                                     {
                                         id: "owner",
                                         header: "Owner",
+                                        sortValue: (folder) => folder.ownerName,
                                         cell: (folder) => displayName(folder.ownerName),
                                     },
                                     {
                                         id: "videos",
                                         header: "Videos",
+                                        sortValue: (folder) => folder.videoCount,
                                         cell: (folder) => folder.videoCount,
                                     },
                                     {
                                         id: "storage",
                                         header: "Storage",
                                         className: "whitespace-nowrap",
+                                        sortValue: (folder) => folder.storageBytes,
                                         cell: (folder) => formatBytes(folder.storageBytes),
                                     },
                                 ]}
@@ -186,6 +199,7 @@ export function StatisticsPanelV1({ stats, actorRole }: { stats: UsageStatistics
                             <ResourceTableV1
                                 rows={stats.accounts}
                                 getRowKey={(account) => account.id}
+                                initialSorting={[{ id: "storage", desc: true }]}
                                 empty={{
                                     title: "No accounts",
                                     description: "Registered accounts will show up here.",
@@ -195,11 +209,13 @@ export function StatisticsPanelV1({ stats, actorRole }: { stats: UsageStatistics
                                     {
                                         id: "name",
                                         header: "Name",
+                                        sortValue: (account) => account.name,
                                         cell: (account) => <span className="font-medium">{displayName(account.name)}</span>,
                                     },
                                     {
                                         id: "email",
                                         header: "Email",
+                                        sortValue: (account) => account.email,
                                         cell: (account) => (
                                             <span className="block max-w-64 truncate">{displayName(account.email)}</span>
                                         ),
@@ -207,12 +223,14 @@ export function StatisticsPanelV1({ stats, actorRole }: { stats: UsageStatistics
                                     {
                                         id: "videos",
                                         header: "Videos",
+                                        sortValue: (account) => account.videoCount,
                                         cell: (account) => account.videoCount,
                                     },
                                     {
                                         id: "storage",
                                         header: "Storage",
                                         className: "whitespace-nowrap",
+                                        sortValue: (account) => account.storageBytes,
                                         cell: (account) => formatBytes(account.storageBytes),
                                     },
                                 ]}
@@ -227,8 +245,8 @@ export function StatisticsPanelV1({ stats, actorRole }: { stats: UsageStatistics
                             <CardTitle>API keys</CardTitle>
                             <CardDescription>
                                 {canDisableKeys
-                                    ? "Sorted by playback starts. Disabling a key stops it from playing videos."
-                                    : "Sorted by how many playback starts each key has made."}
+                                    ? "Disabling a key stops it from playing videos."
+                                    : "Playback starts made with each key."}
                             </CardDescription>
                         </CardHeader>
                         <CardContent>

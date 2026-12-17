@@ -64,6 +64,7 @@ export function ApiKeysTableV1({ apiKeys, canDisable }: { apiKeys: AdminApiKey[]
         <ResourceTableV1
             rows={apiKeys}
             getRowKey={(key) => key.id}
+            initialSorting={[{ id: "uses", desc: true }]}
             empty={{
                 title: "No API keys",
                 description: "Keys created by accounts will show up here.",
@@ -73,32 +74,38 @@ export function ApiKeysTableV1({ apiKeys, canDisable }: { apiKeys: AdminApiKey[]
                 {
                     id: "name",
                     header: "Name",
+                    sortValue: (key) => key.name,
                     cell: (key) => <span className="font-medium">{key.name}</span>,
                 },
                 {
                     id: "prefix",
                     header: "Key",
+                    sortValue: (key) => key.prefix,
                     cell: (key) => <span className="font-mono text-muted-foreground">{key.prefix}…</span>,
                 },
                 {
                     id: "owner",
                     header: "Owner",
+                    sortValue: (key) => key.ownerName,
                     cell: (key) => displayName(key.ownerName),
                 },
                 {
                     id: "uses",
                     header: "Uses",
+                    sortValue: (key) => key.useCount,
                     cell: (key) => key.useCount.toLocaleString(),
                 },
                 {
                     id: "last",
                     header: "Last used",
                     className: "whitespace-nowrap",
+                    sortValue: (key) => key.lastUsedAt,
                     cell: (key) => key.lastUsedAt ? formatCreatedAt(key.lastUsedAt) : "Never",
                 },
                 {
                     id: "status",
                     header: "Status",
+                    sortValue: (key) => key.revokedAt ? "Disabled" : "Active",
                     cell: (key) => key.revokedAt ? "Disabled" : "Active",
                 },
                 ...(canDisable
