@@ -2,13 +2,25 @@ import { z } from "zod"
 
 const MAX_UPLOAD_BYTES = 100 * 1024 * 1024
 
+export function isUploadedFile(value: unknown): value is File {
+    if (typeof File === "function" && value instanceof File) return true
+    if (typeof value !== "object" || value === null) return false
+
+    const candidate = value as { name?: unknown; size?: unknown; type?: unknown; arrayBuffer?: unknown }
+    return typeof candidate.name === "string"
+        && typeof candidate.size === "number"
+        && Number.isFinite(candidate.size)
+        && typeof candidate.type === "string"
+        && typeof candidate.arrayBuffer === "function"
+}
+
 export const uploadDetailsSchema = z.object({
     title: z.string().min(2).max(50),
     description: z.string().optional(),
     folder: z.string().optional(),
 })
 
-export const uploadFileSchema = z.custom<File>((value) => value instanceof File, {
+export const uploadFileSchema = z.custom<File>(isUploadedFile, {
     message: "Please upload a video.",
 }).refine((file) => file.size > 0, "Please upload at least one video.").refine((file) => file.type.startsWith("video/"), "Please upload a valid video file.").refine((file) => file.size <= MAX_UPLOAD_BYTES, "Video size must be less than 100MB.")
 

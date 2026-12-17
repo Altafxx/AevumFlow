@@ -2,6 +2,7 @@
 
 import { requirePermission } from "@/lib/access"
 import { storePlaceholderThumbnail, placeholderThumbnailExists } from "@/lib/placeholder-thumbnail"
+import { isUploadedFile } from "@/lib/schemas/video"
 import { hasSuperAdmin } from "@/lib/setup"
 
 export async function savePlaceholderThumbnail(formData: FormData) {
@@ -13,7 +14,7 @@ export async function savePlaceholderThumbnail(formData: FormData) {
     }
 
     const file = formData.get("thumbnail")
-    if (!(file instanceof File)) return { error: "Missing thumbnail" }
+    if (!isUploadedFile(file)) return { error: "Missing thumbnail" }
     if (file.size <= 0 || file.size > 1_500_000) return { error: "Thumbnail file is invalid" }
 
     try {
