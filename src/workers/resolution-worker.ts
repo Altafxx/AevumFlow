@@ -115,7 +115,7 @@ const updateJsonManifest = async (fileName: string, folderPath: string, resoluti
     await writeFile(jsonPath, JSON.stringify(manifest, null, 4));
 };
 
-export async function processVideoResolutions(data: VideoJob) {
+export async function processVideoResolutions(data: VideoJob, onProgress?: (stage: string) => void) {
     await db.videoVersion.deleteMany({ where: { videoId: data.videoId } })
     try {
         const metadata = await new Promise<Ffmpeg.FfprobeData>((resolve, reject) => {
@@ -132,6 +132,7 @@ export async function processVideoResolutions(data: VideoJob) {
 
         const originalHeight = videoStream.height;
         const originalResolutionName = getOriginalResolutionName(originalHeight);
+        onProgress?.(originalResolutionName);
 
         // Create paths with folder structure
         const vodFolderPath = join(process.cwd(), "data/vod", data.folderPath);
@@ -158,6 +159,7 @@ export async function processVideoResolutions(data: VideoJob) {
 
         // Process each lower resolution
         for (const resolution of resolutionsToProcess) {
+            onProgress?.(resolution.name);
             const outputFileName = `${resolution.name}.mp4`;
             const outputPath = join(vodFolderPath, data.fileName, outputFileName);
 
@@ -183,6 +185,7 @@ export async function processVideoResolutions(data: VideoJob) {
         });
 
         try {
+            onProgress?.("Preview");
             await createLowestResolutionPreview({
                 renditionDirectory: join(vodFolderPath, data.fileName),
                 outputPath: join(vodFolderPath, data.fileName, 'preview.mp4'),

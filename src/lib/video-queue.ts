@@ -7,12 +7,22 @@ import path from "path"
 const queueState = globalThis as unknown as {
     videoQueueRunning?: boolean
     videoQueueCurrentId?: number | null
+    videoQueueStage?: string | null
 }
 
 export function readVideoQueueActivity() {
     return {
         running: queueState.videoQueueRunning === true,
         currentId: queueState.videoQueueCurrentId ?? null,
+        stage: queueState.videoQueueStage ?? null,
+    }
+}
+
+function reportStage(stage: string) {
+    if (queueState.videoQueueStage === stage) return
+    queueState.videoQueueStage = stage
+    if (queueState.videoQueueCurrentId != null) {
+        console.log(`Video ${queueState.videoQueueCurrentId} encoding ${stage}`)
     }
 }
 
@@ -51,11 +61,13 @@ async function runQueue() {
 
 async function runOne(video: QueuedVideo) {
     queueState.videoQueueCurrentId = video.id
+    queueState.videoQueueStage = null
     try {
         await runOneJob(video)
     } finally {
         if (queueState.videoQueueCurrentId === video.id) {
             queueState.videoQueueCurrentId = null
+            queueState.videoQueueStage = null
         }
     }
 }
@@ -76,9 +88,10 @@ async function runOneJob(video: QueuedVideo) {
     }
 
     try {
-        await processVideoResolutions(source)
+        reportStage("Starting")
+        await processVideoResolutions(source, reportStage)
         try {
-            await processVideoThumbnail(source)
+            await processVideoThumbnail(source, reportStage)
         } catch (error) {
             console.error(`Thumbnail failed for video ${video.id}:`, error)
         }

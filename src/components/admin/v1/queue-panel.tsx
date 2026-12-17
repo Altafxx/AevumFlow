@@ -117,6 +117,7 @@ export function QueuePanel() {
                             <TableRow>
                                 <TableHead className="w-12">#</TableHead>
                                 <TableHead>Status</TableHead>
+                                <TableHead>Resolution</TableHead>
                                 <TableHead>Title</TableHead>
                                 <TableHead>File</TableHead>
                                 <TableHead>Owner</TableHead>
@@ -134,6 +135,7 @@ export function QueuePanel() {
                                             <Badge variant="secondary">Waiting</Badge>
                                         )}
                                     </TableCell>
+                                    <TableCell>{displayName(job.resolution)}</TableCell>
                                     <TableCell>
                                         <Button variant="link" size="sm" className="h-auto max-w-64 px-0" asChild>
                                             <Link href={`/${job.id}`} className="truncate">

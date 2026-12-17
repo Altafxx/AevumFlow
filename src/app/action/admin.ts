@@ -107,7 +107,7 @@ export async function fetchAdminDirectory(): Promise<{ directory: AdminDirectory
 
 export async function fetchVideoQueue(): Promise<VideoQueueJob[]> {
     await requireStaff("/admin")
-    const { currentId } = readVideoQueueActivity()
+    const { currentId, stage } = readVideoQueueActivity()
     const videos = await db.video.findMany({
         where: { isProcessing: true },
         orderBy: { createdAt: "asc" },
@@ -128,6 +128,7 @@ export async function fetchVideoQueue(): Promise<VideoQueueJob[]> {
         createdAt: video.createdAt.toISOString(),
         state: video.id === currentId ? "running" : "waiting",
         position: index + 1,
+        resolution: video.id === currentId ? stage : null,
     }))
 }
 

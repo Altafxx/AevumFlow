@@ -52,6 +52,7 @@ export type VideoQueueJob = {
     createdAt: string
     state: "running" | "waiting"
     position: number
+    resolution: string | null
 }
 
 export type AdminDirectory = {

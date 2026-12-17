@@ -19,7 +19,8 @@ const minioClient = new Client({
     secretKey: config.minio.secretKey,
 });
 
-export async function processVideoThumbnail(data: VideoJob) {
+export async function processVideoThumbnail(data: VideoJob, onProgress?: (stage: string) => void) {
+    onProgress?.("Thumbnail");
     const tempThumbnailPath = join(tmpdir(), 'video-thumbnails');
     const thumbnailFile = join(tempThumbnailPath, `${data.fileName}.webp`);
 

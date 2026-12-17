@@ -126,7 +126,7 @@ Admins and the super admin open **Admin** from the bar. The page summarizes the 
 
 ### Queue
 
-Uploads are encoded one at a time, oldest first. This tab lists the video being encoded and the ones waiting behind it. The list updates on its own. A video that failed encoding leaves the queue and shows as not ready on the Videos tab.
+Uploads are encoded one at a time, oldest first. This tab lists the video being encoded and the ones waiting behind it. The running row names the resolution currently being encoded, then Preview and Thumbnail for those later steps. The list updates on its own. A video that failed encoding leaves the queue and shows as not ready on the Videos tab.
 
 ### Videos
 
