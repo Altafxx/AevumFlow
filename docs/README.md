@@ -18,6 +18,8 @@ There is one super admin. After that account exists, `/setup` returns you to the
 
 Signed-out visitors see **Sign in** and **Sign up**. Registration asks for a name, an email, and a password. If email verification is on, the new account cannot sign in until the link in that email is opened.
 
+**Forgot password?** appears on the sign-in page when email delivery is configured. It sends a one-hour link to the address on the account. The page says a link was sent even when that address has no account. The link opens a page to choose a new password and works once. Changing a password while signed in stays on **Settings**.
+
 The account menu has:
 
 - **Settings** for your name, email, and password

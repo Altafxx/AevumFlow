@@ -8,6 +8,8 @@ export async function middleware(request: NextRequest) {
     const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/')
     const isAuthPage = pathname.startsWith('/login') ||
         pathname.startsWith('/register') ||
+        pathname.startsWith('/forgot-password') ||
+        pathname.startsWith('/reset-password') ||
         isAdminLogin
 
     if (isAuthPage) {
@@ -39,6 +41,10 @@ export const config = {
         '/statistics/:path*',
         '/login',
         '/register',
+        '/forgot-password',
+        '/forgot-password/:path*',
+        '/reset-password',
+        '/reset-password/:path*',
         '/admin',
         '/admin/:path*',
     ]
