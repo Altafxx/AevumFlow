@@ -10,8 +10,10 @@ import type { AdminDirectory } from "./types"
 import { isSuperAdminRole, type Role } from "@/lib/permission-map"
 import { UsersTableV1 } from "./users-table"
 import { VideosTableV1 } from "./videos-table"
+import { QueueLive, QueuePanel, QueueTabBadge } from "./queue-panel"
 import { SiteSettingsForm } from "./settings-form"
 import { SmtpSettingsForm } from "./smtp-form"
+import type { VideoQueueJob } from "./types"
 import type { HomeHoverPreview } from "@/lib/hover-preview"
 import type { SmtpAdminView } from "@/lib/smtp"
 
@@ -24,6 +26,7 @@ export function AdminPanelV1({
     requirePasswordChangeCode,
     homeHoverPreview,
     smtp,
+    queue,
 }: {
     directory: AdminDirectory
     actorRole: Role
@@ -33,6 +36,7 @@ export function AdminPanelV1({
     requirePasswordChangeCode: boolean
     homeHoverPreview: HomeHoverPreview
     smtp: SmtpAdminView
+    queue: VideoQueueJob[]
 }) {
     const canManage = isSuperAdminRole(actorRole)
     return (
@@ -52,8 +56,13 @@ export function AdminPanelV1({
 
             <SummaryCardsV1 directory={directory} />
 
+            <QueueLive initial={queue}>
             <Tabs defaultValue="videos">
-                <TabsList>
+                <TabsList className="h-auto flex-wrap justify-start">
+                    <TabsTrigger value="queue" className="gap-2">
+                        Queue
+                        <QueueTabBadge />
+                    </TabsTrigger>
                     <TabsTrigger value="videos" className="gap-2">
                         Videos
                         <Badge variant="secondary">{directory.videos.length}</Badge>
@@ -68,6 +77,10 @@ export function AdminPanelV1({
                     </TabsTrigger>
                     <TabsTrigger value="settings">Settings</TabsTrigger>
                 </TabsList>
+
+                <TabsContent value="queue" className="mt-4">
+                    <QueuePanel />
+                </TabsContent>
 
                 <TabsContent value="videos" className="mt-4">
                     <Card>
@@ -149,6 +162,7 @@ export function AdminPanelV1({
                     </Card>
                 </TabsContent>
             </Tabs>
+            </QueueLive>
         </div>
     )
 }

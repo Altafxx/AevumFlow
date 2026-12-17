@@ -4,7 +4,8 @@ import { readdir, readFile, rename, stat, writeFile } from "fs/promises"
 import { join } from "path"
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
-import type { AdminDirectory, UsageStatistics } from "@/components/admin/v1/types"
+import type { AdminDirectory, UsageStatistics, VideoQueueJob } from "@/components/admin/v1/types"
+import { readVideoQueueActivity } from "@/lib/video-queue"
 import { getActor } from "@/lib/access"
 import { db } from "@/lib/db-client"
 import { isStaffRole, isSuperAdminRole, type Role } from "@/lib/permission-map"
@@ -102,6 +103,32 @@ export async function fetchAdminDirectory(): Promise<{ directory: AdminDirectory
         })),
         },
     }
+}
+
+export async function fetchVideoQueue(): Promise<VideoQueueJob[]> {
+    await requireStaff("/admin")
+    const { currentId } = readVideoQueueActivity()
+    const videos = await db.video.findMany({
+        where: { isProcessing: true },
+        orderBy: { createdAt: "asc" },
+        select: {
+            id: true,
+            title: true,
+            filename: true,
+            createdAt: true,
+            owner: { select: { name: true, email: true } },
+        },
+    })
+
+    return videos.map((video, index) => ({
+        id: video.id,
+        title: video.title,
+        filename: video.filename,
+        ownerName: ownerLabel(video.owner),
+        createdAt: video.createdAt.toISOString(),
+        state: video.id === currentId ? "running" : "waiting",
+        position: index + 1,
+    }))
 }
 
 export async function fetchUsageStatistics(): Promise<{ stats: UsageStatistics; actorRole: Role }> {

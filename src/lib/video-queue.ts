@@ -4,7 +4,17 @@ import { processVideoThumbnail } from "@/workers/thumbnail-worker"
 import { access, rm } from "fs/promises"
 import path from "path"
 
-const queueState = globalThis as unknown as { videoQueueRunning?: boolean }
+const queueState = globalThis as unknown as {
+    videoQueueRunning?: boolean
+    videoQueueCurrentId?: number | null
+}
+
+export function readVideoQueueActivity() {
+    return {
+        running: queueState.videoQueueRunning === true,
+        currentId: queueState.videoQueueCurrentId ?? null,
+    }
+}
 
 type QueuedVideo = {
     id: number
@@ -40,6 +50,17 @@ async function runQueue() {
 }
 
 async function runOne(video: QueuedVideo) {
+    queueState.videoQueueCurrentId = video.id
+    try {
+        await runOneJob(video)
+    } finally {
+        if (queueState.videoQueueCurrentId === video.id) {
+            queueState.videoQueueCurrentId = null
+        }
+    }
+}
+
+async function runOneJob(video: QueuedVideo) {
     const source = sourceFile(video)
     if (!source) {
         await markFinished(video.id, false)

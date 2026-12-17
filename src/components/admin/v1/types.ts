@@ -44,6 +44,16 @@ export type AdminApiKey = {
     ownerName: string | null
 }
 
+export type VideoQueueJob = {
+    id: number
+    title: string
+    filename: string
+    ownerName: string | null
+    createdAt: string
+    state: "running" | "waiting"
+    position: number
+}
+
 export type AdminDirectory = {
     videos: AdminVideo[]
     folders: AdminFolder[]

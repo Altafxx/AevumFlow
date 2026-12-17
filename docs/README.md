@@ -122,7 +122,11 @@ Do not use **Send code** unless you intend to email that account.
 
 ## Admin
 
-Admins and the super admin open **Admin** from the bar. The page summarizes the library and has four tabs.
+Admins and the super admin open **Admin** from the bar. The page summarizes the library and has tabs for the queue, videos, folders, users, and settings.
+
+### Queue
+
+Uploads are encoded one at a time, oldest first. This tab lists the video being encoded and the ones waiting behind it. The list updates on its own. A video that failed encoding leaves the queue and shows as not ready on the Videos tab.
 
 ### Videos
 
