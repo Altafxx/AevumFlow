@@ -190,7 +190,7 @@ export async function deleteFolder(id: number) {
         if ("error" in released) return failure(released.error)
 
         revalidatePath('/folders');
-        revalidatePath('/');
+        revalidatePath('/explore');
         revalidatePath('/admin');
         for (const videoId of released.videoIds) revalidatePath(`/${videoId}`)
         return {

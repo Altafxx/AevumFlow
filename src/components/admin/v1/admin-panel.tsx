@@ -121,7 +121,7 @@ export function AdminPanelV1({
                         <CardHeader>
                             <CardTitle>Settings</CardTitle>
                             <CardDescription>
-                                Signup verification, email and password changes, and what a home-page video shows while the pointer is over it.
+                                Signup verification, email and password changes, and what an Explore video shows while the pointer is over it.
                                 A GIF or muted preview is created for new uploads. A video that does not have one yet keeps the zoom.
                             </CardDescription>
                         </CardHeader>

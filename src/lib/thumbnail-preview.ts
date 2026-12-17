@@ -5,7 +5,7 @@ import { dirname, join, relative } from 'path';
 /**
  * Preview files that can stand in for the still thumbnail.
  * The thumbnail worker stores the GIF, and the resolution worker stores preview.mp4.
- * The home page plays whichever one the admin selected.
+ * Explore plays whichever one the admin selected.
  *
  * A GIF can be made from the source file during thumbnail processing.
  * A video preview reuses a rendition the resolution worker has already written, so it has to run

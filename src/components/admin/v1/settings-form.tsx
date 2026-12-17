@@ -113,7 +113,7 @@ export function SiteSettingsForm({
             </div>
 
             <div className="space-y-2">
-                <Label htmlFor="home-hover">Home hover</Label>
+                <Label htmlFor="home-hover">Explore hover</Label>
                 <Select
                     value={hoverPreview}
                     onValueChange={(value) => {

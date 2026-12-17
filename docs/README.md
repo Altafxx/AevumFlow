@@ -10,9 +10,9 @@ If nobody has finished setup, the site opens the setup wizard.
 
 1. Create the super admin email and password. This account is already verified, so you can sign in before mail works. The password must be at least 8 characters.
 2. Add SMTP if you want verification and account-change emails. You can skip this and turn mail on later from Admin.
-3. Choose what a home-page thumbnail does on hover: zoom, a short GIF, or a muted video.
+3. Choose what an Explore thumbnail does on hover: zoom, a short GIF, or a muted video.
 
-There is one super admin. After that account exists, `/setup` returns you to the home page.
+There is one super admin. After that account exists, `/setup` returns you to the landing page.
 
 ## Sign in and accounts
 
@@ -39,15 +39,19 @@ The account menu has:
 | Edit any video, folder, or account from Admin | | | | | Yes |
 | Disable another person's API key | | | | | Yes |
 
-A guest can sign in and watch. Guests do not get Upload, folder creation, or Statistics. Opening `/statistics` sends a guest home.
+A guest can sign in and watch. Guests do not get Upload, folder creation, or Statistics. Opening `/statistics` sends a guest to Explore.
 
 A user works with their own videos and folders. An admin can see every account and the whole library, and can raise a guest or user as far as admin. The super admin can change content and accounts from the admin tables, and can hand the super admin role to someone else. That handoff demotes the current super admin to admin. The site keeps exactly one super admin.
 
 Staff means admin and super admin. Both can open **Admin** and the site-wide **Statistics** link in the bar.
 
-## Home and a video
+## Landing page
 
-Home lists videos you are allowed to see. A new upload shows a placeholder thumbnail while it is processing, then its own thumbnail. Hover follows the style chosen in setup or Admin → Settings. A video that does not have a GIF or muted preview yet keeps the zoom.
+`/` introduces the site. **Explore** in the bar opens `/explore`, where the videos are listed. Signing in without another destination also opens Explore. `/home` redirects there.
+
+## Explore and a video
+
+Explore lists videos you are allowed to see. A new upload shows a placeholder thumbnail while it is processing, then its own thumbnail. Hover follows the style chosen in setup or Admin → Settings. A video that does not have a GIF or muted preview yet keeps the zoom.
 
 Open a video to play it. The page shows the title, description, view count, folder, available resolutions, and the playback URL.
 
@@ -70,7 +74,7 @@ A view is one start of `master.m3u8` for a viewer. The same viewer counts again 
 - Description and folder are optional.
 - The public switch and the allowed-user list set who can watch it.
 
-While an upload is running, a notice stays on screen. Opening another page in this tab keeps the upload going. Refreshing or closing the tab cancels it. After a successful upload, the video appears at home while processing continues. Videos are processed one at a time. A restart continues an unfinished video from the beginning.
+While an upload is running, a notice stays on screen. Opening another page in this tab keeps the upload going. Refreshing or closing the tab cancels it. After a successful upload, the video appears on Explore while processing continues. Videos are processed one at a time. A restart continues an unfinished video from the beginning.
 
 ## Folders
 
@@ -152,7 +156,7 @@ Both admins and the super admin can save these:
 - **Email a code to change email**
 - **Email a code to change password**
 - **Require an API key for public videos**
-- **Home hover**: zoom, animated GIF, or muted video
+- **Explore hover**: zoom, animated GIF, or muted video
 - **Email**: SMTP host, port, account, and From address. The saved password is not shown again. Use the test send when you want to check that mail works.
 
 A GIF or muted preview is created for new uploads. An older video that does not have one keeps the zoom.

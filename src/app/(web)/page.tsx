@@ -1,105 +1,110 @@
-import { HomeProcessingRefresh } from "@/components/home-processing-refresh";
-import { HomeVideoCard } from "@/components/home-video-card";
-import { Button } from "@/components/ui/button";
-import Link from "next/link";
-import { fetchPublicVideos, fetchUserVideos } from "../action/video";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth-options";
-import { Upload } from "lucide-react";
-import { roleHasPermission } from "@/lib/permission-map";
-import { getSiteSettings } from "@/lib/site-settings";
-import { placeholderThumbnailUrl } from "@/lib/placeholder-thumbnail-path";
-import { hoverMediaAvailable } from "@/lib/video-preview-files";
-import type { HomeHoverPreview } from "@/lib/hover-preview";
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { authOptions } from "@/lib/auth-options"
+import { roleHasPermission } from "@/lib/permission-map"
+import { Clapperboard, FolderClosed, KeyRound, Upload } from "lucide-react"
+import { getServerSession } from "next-auth"
+import Link from "next/link"
 
-export default async function Home() {
-  // Get current user session
-  const session = await getServerSession(authOptions);
-  const canUpload = roleHasPermission(session?.user?.role, "VIDEO_CREATE");
+const features = [
+    {
+        icon: Clapperboard,
+        title: "Play it back",
+        description: "Each upload becomes an HLS stream. Watch it in the browser, or open the master playlist in another player.",
+    },
+    {
+        icon: FolderClosed,
+        title: "Keep a library",
+        description: "Group videos into folders. A public video is listed for everyone who can browse. A private video stays with the people you allow.",
+    },
+    {
+        icon: KeyRound,
+        title: "Hand out a key",
+        description: "An API key plays videos your account can watch. Add it to the playback URL. A new key lasts three months unless you choose another date or turn expiry off.",
+    },
+]
 
-  // Fetch videos based on authentication status
-  const [videos, settings] = await Promise.all([
-    session?.user?.id ? fetchUserVideos(session.user.id) : fetchPublicVideos(),
-    getSiteSettings(),
-  ]);
-  const previews = await Promise.all(videos.map((video) => hoverMediaAvailable(video.path)));
+const steps = [
+    {
+        title: "Upload",
+        description: "Add a title and, if you want, a folder and a description. The file is stored before encoding starts.",
+    },
+    {
+        title: "Encode",
+        description: "A thumbnail is made first, then each resolution, then a short hover preview. One video encodes at a time.",
+    },
+    {
+        title: "Watch",
+        description: "Open the video page, or copy the playlist link. A view is one start of that playlist, not each segment.",
+    },
+]
 
-  return (
-    <main className="flex flex-col min-h-screen py-24 space-y-16">
-      <div className="text-center space-y-6 relative">
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-32 h-32 bg-primary/10 rounded-full blur-3xl" />
-        <h1 className="relative text-5xl font-bold inline-flex items-center justify-center gap-3">
-          {/* <span className="absolute -left-4 w-2 h-2 bg-primary rounded-full translate-y-[2px]" /> */}
-          AevumFlow
-        </h1>
-        <p className="text-muted-foreground max-w-2xl mx-auto text-lg">
-          A modern video hosting platform built with Next.js and NGINX. Upload, stream, and share your videos with ease.
-        </p>
-        <div className="flex items-center justify-center gap-4">
-          {canUpload && (
-            <Button asChild size="lg">
-              <Link href="/upload" className="flex items-center gap-2">
-                <Upload size={20} />
-                Upload Video
-              </Link>
-            </Button>
-          )}
-          <Button variant="outline" size="lg" asChild>
-            <Link href="#explore">
-              Explore Videos
-            </Link>
-          </Button>
-        </div>
-      </div>
+export default async function LandingPage() {
+    const session = await getServerSession(authOptions)
+    const canUpload = roleHasPermission(session?.user?.role, "VIDEO_CREATE")
 
-      <HomeProcessingRefresh
-        pending={videos
-          .filter((video) => video.isProcessing || (!video.thumbnail && Date.now() - new Date(video.createdAt).getTime() < 10 * 60 * 1000))
-          .map((video) => ({
-            id: video.id,
-            isProcessing: video.isProcessing,
-            thumbnail: video.thumbnail,
-          }))}
-      />
-      <div id="explore" className="max-w-7xl w-full py-8 mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {videos && videos.map((video, index) => {
-          const preview = previews[index]
-          const hover: HomeHoverPreview =
-            settings.homeHoverPreview === "gif" && !preview?.gif
-              ? "zoom"
-              : settings.homeHoverPreview === "video" && !preview?.video
-                ? "zoom"
-                : settings.homeHoverPreview
+    return (
+        <main className="flex flex-col gap-20 py-24">
+            <section className="relative mx-auto max-w-3xl space-y-6 text-center">
+                <div className="absolute left-1/2 top-0 h-40 w-40 -translate-x-1/2 rounded-full bg-primary/10 blur-3xl" />
+                <p className="relative text-sm font-medium text-primary">Video hosting</p>
+                <h1 className="relative text-5xl font-bold tracking-tight sm:text-6xl">AevumFlow</h1>
+                <p className="relative text-lg text-muted-foreground">
+                    A modern video hosting platform built with Next.js and NGINX. Upload, stream, and share your videos with ease.
+                </p>
+                <div className="relative flex flex-wrap items-center justify-center gap-3">
+                    <Button asChild size="lg">
+                        <Link href="/explore">Explore videos</Link>
+                    </Button>
+                    {canUpload ? (
+                        <Button asChild size="lg" variant="outline">
+                            <Link href="/upload" className="flex items-center gap-2">
+                                <Upload size={18} />
+                                Upload
+                            </Link>
+                        </Button>
+                    ) : session?.user ? null : (
+                        <Button asChild size="lg" variant="outline">
+                            <Link href="/login">Sign in</Link>
+                        </Button>
+                    )}
+                </div>
+            </section>
 
-          return (
-            <HomeVideoCard
-              key={video.id}
-              href={`/${video.id}`}
-              title={video.title}
-              description={video.description}
-              createdLabel={new Date(video.createdAt).toLocaleString()}
-              thumbnailSrc={video.thumbnail ? `http://${process.env.MINIO_ENDPOINT}:${process.env.MINIO_PORT}` + video.thumbnail + ".webp" : placeholderThumbnailUrl}
-              isProcessing={video.isProcessing}
-              isReady={video.isReady}
-              folderName={video.folder?.name ?? null}
-              hover={hover}
-              gifSrc={preview?.gif ? `/previews/${video.id}?kind=gif` : null}
-              videoSrc={preview?.video ? `/previews/${video.id}?kind=video` : null}
-            />
-          )
-        })}
-        {videos.length === 0 && (
-          <div className="col-span-full flex flex-col items-center justify-center py-16 space-y-4">
-            <div className="w-16 h-16 border-2 rounded-full flex items-center justify-center">
-              <Upload size={24} className="text-muted-foreground" />
-            </div>
-            <p className="text-lg font-medium">No videos found</p>
-            <p className="text-muted-foreground">
-              {canUpload ? "Be the first to upload a video!" : "Videos you can view will show up here."}
-            </p>
-          </div>
-        )}
-      </div>
-    </main>
-  );
+            <section className="mx-auto grid w-full max-w-5xl gap-4 md:grid-cols-3">
+                {features.map((feature) => {
+                    const Icon = feature.icon
+                    return (
+                        <Card key={feature.title}>
+                            <CardHeader>
+                                <Icon className="text-primary" />
+                                <CardTitle>{feature.title}</CardTitle>
+                                <CardDescription>{feature.description}</CardDescription>
+                            </CardHeader>
+                        </Card>
+                    )
+                })}
+            </section>
+
+            <section className="mx-auto w-full max-w-5xl space-y-6">
+                <div className="space-y-2 text-center">
+                    <h2 className="text-2xl font-semibold">From a file to a stream</h2>
+                    <p className="text-muted-foreground">The library is one step away. Encoding continues after the upload is stored.</p>
+                </div>
+                <div className="grid gap-4 md:grid-cols-3">
+                    {steps.map((step, index) => (
+                        <Card key={step.title}>
+                            <CardHeader>
+                                <p className="text-sm font-medium text-primary">{index + 1}</p>
+                                <CardTitle>{step.title}</CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <p className="text-sm text-muted-foreground">{step.description}</p>
+                            </CardContent>
+                        </Card>
+                    ))}
+                </div>
+            </section>
+        </main>
+    )
 }

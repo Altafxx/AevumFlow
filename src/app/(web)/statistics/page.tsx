@@ -10,7 +10,7 @@ export const metadata = {
 
 export default async function OwnStatisticsPage() {
     const stats = await fetchOwnUsageStatistics()
-    if (!stats) redirect("/")
+    if (!stats) redirect("/explore")
 
     return <StatisticsPanelV1 stats={stats} personal />
 }

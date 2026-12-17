@@ -198,7 +198,7 @@ export async function updateVideoDetails(videoId: number, title: string, descrip
         },
     })
 
-    revalidatePath('/')
+    revalidatePath('/explore')
     revalidatePath(`/${videoId}`)
     return { message: 'Video updated', video: updated }
 }
@@ -219,7 +219,7 @@ export async function deleteVideo(videoId: number) {
         await rm(join(process.cwd(), "data", "json", `${stored[1]}.json`), { force: true }).catch(() => undefined)
     }
 
-    revalidatePath('/')
+    revalidatePath('/explore')
     revalidatePath(`/${videoId}`)
     return { message: 'Video deleted' }
 }
@@ -252,7 +252,7 @@ export async function updateVideoPermissions(videoId: number, isPublic: boolean,
         data: updateData
     });
 
-    revalidatePath('/');
+    revalidatePath('/explore');
     return { message: 'Video permissions updated', video: updatedVideo };
 }
 
@@ -333,7 +333,7 @@ export async function uploadVideo(title: string, file: File, description?: strin
     resumeVideoQueue()
 
     // Revalidate after ensuring files are written
-    revalidatePath('/');
+    revalidatePath('/explore');
 
     return {
         message: 'Video uploaded',

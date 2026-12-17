@@ -25,7 +25,7 @@ const STEPS = [
     },
     {
         title: "Personalize Experience",
-        description: "Choose what a home-page thumbnail does on hover. A GIF or muted preview is created for new uploads. A video that does not have one yet keeps the zoom.",
+        description: "Choose what an Explore thumbnail does on hover. A GIF or muted preview is created for new uploads. A video that does not have one yet keeps the zoom.",
     },
 ] as const
 

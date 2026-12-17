@@ -12,7 +12,7 @@ export async function middleware(request: NextRequest) {
 
     if (isAuthPage) {
         if (token) {
-            return NextResponse.redirect(new URL(isAdminLogin ? '/admin' : '/', request.url))
+            return NextResponse.redirect(new URL(isAdminLogin ? '/admin' : '/explore', request.url))
         }
         return null
     }

@@ -43,7 +43,7 @@ export async function updateSiteSettings(input: {
         },
     })
 
-    revalidatePath("/")
+    revalidatePath("/explore")
     revalidatePath("/admin")
     revalidatePath("/register")
     revalidatePath("/settings")

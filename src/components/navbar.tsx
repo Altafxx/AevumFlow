@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Button } from "./ui/button";
-import { Upload, Home, FolderIcon } from "lucide-react";
+import { Upload, Compass, FolderIcon } from "lucide-react";
 import { AuthStatus } from "./auth-status";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -18,9 +18,9 @@ export default function Navbar() {
 
                     <div className="flex items-center gap-4">
                         <Button asChild variant="ghost" size="sm">
-                            <Link href="/" className="flex items-center gap-2">
-                                <Home size={18} />
-                                <span className="hidden sm:inline">Home</span>
+                            <Link href="/explore" className="flex items-center gap-2">
+                                <Compass size={18} />
+                                <span className="hidden sm:inline">Explore</span>
                             </Link>
                         </Button>
                         <Button asChild variant="ghost" size="sm">

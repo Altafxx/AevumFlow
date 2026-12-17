@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Upload, Home, FolderIcon, Shield, BarChart3 } from "lucide-react";
+import { Upload, Compass, FolderIcon, Shield, BarChart3 } from "lucide-react";
 import { AuthStatus } from "@/components/auth-status";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useSession } from "next-auth/react";
@@ -28,9 +28,9 @@ export default function NavbarV2() {
 
                     <div className="flex items-center gap-4">
                         <Button asChild variant="ghost" size="sm">
-                            <Link href="/" className="flex items-center gap-2">
-                                <Home size={18} />
-                                <span className="hidden sm:inline">Home</span>
+                            <Link href="/explore" className="flex items-center gap-2">
+                                <Compass size={18} />
+                                <span className="hidden sm:inline">Explore</span>
                             </Link>
                         </Button>
                         <Button asChild variant="ghost" size="sm">

@@ -7,7 +7,7 @@ alwaysApply: true
 
 - `/admin` is staff-only. Keep exactly one `SUPER_ADMIN`. Role changes stay within the actor's ceiling, and an admin cannot change an equal or higher role. Do not export `ROLE_RANK`.
 - Only the super admin edits or deletes videos, renames or deletes folders, and disables API keys. Deleting a folder moves its videos out. Edit uses a pen icon. Delete and revoke use a trash icon and a confirm dialog.
-- `/statistics` shows only the signed-in user's videos, folders, storage, views, and API keys. Guests redirect home. Logged-out users go to `/login`. `/admin/statistics` stays the staff-wide page. Regular users get a nav link. Staff keep that site-wide link and a personal link in the account menu.
+- `/statistics` shows only the signed-in user's videos, folders, storage, views, and API keys. Guests redirect to `/explore`. Logged-out users go to `/login`. `/admin/statistics` stays the staff-wide page. Regular users get a nav link. Staff keep that site-wide link and a personal link in the account menu.
 - A view is one `master.m3u8` grant per viewer per 30 minutes. Do not count HLS segments. Storage is local vod, json, and gif.
 - API keys expire 3 calendar months from creation unless the user picks another date or turns expiry off. No expiry stores `expiresAt` as null. A chosen date ends at the end of that local day, must be in the future, and must be within 10 years. Expired keys do not play and do not count toward the 10 active keys. On the create form, name and date sit side by side. Disabling expiry disables the date field.
 - Leave the existing super admin, guest account, `requireApiKeyForPublic`, email-change and password-change code flags, and existing videos unchanged unless the user asked for that change.

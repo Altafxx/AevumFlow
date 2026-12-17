@@ -17,7 +17,7 @@ type FormData = {
 
 function LoginForm() {
     const searchParams = useSearchParams()
-    const from = searchParams.get('from') || '/'
+    const from = searchParams.get('from') || '/explore'
     const [isLoading, setIsLoading] = useState(false)
     const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null)
 

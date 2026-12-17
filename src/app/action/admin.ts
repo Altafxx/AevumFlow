@@ -26,7 +26,7 @@ async function requireStaff(from: string) {
         redirect(`/admin/login?from=${encodeURIComponent(from)}`)
     }
     if (!isStaffRole(actor.role)) {
-        redirect("/")
+        redirect("/explore")
     }
     return { id: actor.id, role: actor.role }
 }
@@ -326,7 +326,7 @@ export async function updateAdminVideo(videoId: number, title: string, descripti
     })
 
     revalidatePath("/admin")
-    revalidatePath("/")
+    revalidatePath("/explore")
     revalidatePath(`/${videoId}`)
     return { ok: true as const }
 }
@@ -419,7 +419,7 @@ export async function updateAdminFolder(folderId: number, name: string, isPublic
 
     revalidatePath("/admin")
     revalidatePath("/folders")
-    revalidatePath("/")
+    revalidatePath("/explore")
     return { ok: true as const }
 }
 
@@ -436,7 +436,7 @@ export async function deleteAdminVideo(videoId: number) {
 
     revalidatePath("/admin")
     revalidatePath("/admin/statistics")
-    revalidatePath("/")
+    revalidatePath("/explore")
     revalidatePath("/folders")
     revalidatePath(`/${videoId}`)
     return { ok: true as const }
@@ -452,7 +452,7 @@ export async function deleteAdminFolder(folderId: number) {
     revalidatePath("/admin")
     revalidatePath("/admin/statistics")
     revalidatePath("/folders")
-    revalidatePath("/")
+    revalidatePath("/explore")
     for (const videoId of released.videoIds) revalidatePath(`/${videoId}`)
     return { ok: true as const }
 }

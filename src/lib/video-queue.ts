@@ -127,7 +127,7 @@ async function markFinished(videoId: number, ready: boolean) {
 }
 
 async function revalidateVideo(videoId: number) {
-    for (const page of ["/", `/${videoId}`]) {
+    for (const page of ["/explore", `/${videoId}`]) {
         try {
             await fetch(`http://127.0.0.1:3000/api/revalidate?path=${encodeURIComponent(page)}`)
         } catch (error) {
