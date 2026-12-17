@@ -4,7 +4,8 @@ import { useSession } from "next-auth/react"
 import { Button } from "./ui/button"
 import { signOut } from "next-auth/react"
 import Link from "next/link"
-import { LogOut, LogIn, UserPlus, User, Loader2, KeyRound, Settings } from "lucide-react"
+import { LogOut, LogIn, UserPlus, User, Loader2, KeyRound, Settings, BarChart3 } from "lucide-react"
+import { hasOwnStatistics } from "@/lib/permission-map"
 import { useState, useRef, useEffect } from "react"
 
 export function AuthStatus() {
@@ -54,6 +55,14 @@ export function AuthStatus() {
                 <span className="ml-2">Settings</span>
               </Link>
             </Button>
+            {hasOwnStatistics(session.user?.role) ? (
+              <Button asChild variant="ghost" size="sm" className="w-full justify-start px-4">
+                <Link href="/statistics" onClick={() => setIsOpen(false)}>
+                  <BarChart3 size={18} />
+                  <span className="ml-2">Statistics</span>
+                </Link>
+              </Button>
+            ) : null}
             <Button asChild variant="ghost" size="sm" className="w-full justify-start px-4">
               <Link href="/api-keys" onClick={() => setIsOpen(false)}>
                 <KeyRound size={18} />

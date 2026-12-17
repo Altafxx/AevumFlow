@@ -35,6 +35,8 @@ export const config = {
         '/api-keys/:path*',
         '/settings',
         '/settings/:path*',
+        '/statistics',
+        '/statistics/:path*',
         '/login',
         '/register',
         '/admin',

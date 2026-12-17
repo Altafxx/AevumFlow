@@ -12,8 +12,16 @@ import { ResourceTableV1 } from "./resource-table"
 import { isSuperAdminRole, type Role } from "@/lib/permission-map"
 import type { UsageStatistics } from "./types"
 
-export function StatisticsPanelV1({ stats, actorRole }: { stats: UsageStatistics; actorRole: Role }) {
-    const canDisableKeys = isSuperAdminRole(actorRole)
+export function StatisticsPanelV1({
+    stats,
+    actorRole = "GUEST",
+    personal = false,
+}: {
+    stats: UsageStatistics
+    actorRole?: Role
+    personal?: boolean
+}) {
+    const canDisableKeys = !personal && isSuperAdminRole(actorRole)
     const views = stats.videos.reduce((total, video) => total + video.viewCount, 0)
     const storage = stats.videos.reduce((total, video) => total + video.storageBytes, 0)
     const uses = stats.apiKeys.reduce((total, key) => total + key.useCount, 0)
@@ -26,7 +34,9 @@ export function StatisticsPanelV1({ stats, actorRole }: { stats: UsageStatistics
         {
             label: "Storage",
             value: formatBytes(storage),
-            detail: "Video files, previews, and manifests for every account.",
+            detail: personal
+                ? "Video files, previews, and manifests for your uploads."
+                : "Video files, previews, and manifests for every account.",
         },
         {
             label: "API key uses",
@@ -40,11 +50,17 @@ export function StatisticsPanelV1({ stats, actorRole }: { stats: UsageStatistics
             <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                 <div className="flex flex-col gap-2">
                     <h1 className="text-3xl font-bold">Statistics</h1>
-                    <p className="text-muted-foreground">Views, API key use, and storage by video, folder, and account.</p>
+                    <p className="text-muted-foreground">
+                        {personal
+                            ? "Views, storage, and API key use for your account."
+                            : "Views, API key use, and storage by video, folder, and account."}
+                    </p>
                 </div>
-                <Button variant="outline" asChild>
-                    <Link href="/admin">Admin</Link>
-                </Button>
+                {personal ? null : (
+                    <Button variant="outline" asChild>
+                        <Link href="/admin">Admin</Link>
+                    </Button>
+                )}
             </div>
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -71,10 +87,12 @@ export function StatisticsPanelV1({ stats, actorRole }: { stats: UsageStatistics
                         Folders
                         <Badge variant="secondary">{stats.folders.length}</Badge>
                     </TabsTrigger>
-                    <TabsTrigger value="accounts" className="gap-2">
-                        Accounts
-                        <Badge variant="secondary">{stats.accounts.length}</Badge>
-                    </TabsTrigger>
+                    {personal ? null : (
+                        <TabsTrigger value="accounts" className="gap-2">
+                            Accounts
+                            <Badge variant="secondary">{stats.accounts.length}</Badge>
+                        </TabsTrigger>
+                    )}
                     <TabsTrigger value="api-keys" className="gap-2">
                         API keys
                         <Badge variant="secondary">{stats.apiKeys.length}</Badge>
@@ -189,6 +207,7 @@ export function StatisticsPanelV1({ stats, actorRole }: { stats: UsageStatistics
                     </Card>
                 </TabsContent>
 
+                {personal ? null : (
                 <TabsContent value="accounts" className="mt-4">
                     <Card>
                         <CardHeader>
@@ -238,6 +257,7 @@ export function StatisticsPanelV1({ stats, actorRole }: { stats: UsageStatistics
                         </CardContent>
                     </Card>
                 </TabsContent>
+                )}
 
                 <TabsContent value="api-keys" className="mt-4">
                     <Card>

@@ -51,6 +51,10 @@ export function isStaffRole(role: Role | null | undefined) {
     return role === "SUPER_ADMIN" || role === "ADMIN"
 }
 
+export function hasOwnStatistics(role: Role | null | undefined) {
+    return role === "USER" || isStaffRole(role)
+}
+
 export function isSuperAdminRole(role: Role | null | undefined) {
     return role === "SUPER_ADMIN"
 }

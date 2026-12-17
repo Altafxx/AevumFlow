@@ -6,13 +6,14 @@ import { Upload, Home, FolderIcon, Shield, BarChart3 } from "lucide-react";
 import { AuthStatus } from "@/components/auth-status";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useSession } from "next-auth/react";
-import { isStaffRole, roleHasPermission } from "@/lib/permission-map";
+import { hasOwnStatistics, isStaffRole, roleHasPermission } from "@/lib/permission-map";
 
 /** V2 of `src/components/navbar.tsx`. The original navbar is unchanged. */
 export default function NavbarV2() {
     const { data } = useSession()
     const canUpload = roleHasPermission(data?.user?.role, "VIDEO_CREATE")
     const canOpenAdmin = isStaffRole(data?.user?.role)
+    const canOpenOwnStats = hasOwnStatistics(data?.user?.role) && !canOpenAdmin
 
     return (
         <nav className="border-b bg-background/50 backdrop-blur-xl sticky top-0 z-50">
@@ -49,6 +50,14 @@ export default function NavbarV2() {
                         {canOpenAdmin && (
                             <Button asChild variant="ghost" size="sm">
                                 <Link href="/admin/statistics" className="flex items-center gap-2">
+                                    <BarChart3 size={18} />
+                                    <span className="hidden sm:inline">Statistics</span>
+                                </Link>
+                            </Button>
+                        )}
+                        {canOpenOwnStats && (
+                            <Button asChild variant="ghost" size="sm">
+                                <Link href="/statistics" className="flex items-center gap-2">
                                     <BarChart3 size={18} />
                                     <span className="hidden sm:inline">Statistics</span>
                                 </Link>
