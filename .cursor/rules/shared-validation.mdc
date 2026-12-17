@@ -1,0 +1,18 @@
+---
+description: When a form and server action should share a Zod schema
+globs: src/lib/schemas/**/*.ts,src/app/action/**/*.ts,src/components/**/*.tsx,src/lib/account-change.ts,src/lib/api-key.ts
+alwaysApply: false
+---
+
+# Shared validation
+
+Use one Zod schema when several fields travel together and the form and server must share the rules. Run `safeParse` in the server action and the same schema on the form. Show the first issue.
+
+```ts
+const parsed = registerSchema.safeParse({ email, name, password })
+if (!parsed.success) return { error: zodError(parsed.error) }
+```
+
+- Registration password is only non-empty. Account password change reports a mismatch before the 8–72 character rule.
+- Upload title stays 2–50 characters, uses Zod's default messages, and is not trimmed. The upload action still returns an `Error` so the toast can read `message`.
+- Keep sign-in required checks, permission checks, "row exists", "email already taken", folder "enter a name", and role parsing as ordinary checks.
