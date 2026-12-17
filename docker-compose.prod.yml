@@ -49,6 +49,7 @@ services:
         - SMTP_SECURE=${SMTP_SECURE:-false}
         - SMTP_USER=${SMTP_USER:-}
         - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+        - SMTP_FROM_NAME=${SMTP_FROM_NAME:-}
         - SMTP_FROM=${SMTP_FROM:-}
         - SMTP_TLS_REJECT_UNAUTHORIZED=${SMTP_TLS_REJECT_UNAUTHORIZED:-true}
         

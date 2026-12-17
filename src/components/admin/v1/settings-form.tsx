@@ -15,12 +15,14 @@ export function SiteSettingsForm({
     requireEmailChangeCode,
     requirePasswordChangeCode,
     homeHoverPreview,
+    smtpEnabled,
 }: {
     requireEmailVerification: boolean
     requireApiKeyForPublic: boolean
     requireEmailChangeCode: boolean
     requirePasswordChangeCode: boolean
     homeHoverPreview: HomeHoverPreview
+    smtpEnabled: boolean
 }) {
     const [requireVerification, setRequireVerification] = useState(requireEmailVerification)
     const [requirePublicKey, setRequirePublicKey] = useState(requireApiKeyForPublic)
@@ -61,12 +63,14 @@ export function SiteSettingsForm({
                     <Label htmlFor="require-verification">Require email verification</Label>
                     <p className="text-sm text-muted-foreground">
                         New accounts must open the verification email before they can sign in.
+                        {smtpEnabled ? "" : " SMTP is off, so this does not send email."}
                     </p>
                 </div>
                 <Switch
                     id="require-verification"
                     checked={requireVerification}
                     onCheckedChange={setRequireVerification}
+                    disabled={!smtpEnabled}
                 />
             </div>
 
@@ -75,12 +79,14 @@ export function SiteSettingsForm({
                     <Label htmlFor="require-email-change-code">Email a code to change email</Label>
                     <p className="text-sm text-muted-foreground">
                         When mail is configured, a code is sent to the current email and then to the new email. Turn this off to change the email with the current password.
+                        {smtpEnabled ? "" : " SMTP is off, so this does not send email."}
                     </p>
                 </div>
                 <Switch
                     id="require-email-change-code"
                     checked={requireEmailCode}
                     onCheckedChange={setRequireEmailCode}
+                    disabled={!smtpEnabled}
                 />
             </div>
 
@@ -89,12 +95,14 @@ export function SiteSettingsForm({
                     <Label htmlFor="require-password-change-code">Email a code to change password</Label>
                     <p className="text-sm text-muted-foreground">
                         When mail is configured, a code is sent before the password can be changed. Turn this off to change it with the current password.
+                        {smtpEnabled ? "" : " SMTP is off, so this does not send email."}
                     </p>
                 </div>
                 <Switch
                     id="require-password-change-code"
                     checked={requirePasswordCode}
                     onCheckedChange={setRequirePasswordCode}
+                    disabled={!smtpEnabled}
                 />
             </div>
 

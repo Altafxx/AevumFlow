@@ -38,6 +38,7 @@ export function SetupForm({
         port: number
         secure: boolean
         user: string
+        fromName: string
         from: string
         rejectUnauthorized: boolean
         passwordSet: boolean
@@ -54,6 +55,7 @@ export function SetupForm({
     const [smtpSecure, setSmtpSecure] = useState(smtp.secure)
     const [smtpUser, setSmtpUser] = useState(smtp.user)
     const [smtpPassword, setSmtpPassword] = useState("")
+    const [smtpFromName, setSmtpFromName] = useState(smtp.fromName)
     const [smtpFrom, setSmtpFrom] = useState(smtp.from)
     const [tlsRejectUnauthorized, setTlsRejectUnauthorized] = useState(smtp.rejectUnauthorized)
     const [hoverPreview, setHoverPreview] = useState<HomeHoverPreview>(homeHoverPreview)
@@ -71,6 +73,7 @@ export function SetupForm({
         secure: smtpSecure,
         user: smtpUser,
         password: smtpPassword,
+        fromName: smtpFromName,
         from: smtpFrom,
         rejectUnauthorized: tlsRejectUnauthorized,
     })
@@ -307,13 +310,24 @@ export function SetupForm({
                                             autoComplete="new-password"
                                         />
                                     </div>
-                                    <div className="space-y-2 sm:col-span-2">
+                                    <div className="space-y-2">
+                                        <Label htmlFor="smtp-from-name">Email name</Label>
+                                        <Input
+                                            id="smtp-from-name"
+                                            value={smtpFromName}
+                                            onChange={(event) => setSmtpFromName(event.target.value)}
+                                            placeholder="AevumFlow"
+                                            autoComplete="off"
+                                        />
+                                    </div>
+                                    <div className="space-y-2">
                                         <Label htmlFor="smtp-from">From</Label>
                                         <Input
                                             id="smtp-from"
+                                            type="email"
                                             value={smtpFrom}
                                             onChange={(event) => setSmtpFrom(event.target.value)}
-                                            placeholder="AevumFlow <noreply@example.com>"
+                                            placeholder="noreply@example.com"
                                             autoComplete="off"
                                             required
                                         />

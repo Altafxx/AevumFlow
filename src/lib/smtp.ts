@@ -1,4 +1,5 @@
 import { db } from "@/lib/db-client"
+import { emailSchema } from "@/lib/schemas/account"
 import nodemailer from "nodemailer"
 import type SMTPTransport from "nodemailer/lib/smtp-transport"
 
@@ -8,6 +9,8 @@ export type SmtpSettings = {
     secure: boolean
     user?: string
     pass?: string
+    fromName: string
+    fromAddress: string
     from: string
     rejectUnauthorized: boolean
 }
@@ -17,9 +20,11 @@ export type SmtpAdminView = {
     port: number
     secure: boolean
     user: string
+    fromName: string
     from: string
     rejectUnauthorized: boolean
     passwordSet: boolean
+    enabled: boolean
 }
 
 export type MailMessage = {
@@ -34,13 +39,39 @@ const EMPTY_ADMIN_VIEW: SmtpAdminView = {
     port: 587,
     secure: false,
     user: "",
+    fromName: "",
     from: "",
     rejectUnauthorized: true,
     passwordSet: false,
+    enabled: true,
 }
 
 function readFlag(name: string) {
     return process.env[name]?.trim().toLowerCase()
+}
+
+export function splitMailbox(value: string) {
+    const trimmed = value.trim()
+    const wrapped = trimmed.match(/^(.*)<([^<>]+)>\s*$/)
+    if (!wrapped) return { name: "", address: trimmed }
+
+    let name = wrapped[1].trim()
+    if (name.startsWith('"') && name.endsWith('"') && name.length >= 2) {
+        name = name.slice(1, -1).replace(/\\"/g, '"').replace(/\\\\/g, "\\")
+    }
+
+    return { name: name.trim(), address: wrapped[2].trim() }
+}
+
+function senderName(value: string): { ok: true; name: string } | { ok: false; error: string } {
+    const name = value.replace(/\s+/g, " ").trim()
+    if (name.length > 80) return { ok: false, error: "Email name must be 80 characters or fewer." }
+    if (/[\r\n<>"]/.test(name)) return { ok: false, error: "Email name cannot include quotes or angle brackets." }
+    return { ok: true, name }
+}
+
+export function formatMailbox(name: string, address: string) {
+    return name ? `${name} <${address}>` : address
 }
 
 export function parseSmtpSettings(input: {
@@ -49,16 +80,21 @@ export function parseSmtpSettings(input: {
     secure: boolean
     user: string
     pass: string
+    fromName: string
     from: string
     rejectUnauthorized: boolean
 }): { ok: true; settings: SmtpSettings } | { ok: false; error: string } {
     const host = input.host.trim()
     const user = input.user.trim()
-    const from = input.from.trim() || user
+    const mailbox = splitMailbox(input.from.trim() || user)
+    const address = emailSchema.safeParse(mailbox.address)
+    const name = senderName(input.fromName.trim() || mailbox.name)
 
-    if (!host || !from) {
-        return { ok: false, error: "Set the SMTP host and the From address." }
+    if (!host || !address.success) {
+        return { ok: false, error: "Set the SMTP host and a valid From address." }
     }
+
+    if (!name.ok) return name
 
     if (!Number.isInteger(input.port) || input.port < 1 || input.port > 65535) {
         return { ok: false, error: "SMTP port must be a number from 1 to 65535." }
@@ -72,7 +108,9 @@ export function parseSmtpSettings(input: {
             secure: input.secure,
             user: user || undefined,
             pass: user ? input.pass : undefined,
-            from,
+            fromName: name.name,
+            fromAddress: address.data,
+            from: formatMailbox(name.name, address.data),
             rejectUnauthorized: input.rejectUnauthorized,
         },
     }
@@ -80,8 +118,9 @@ export function parseSmtpSettings(input: {
 
 function readEnvSmtpConfig(): { ok: true; settings: SmtpSettings } | { ok: false; error: string } {
     const host = process.env.SMTP_HOST?.trim() ?? ""
-    const from = process.env.SMTP_FROM?.trim() || process.env.SMTP_USER?.trim() || ""
-    if (!host || !from) {
+    const mailbox = splitMailbox(process.env.SMTP_FROM?.trim() || process.env.SMTP_USER?.trim() || "")
+    const envName = process.env.SMTP_FROM_NAME
+    if (!host || !mailbox.address) {
         return { ok: false, error: "Email verification is not configured. Set SMTP_HOST and SMTP_FROM." }
     }
 
@@ -96,21 +135,24 @@ function readEnvSmtpConfig(): { ok: true; settings: SmtpSettings } | { ok: false
         secure,
         user: process.env.SMTP_USER?.trim() ?? "",
         pass: process.env.SMTP_PASSWORD ?? "",
-        from,
+        fromName: envName !== undefined ? envName : mailbox.name,
+        from: mailbox.address,
         rejectUnauthorized: readFlag("SMTP_TLS_REJECT_UNAUTHORIZED") !== "false",
     })
 }
 
-export async function resolveSmtpConfig(): Promise<{ ok: true; settings: SmtpSettings } | { ok: false; error: string }> {
+async function loadSmtpConfig(): Promise<{ ok: true; settings: SmtpSettings } | { ok: false; error: string }> {
     const row = await db.siteSettings.findUnique({ where: { id: 1 } })
     if (row?.smtpHost?.trim()) {
+        const mailbox = splitMailbox(row.smtpFrom ?? "")
         return parseSmtpSettings({
             host: row.smtpHost,
             port: row.smtpPort ?? 587,
             secure: row.smtpSecure ?? row.smtpPort === 465,
             user: row.smtpUser ?? "",
             pass: row.smtpPassword ?? "",
-            from: row.smtpFrom ?? "",
+            fromName: row.smtpFromName ?? mailbox.name,
+            from: mailbox.address,
             rejectUnauthorized: row.smtpTlsRejectUnauthorized,
         })
     }
@@ -118,18 +160,39 @@ export async function resolveSmtpConfig(): Promise<{ ok: true; settings: SmtpSet
     return readEnvSmtpConfig()
 }
 
+export async function isSmtpEnabled() {
+    const row = await db.siteSettings.findUnique({
+        where: { id: 1 },
+        select: { smtpEnabled: true },
+    })
+    return row?.smtpEnabled ?? true
+}
+
+export async function resolveSmtpConfig(): Promise<{ ok: true; settings: SmtpSettings } | { ok: false; error: string }> {
+    if (!await isSmtpEnabled()) {
+        return { ok: false, error: "Email delivery is turned off." }
+    }
+    return loadSmtpConfig()
+}
+
+export async function mailDeliveryAvailable() {
+    return (await smtpConfigurationError()) === null
+}
+
 export async function getSmtpAdminView(): Promise<SmtpAdminView> {
-    const config = await resolveSmtpConfig()
-    if (!config.ok) return EMPTY_ADMIN_VIEW
+    const [config, enabled] = await Promise.all([loadSmtpConfig(), isSmtpEnabled()])
+    if (!config.ok) return { ...EMPTY_ADMIN_VIEW, enabled }
 
     return {
         host: config.settings.host,
         port: config.settings.port,
         secure: config.settings.secure,
         user: config.settings.user ?? "",
-        from: config.settings.from,
+        fromName: config.settings.fromName,
+        from: config.settings.fromAddress,
         rejectUnauthorized: config.settings.rejectUnauthorized,
         passwordSet: Boolean(config.settings.pass),
+        enabled,
     }
 }
 
@@ -139,12 +202,13 @@ export async function composeSmtpSettings(input: {
     secure: boolean
     user: string
     password: string
+    fromName: string
     from: string
     rejectUnauthorized: boolean
 }) {
     let pass = input.password
     if (!pass.trim()) {
-        const current = await resolveSmtpConfig()
+        const current = await loadSmtpConfig()
         pass = current.ok ? current.settings.pass ?? "" : ""
     }
 
@@ -154,6 +218,7 @@ export async function composeSmtpSettings(input: {
         secure: input.secure,
         user: input.user,
         pass,
+        fromName: input.fromName,
         from: input.from,
         rejectUnauthorized: input.rejectUnauthorized,
     })
@@ -193,7 +258,9 @@ export async function deliverMail(settings: SmtpSettings, message: MailMessage) 
     const transport = nodemailer.createTransport(options)
     try {
         await transport.sendMail({
-            from: settings.from,
+            from: settings.fromName
+                ? { name: settings.fromName, address: settings.fromAddress }
+                : settings.fromAddress,
             to: message.to,
             subject: message.subject,
             text: message.text,

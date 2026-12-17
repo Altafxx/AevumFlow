@@ -18,7 +18,13 @@ type FormData = {
     password: string
 }
 
-export function RegisterForm({ requireVerification }: { requireVerification: boolean }) {
+export function RegisterForm({
+    requireVerification,
+    mailEnabled,
+}: {
+    requireVerification: boolean
+    mailEnabled: boolean
+}) {
     const router = useRouter()
     const [isLoading, setIsLoading] = useState(false)
     const [pendingEmail, setPendingEmail] = useState<string | null>(null)
@@ -111,7 +117,9 @@ export function RegisterForm({ requireVerification }: { requireVerification: boo
 
                 {requireVerification ? (
                     <p className="text-center text-sm text-muted-foreground">
-                        We will email you a link to verify the account.
+                        {mailEnabled
+                            ? "We will email you a link to verify the account."
+                            : "Email delivery is turned off, so a new account cannot be verified right now."}
                     </p>
                 ) : null}
 

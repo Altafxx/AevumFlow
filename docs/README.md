@@ -18,7 +18,7 @@ There is one super admin. After that account exists, `/setup` returns you to the
 
 Signed-out visitors see **Sign in** and **Sign up**. Registration asks for a name, an email, and a password. If email verification is on, the new account cannot sign in until the link in that email is opened.
 
-**Forgot password?** appears on the sign-in page when email delivery is configured. It sends a one-hour link to the address on the account. The page says a link was sent even when that address has no account. The link opens a page to choose a new password and works once. Changing a password while signed in stays on **Settings**.
+**Forgot password?** appears on the sign-in page when SMTP is on and configured. It sends a one-hour link to the address on the account. The page says a link was sent even when that address has no account. The link opens a page to choose a new password and works once. Changing a password while signed in stays on **Settings**.
 
 The account menu has:
 
@@ -159,7 +159,7 @@ Both admins and the super admin can save these:
 - **Email a code to change password**
 - **Require an API key for public videos**
 - **Explore hover**: zoom, animated GIF, or muted video
-- **Email**: SMTP host, port, account, and From address. The saved password is not shown again. Use the test send when you want to check that mail works.
+- **Email**: **Enable SMTP** turns mail on or off without clearing the saved server. Off stops forgot password, verification emails, account-change codes, and the test email. **Email name** is the name people see, and **From** is the address. The host, port, account, name, and From address stay saved, and the password is not shown again. Use the test send when SMTP is on and you want to check that mail works.
 
 A GIF or muted preview is created for new uploads. An older video that does not have one keeps the zoom.
 

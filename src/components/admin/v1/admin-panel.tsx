@@ -132,6 +132,7 @@ export function AdminPanelV1({
                                 requireEmailChangeCode={requireEmailChangeCode}
                                 requirePasswordChangeCode={requirePasswordChangeCode}
                                 homeHoverPreview={homeHoverPreview}
+                                smtpEnabled={smtp.enabled}
                             />
                         </CardContent>
                     </Card>
@@ -139,7 +140,7 @@ export function AdminPanelV1({
                         <CardHeader>
                             <CardTitle>Email</CardTitle>
                             <CardDescription>
-                                SMTP settings used to verify new accounts. The password is not shown after it is saved.
+                                SMTP settings used to send email. Email name is what people see, and From is the address. Turn SMTP off to stop every message. The password is not shown after it is saved.
                             </CardDescription>
                         </CardHeader>
                         <CardContent>

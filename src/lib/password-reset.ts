@@ -4,7 +4,7 @@ import { db } from "@/lib/db-client"
 import { normalizeEmail } from "@/lib/email-verification"
 import { passwordChangeSchema } from "@/lib/schemas/account"
 import { zodError } from "@/lib/schemas/result"
-import { sendMail, smtpConfigurationError } from "@/lib/smtp"
+import { mailDeliveryAvailable, sendMail } from "@/lib/smtp"
 
 const RESET_TTL_MS = 60 * 60 * 1000
 const RESEND_COOLDOWN_MS = 60 * 1000
@@ -54,12 +54,12 @@ function resetMessage(rawToken: string) {
 }
 
 export async function passwordResetAvailable() {
-    return (await smtpConfigurationError()) === null
+    return mailDeliveryAvailable()
 }
 
 export async function requestPasswordReset(email: string): Promise<{ error: string } | { ok: true }> {
     if (!await passwordResetAvailable()) {
-        return { error: "Password reset needs email delivery to be configured." }
+        return { error: "Email delivery is not available." }
     }
 
     const normalized = normalizeEmail(email)

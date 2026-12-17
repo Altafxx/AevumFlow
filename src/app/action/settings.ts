@@ -6,7 +6,7 @@ import { db } from "@/lib/db-client"
 import { normalizeEmail } from "@/lib/email-verification"
 import { isHomeHoverPreview, type HomeHoverPreview } from "@/lib/hover-preview"
 import { isStaffRole } from "@/lib/permission-map"
-import { composeSmtpSettings, deliverMail, mailErrorMessage } from "@/lib/smtp"
+import { composeSmtpSettings, deliverMail, isSmtpEnabled, mailErrorMessage } from "@/lib/smtp"
 
 export async function updateSiteSettings(input: {
     requireEmailVerification: boolean
@@ -45,6 +45,8 @@ export async function updateSiteSettings(input: {
 
     revalidatePath("/explore")
     revalidatePath("/admin")
+    revalidatePath("/login")
+    revalidatePath("/forgot-password")
     revalidatePath("/register")
     revalidatePath("/settings")
 
@@ -65,6 +67,7 @@ function smtpFields(input: {
     secure: boolean
     user: string
     password: string
+    fromName: string
     from: string
     rejectUnauthorized: boolean
 }) {
@@ -75,6 +78,7 @@ function smtpFields(input: {
         secure: input.secure,
         user: input.user,
         password: input.password,
+        fromName: input.fromName,
         from: input.from,
         rejectUnauthorized: input.rejectUnauthorized,
     }
@@ -86,6 +90,7 @@ export async function updateSmtpSettings(input: {
     secure: boolean
     user: string
     password: string
+    fromName: string
     from: string
     rejectUnauthorized: boolean
 }) {
@@ -101,7 +106,8 @@ export async function updateSmtpSettings(input: {
         smtpSecure: parsed.settings.secure,
         smtpUser: parsed.settings.user ?? "",
         smtpPassword: parsed.settings.pass ?? "",
-        smtpFrom: parsed.settings.from,
+        smtpFrom: parsed.settings.fromAddress,
+        smtpFromName: parsed.settings.fromName,
         smtpTlsRejectUnauthorized: parsed.settings.rejectUnauthorized,
     }
 
@@ -114,18 +120,42 @@ export async function updateSmtpSettings(input: {
     return { ok: true as const }
 }
 
+export async function setSmtpEnabled(enabled: boolean) {
+    const staff = await requireStaff()
+    if ("error" in staff) return staff
+
+    await db.siteSettings.upsert({
+        where: { id: 1 },
+        update: { smtpEnabled: enabled },
+        create: { id: 1, smtpEnabled: enabled },
+    })
+
+    revalidatePath("/admin")
+    revalidatePath("/login")
+    revalidatePath("/forgot-password")
+    revalidatePath("/register")
+    revalidatePath("/settings")
+
+    return { ok: true as const }
+}
+
 export async function sendSmtpTest(input: {
     host: string
     port: number
     secure: boolean
     user: string
     password: string
+    fromName: string
     from: string
     rejectUnauthorized: boolean
     to: string
 }) {
     const staff = await requireStaff()
     if ("error" in staff) return staff
+
+    if (!await isSmtpEnabled()) {
+        return { error: "Turn SMTP on before sending a test email." }
+    }
 
     const to = normalizeEmail(input.to || "")
     if (!to) return { error: "Enter a valid recipient email" }

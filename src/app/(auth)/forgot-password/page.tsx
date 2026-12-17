@@ -16,7 +16,7 @@ export default async function ForgotPasswordPage() {
                     <div className="text-center">
                         <h1 className="text-4xl font-bold">Password reset is unavailable</h1>
                         <p className="mt-2 text-muted-foreground">
-                            Email delivery is not configured, so a reset link cannot be sent.
+                            Email delivery is not available, so a reset link cannot be sent.
                         </p>
                     </div>
                     <p className="text-center text-sm text-gray-600">

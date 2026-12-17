@@ -182,5 +182,7 @@ model SiteSettings {
   smtpUser                    String?
   smtpPassword                String?
   smtpFrom                    String?
+  smtpFromName                String?
   smtpTlsRejectUnauthorized   Boolean  @default(true)
+  smtpEnabled                 Boolean  @default(true)
 }

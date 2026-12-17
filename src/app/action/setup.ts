@@ -13,6 +13,7 @@ type SmtpInput = {
     secure: boolean
     user: string
     password: string
+    fromName: string
     from: string
     rejectUnauthorized: boolean
 }
@@ -24,6 +25,7 @@ function smtpFields(input: SmtpInput) {
         secure: input.secure,
         user: input.user,
         password: input.password,
+        fromName: input.fromName,
         from: input.from,
         rejectUnauthorized: input.rejectUnauthorized,
     }
@@ -104,6 +106,7 @@ export async function createInitialAdmin(input: {
         smtpUser?: string
         smtpPassword?: string
         smtpFrom?: string
+        smtpFromName?: string
         smtpTlsRejectUnauthorized?: boolean
     } = {
         homeHoverPreview: input.homeHoverPreview,
@@ -118,7 +121,8 @@ export async function createInitialAdmin(input: {
         settings.smtpSecure = parsed.settings.secure
         settings.smtpUser = parsed.settings.user ?? ""
         settings.smtpPassword = parsed.settings.pass ?? ""
-        settings.smtpFrom = parsed.settings.from
+        settings.smtpFrom = parsed.settings.fromAddress
+        settings.smtpFromName = parsed.settings.fromName
         settings.smtpTlsRejectUnauthorized = parsed.settings.rejectUnauthorized
     }
 
