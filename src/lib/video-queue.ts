@@ -88,13 +88,12 @@ async function runOneJob(video: QueuedVideo) {
     }
 
     try {
-        reportStage("Starting")
-        await processVideoResolutions(source, reportStage)
         try {
             await processVideoThumbnail(source, reportStage)
         } catch (error) {
             console.error(`Thumbnail failed for video ${video.id}:`, error)
         }
+        await processVideoResolutions(source, reportStage)
         await markFinished(video.id, true)
         await rm(source.videopath, { force: true }).catch((error) => {
             console.error(`Could not remove upload file for video ${video.id}:`, error)
