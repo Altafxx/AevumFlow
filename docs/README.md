@@ -59,9 +59,9 @@ Open a video to play it. The page shows the title, description, view count, fold
 
 While a video is processing, the player waits and the page says **Processing video**. Refresh after the renditions finish.
 
-On your own video you can change the title and description, delete it, and set who can watch it. The title needs at least 2 characters. A blank description is cleared. Staff can edit or delete any video from its page. Only the owner can change public or private access from that page.
+On your own video you can change the title and description, delete it, and set who can watch it. The title needs at least 2 characters. A blank description is cleared. Staff can edit or delete a video from its page when they are allowed to open it. Only the owner can change public or private access from that page. The super admin can still change a private video from Admin.
 
-**Public** videos appear for people who can browse the library. **Private** videos are limited to people on the allowed list. Add each person and save.
+**Public** videos appear for people who can browse the library. **Private** videos open only for the owner, people on the video's allowed list, and people allowed on its folder. A direct link such as `/29` does not open the page or the stream for anyone else. Add each person and save.
 
 If **Require an API key for public videos** is on, a signed-out visitor sees the page but not the player. Signing in plays it on the page. The copied `master.m3u8` link still needs `?key=` and a valid API key.
 

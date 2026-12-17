@@ -7,6 +7,7 @@ alwaysApply: true
 
 - `/admin` is staff-only. Keep exactly one `SUPER_ADMIN`. Role changes stay within the actor's ceiling, and an admin cannot change an equal or higher role. Do not export `ROLE_RANK`.
 - Only the super admin edits or deletes videos, renames or deletes folders, and disables API keys. Deleting a folder moves its videos out. Edit uses a pen icon. Delete and revoke use a trash icon and a confirm dialog.
+- A private video page and its stream open only for the owner, people on that video's allowed list, and people allowed on its folder. Staff do not bypass that watch rule.
 - `/statistics` shows only the signed-in user's videos, folders, storage, views, and API keys. Guests redirect to `/explore`. Logged-out users go to `/login`. `/admin/statistics` stays the staff-wide page. Regular users get a nav link. Staff keep that site-wide link and a personal link in the account menu.
 - A view is one `master.m3u8` grant per viewer per 30 minutes. Do not count HLS segments. Storage is local vod, json, and gif.
 - Forgot password is a one-time email link, and only when SMTP is on and configured. The sign-in page hides it otherwise. The request page does not reveal whether the email has an account. Signed-in password changes stay on Settings.

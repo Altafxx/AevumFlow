@@ -5,6 +5,7 @@ import { viewerForApiKey } from "@/lib/api-key"
 import { verifyPlaybackToken, videoFileKey } from "@/lib/playback-token"
 import { isMasterPlaylist, playbackViewerKey, recordPlayback } from "@/lib/playback-stats"
 import { getSiteSettings } from "@/lib/site-settings"
+import { canWatchVideo, watchRole } from "@/lib/watch-access"
 
 type Viewer = {
     userId: string | null
@@ -72,24 +73,6 @@ async function resolveViewer(request: NextRequest): Promise<ResolvedViewer> {
     }
 }
 
-function parseAllowed(raw: string | null) {
-    if (!raw) return []
-    try {
-        const parsed = JSON.parse(raw) as unknown
-        if (!Array.isArray(parsed)) return []
-        return parsed.filter((id): id is string => typeof id === "string")
-    } catch (error) {
-        console.error("Error parsing allowedUsers:", error)
-        return []
-    }
-}
-
-function userAllowed(userId: string | null, ownerId: string | null, allowedUsers: string | null) {
-    if (!userId) return false
-    if (ownerId != null && ownerId === userId) return true
-    return parseAllowed(allowedUsers).includes(userId)
-}
-
 function granted() {
     return NextResponse.json({ access: "granted" }, { status: 200 })
 }
@@ -125,10 +108,6 @@ function denied(viewer: Viewer) {
         return NextResponse.json({ error: "Authentication required" }, { status: 401 })
     }
     return NextResponse.json({ error: "Access denied" }, { status: 403 })
-}
-
-function isStaff(role: string | null) {
-    return role === "SUPER_ADMIN" || role === "ADMIN"
 }
 
 export async function GET(request: NextRequest) {
@@ -172,33 +151,20 @@ export async function GET(request: NextRequest) {
             return NextResponse.json({ error: "Video not found" }, { status: 404 })
         }
 
-        if (video.isPublic && (!video.folder || video.folder.isPublic)) {
-            if ((await getSiteSettings()).requireApiKeyForPublic) {
-                if (resolved.via === "api-key") return allow(request, originalUri, video.id, resolved)
-                if (resolved.via === "playback" && resolved.fileKey === videoFileKey(video.path)) {
-                    return allow(request, originalUri, video.id, resolved)
-                }
-                return NextResponse.json({ error: "API key required" }, { status: 401 })
-            }
-            return allow(request, originalUri, video.id, resolved)
-        }
-
-        if (isStaff(viewer.role)) return allow(request, originalUri, video.id, resolved)
-
-        if (video.isPublic) {
-            if (video.folder && userAllowed(viewer.userId, video.folder.ownerId, video.folder.allowedUsers)) {
-                return allow(request, originalUri, video.id, resolved)
-            }
+        const viewerRole = watchRole(viewer.role)
+        if (!canWatchVideo({ id: viewer.userId, role: viewerRole }, video)) {
             return denied(viewer)
         }
 
-        if (userAllowed(viewer.userId, video.ownerId, video.allowedUsers)) {
-            return allow(request, originalUri, video.id, resolved)
+        if (video.isPublic && (!video.folder || video.folder.isPublic) && (await getSiteSettings()).requireApiKeyForPublic) {
+            if (resolved.via === "api-key") return allow(request, originalUri, video.id, resolved)
+            if (resolved.via === "playback" && resolved.fileKey === videoFileKey(video.path)) {
+                return allow(request, originalUri, video.id, resolved)
+            }
+            return NextResponse.json({ error: "API key required" }, { status: 401 })
         }
-        if (video.folder && userAllowed(viewer.userId, video.folder.ownerId, video.folder.allowedUsers)) {
-            return allow(request, originalUri, video.id, resolved)
-        }
-        return denied(viewer)
+
+        return allow(request, originalUri, video.id, resolved)
     } catch (error) {
         console.error("Video access check error:", error)
         return NextResponse.json({ error: "Internal server error" }, { status: 500 })

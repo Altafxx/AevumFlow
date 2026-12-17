@@ -19,6 +19,8 @@ import { placeholderThumbnailUrl } from "@/lib/placeholder-thumbnail-path";
 import { getSiteSettings } from "@/lib/site-settings";
 import { headers } from "next/headers";
 
+export const dynamic = "force-dynamic"
+
 const getResolutionHeight = (resolution: string): number => {
     if (resolution.toLowerCase() === '4k') return 2160;
     if (resolution.toLowerCase() === '2k') return 1440;

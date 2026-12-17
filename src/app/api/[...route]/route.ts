@@ -1,4 +1,4 @@
-import { fetchVideoByID, fetchVideos } from '@/app/action/video'
+import { fetchVideoByIDWithAuth, fetchVideos } from '@/app/action/video'
 import { fetchFolders } from '@/app/action/folder'
 import { Hono } from 'hono'
 import { handle } from 'hono/vercel'
@@ -16,7 +16,11 @@ app.get('/videos', async (c) => {
 })
 
 app.get('/videos/:id', async (c) => {
-    const video = await fetchVideoByID(+c.req.param('id'))
+    const id = Number(c.req.param('id'))
+    if (!Number.isInteger(id) || id < 1) return c.json({ error: "Not found" }, 404)
+
+    const video = await fetchVideoByIDWithAuth(id)
+    if (!video) return c.json({ error: "Not found" }, 404)
 
     return c.json(video)
 })

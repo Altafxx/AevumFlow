@@ -12,20 +12,12 @@ import { resumeVideoQueue } from "@/lib/video-queue";
 import { roleHasPermission } from "@/lib/permission-map";
 import { zodError } from "@/lib/schemas/result";
 import { ownerVideoSchema, uploadDetailsSchema, uploadFileSchema } from "@/lib/schemas/video";
+import { canWatchVideo } from "@/lib/watch-access";
 
 export async function fetchVideos() {
     const actor = await getActor()
-    if (!roleHasPermission(actor.role, "VIDEO_READ")) return []
-
-    return await db.video.findMany({
-        orderBy: {
-            createdAt: 'desc'
-        },
-        include: {
-            folder: true,
-            owner: true
-        }
-    })
+    if (!actor.id) return fetchPublicVideos()
+    return fetchUserVideos(actor.id)
 }
 
 export async function fetchPublicVideos() {
@@ -133,49 +125,9 @@ export async function fetchVideoByIDWithAuth(id: number, userId?: string) {
 
     if (!video) return null;
 
-    if (actor.role === "SUPER_ADMIN" || actor.role === "ADMIN") return video
-    if (!roleHasPermission(actor.role, "VIDEO_READ")) return null
-
-    const viewerId = actor.id ?? userId
-
-    // Check if user has access to this video
-    if (video.isPublic) {
-        // If video is public, check folder permissions
-        if (video.folder && !video.folder.isPublic) {
-            if (!viewerId) return null;
-            if (video.folder.ownerId !== viewerId && !isUserInAllowedList(video.folder.allowedUsers, viewerId)) {
-                return null;
-            }
-        }
-        return video;
-    }
-
-    // Video is private, check permissions
-    if (!viewerId) return null;
-
-    // Owner can always access
-    if (video.ownerId === viewerId) return video;
-
-    // Check if user is in allowed list
-    if (isUserInAllowedList(video.allowedUsers, viewerId)) return video;
-
-    // Check folder permissions
-    if (video.folder) {
-        if (video.folder.ownerId === viewerId) return video;
-        if (isUserInAllowedList(video.folder.allowedUsers, viewerId)) return video;
-    }
-
-    return null;
-}
-
-function isUserInAllowedList(allowedUsers: string | null, userId: string): boolean {
-    if (!allowedUsers) return false;
-    try {
-        const allowedUserIds = JSON.parse(allowedUsers);
-        return Array.isArray(allowedUserIds) && allowedUserIds.includes(userId);
-    } catch {
-        return false;
-    }
+    const viewerId = actor.id ?? userId ?? null
+    if (!canWatchVideo({ id: viewerId, role: actor.role }, video)) return null
+    return video
 }
 
 export async function updateVideoDetails(videoId: number, title: string, description?: string) {
