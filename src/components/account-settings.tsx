@@ -1,0 +1,371 @@
+"use client"
+
+import {
+    abandonEmailChange,
+    abandonPasswordReset,
+    changeNewEmailAddress,
+    confirmCurrentEmailCode,
+    confirmNewEmailCode,
+    confirmPasswordCode,
+    requestCurrentEmailCode,
+    requestNewEmailCode,
+    requestPasswordCode,
+    saveAccountName,
+    saveEmailWithPassword,
+    savePasswordAfterCode,
+    savePasswordWithCurrent,
+} from "@/app/action/account"
+import type { AccountSettingsView } from "@/lib/account-settings"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { LoaderPinwheel } from "lucide-react"
+import { useSession } from "next-auth/react"
+import { useState } from "react"
+import { toast } from "sonner"
+
+function CodeField({
+    id,
+    value,
+    onChange,
+}: {
+    id: string
+    value: string
+    onChange: (value: string) => void
+}) {
+    return (
+        <div className="space-y-2">
+            <Label htmlFor={id}>Code</Label>
+            <Input
+                id={id}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                value={value}
+                onChange={(event) => onChange(event.target.value.replace(/\D/g, "").slice(0, 6))}
+                placeholder="6-digit code"
+            />
+        </div>
+    )
+}
+
+export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
+    const { update } = useSession()
+    const [settings, setSettings] = useState(initial)
+    const [name, setName] = useState(initial.name)
+    const [email, setEmail] = useState("")
+    const [emailCode, setEmailCode] = useState("")
+    const [emailPassword, setEmailPassword] = useState("")
+    const [currentPassword, setCurrentPassword] = useState("")
+    const [password, setPassword] = useState("")
+    const [confirmation, setConfirmation] = useState("")
+    const [passwordCode, setPasswordCode] = useState("")
+    const [busy, setBusy] = useState<string | null>(null)
+
+    const apply = async (
+        key: string,
+        action: () => Promise<{ error: string; settings?: AccountSettingsView } | { ok: true; settings: AccountSettingsView }>,
+        success: string,
+    ) => {
+        setBusy(key)
+        try {
+            const result = await action()
+            if ("settings" in result && result.settings) setSettings(result.settings)
+            if ("error" in result) {
+                toast.error(result.error)
+                return
+            }
+            await update()
+            toast.success(success)
+        } catch {
+            toast.error("Could not update the account")
+        } finally {
+            setBusy(null)
+        }
+    }
+
+    const mailFlow = settings.smtpEnabled && Boolean(settings.email)
+
+    return (
+        <div className="space-y-6">
+            <div className="space-y-2">
+                <h1 className="text-3xl font-bold">Settings</h1>
+                <p className="text-muted-foreground">Update your name, email, and password.</p>
+            </div>
+
+            <Card>
+                <CardHeader>
+                    <CardTitle>Name</CardTitle>
+                    <CardDescription>This name is shown on your account.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    <div className="space-y-2">
+                        <Label htmlFor="account-name">Name</Label>
+                        <Input id="account-name" value={name} onChange={(event) => setName(event.target.value)} maxLength={80} />
+                    </div>
+                    <Button
+                        type="button"
+                        disabled={busy !== null}
+                        onClick={() => apply("name", () => saveAccountName(name), "Name updated")}
+                    >
+                        {busy === "name" ? <LoaderPinwheel className="h-4 w-4 animate-spin" /> : null}
+                        Save name
+                    </Button>
+                </CardContent>
+            </Card>
+
+            <Card>
+                <CardHeader>
+                    <CardTitle>Email</CardTitle>
+                    <CardDescription>
+                        {settings.email ? `Current email: ${settings.email}.` : "No email address yet."}
+                        {mailFlow ? " A code is sent to your current email. After that code is confirmed, a second code is sent to the new email." : ""}
+                        {settings.smtpEnabled && !settings.email ? " A code is sent to the new address before it is saved." : ""}
+                    </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    {mailFlow && settings.emailStep === "idle" ? (
+                        <Button
+                            type="button"
+                            disabled={busy !== null}
+                            onClick={() => apply("email-send", () => requestCurrentEmailCode(), "Code sent to your current email")}
+                        >
+                            {busy === "email-send" ? <LoaderPinwheel className="h-4 w-4 animate-spin" /> : null}
+                            Send code
+                        </Button>
+                    ) : null}
+
+                    {mailFlow && settings.emailStep === "verify-current" ? (
+                        <>
+                            <CodeField id="current-email-code" value={emailCode} onChange={setEmailCode} />
+                            <div className="flex flex-wrap gap-2">
+                                <Button
+                                    type="button"
+                                    disabled={busy !== null}
+                                    onClick={() => apply("email-verify", async () => {
+                                        const result = await confirmCurrentEmailCode(emailCode)
+                                        if (!("error" in result)) setEmailCode("")
+                                        return result
+                                    }, "Current email confirmed")}
+                                >
+                                    {busy === "email-verify" ? <LoaderPinwheel className="h-4 w-4 animate-spin" /> : null}
+                                    Verify code
+                                </Button>
+                                <Button type="button" variant="outline" disabled={busy !== null} onClick={() => apply("email-send", () => requestCurrentEmailCode(), "Code sent")}>
+                                    Send again
+                                </Button>
+                                <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => apply("email-cancel", () => abandonEmailChange(), "Email change cancelled")}>
+                                    Cancel
+                                </Button>
+                            </div>
+                        </>
+                    ) : null}
+
+                    {settings.smtpEnabled && settings.emailStep === "enter-new" ? (
+                        <>
+                            <div className="space-y-2">
+                                <Label htmlFor="new-email">New email</Label>
+                                <Input id="new-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} />
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                                <Button
+                                    type="button"
+                                    disabled={busy !== null}
+                                    onClick={() => apply("email-new", () => requestNewEmailCode(email), "Code sent to the new email")}
+                                >
+                                    {busy === "email-new" ? <LoaderPinwheel className="h-4 w-4 animate-spin" /> : null}
+                                    Send code
+                                </Button>
+                                {settings.email ? (
+                                    <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => apply("email-cancel", () => abandonEmailChange(), "Email change cancelled")}>
+                                        Cancel
+                                    </Button>
+                                ) : null}
+                            </div>
+                        </>
+                    ) : null}
+
+                    {settings.smtpEnabled && settings.emailStep === "verify-new" ? (
+                        <>
+                            <p className="text-sm text-muted-foreground">
+                                Code sent to {settings.pendingEmail}.
+                            </p>
+                            <CodeField id="new-email-code" value={emailCode} onChange={setEmailCode} />
+                            <div className="flex flex-wrap gap-2">
+                                <Button
+                                    type="button"
+                                    disabled={busy !== null}
+                                    onClick={() => apply("email-confirm", async () => {
+                                        const result = await confirmNewEmailCode(emailCode)
+                                        if (!("error" in result)) {
+                                            setEmailCode("")
+                                            setEmail("")
+                                        }
+                                        return result
+                                    }, "Email updated")}
+                                >
+                                    {busy === "email-confirm" ? <LoaderPinwheel className="h-4 w-4 animate-spin" /> : null}
+                                    Confirm email
+                                </Button>
+                                <Button type="button" variant="outline" disabled={busy !== null} onClick={() => apply("email-new", () => requestNewEmailCode(settings.pendingEmail ?? ""), "Code sent")}>
+                                    Send again
+                                </Button>
+                                <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => apply("email-different", () => changeNewEmailAddress(), "Enter a different email")}>
+                                    Use a different email
+                                </Button>
+                            </div>
+                        </>
+                    ) : null}
+
+                    {!settings.smtpEnabled ? (
+                        <>
+                            <div className="space-y-2">
+                                <Label htmlFor="direct-email">New email</Label>
+                                <Input id="direct-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} />
+                            </div>
+                            {settings.hasPassword ? (
+                                <div className="space-y-2">
+                                    <Label htmlFor="email-password">Current password</Label>
+                                    <Input id="email-password" type="password" autoComplete="current-password" value={emailPassword} onChange={(event) => setEmailPassword(event.target.value)} />
+                                </div>
+                            ) : null}
+                            <Button
+                                type="button"
+                                disabled={busy !== null}
+                                onClick={() => apply("email-save", async () => {
+                                    const result = await saveEmailWithPassword(email, emailPassword)
+                                    if (!("error" in result)) {
+                                        setEmail("")
+                                        setEmailPassword("")
+                                    }
+                                    return result
+                                }, "Email updated")}
+                            >
+                                {busy === "email-save" ? <LoaderPinwheel className="h-4 w-4 animate-spin" /> : null}
+                                Save email
+                            </Button>
+                        </>
+                    ) : null}
+                </CardContent>
+            </Card>
+
+            <Card>
+                <CardHeader>
+                    <CardTitle>Password</CardTitle>
+                    <CardDescription>
+                        {mailFlow
+                            ? "A code is sent to your current email. After that code is confirmed, you can choose a new password."
+                            : "Choose a new password for this account."}
+                    </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    {mailFlow && settings.passwordStep === "idle" ? (
+                        <Button
+                            type="button"
+                            disabled={busy !== null}
+                            onClick={() => apply("password-send", () => requestPasswordCode(), "Code sent to your email")}
+                        >
+                            {busy === "password-send" ? <LoaderPinwheel className="h-4 w-4 animate-spin" /> : null}
+                            Send code
+                        </Button>
+                    ) : null}
+
+                    {mailFlow && settings.passwordStep === "verify-code" ? (
+                        <>
+                            <CodeField id="password-code" value={passwordCode} onChange={setPasswordCode} />
+                            <div className="flex flex-wrap gap-2">
+                                <Button
+                                    type="button"
+                                    disabled={busy !== null}
+                                    onClick={() => apply("password-verify", async () => {
+                                        const result = await confirmPasswordCode(passwordCode)
+                                        if (!("error" in result)) setPasswordCode("")
+                                        return result
+                                    }, "Code confirmed")}
+                                >
+                                    {busy === "password-verify" ? <LoaderPinwheel className="h-4 w-4 animate-spin" /> : null}
+                                    Verify code
+                                </Button>
+                                <Button type="button" variant="outline" disabled={busy !== null} onClick={() => apply("password-send", () => requestPasswordCode(), "Code sent")}>
+                                    Send again
+                                </Button>
+                                <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => apply("password-cancel", () => abandonPasswordReset(), "Password reset cancelled")}>
+                                    Cancel
+                                </Button>
+                            </div>
+                        </>
+                    ) : null}
+
+                    {mailFlow && settings.passwordStep === "choose-password" ? (
+                        <>
+                            <div className="space-y-2">
+                                <Label htmlFor="new-password">New password</Label>
+                                <Input id="new-password" type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="confirm-password">Confirm password</Label>
+                                <Input id="confirm-password" type="password" autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} />
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                                <Button
+                                    type="button"
+                                    disabled={busy !== null}
+                                    onClick={() => apply("password-save", async () => {
+                                        const result = await savePasswordAfterCode(password, confirmation)
+                                        if (!("error" in result)) {
+                                            setPassword("")
+                                            setConfirmation("")
+                                        }
+                                        return result
+                                    }, "Password updated")}
+                                >
+                                    {busy === "password-save" ? <LoaderPinwheel className="h-4 w-4 animate-spin" /> : null}
+                                    Save password
+                                </Button>
+                                <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => apply("password-cancel", () => abandonPasswordReset(), "Password reset cancelled")}>
+                                    Cancel
+                                </Button>
+                            </div>
+                        </>
+                    ) : null}
+
+                    {!mailFlow ? (
+                        <>
+                            {settings.hasPassword ? (
+                                <div className="space-y-2">
+                                    <Label htmlFor="current-password">Current password</Label>
+                                    <Input id="current-password" type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} />
+                                </div>
+                            ) : null}
+                            <div className="space-y-2">
+                                <Label htmlFor="direct-password">New password</Label>
+                                <Input id="direct-password" type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="direct-confirm">Confirm password</Label>
+                                <Input id="direct-confirm" type="password" autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} />
+                            </div>
+                            <Button
+                                type="button"
+                                disabled={busy !== null}
+                                onClick={() => apply("password-save", async () => {
+                                    const result = await savePasswordWithCurrent(currentPassword, password, confirmation)
+                                    if (!("error" in result)) {
+                                        setCurrentPassword("")
+                                        setPassword("")
+                                        setConfirmation("")
+                                    }
+                                    return result
+                                }, "Password updated")}
+                            >
+                                {busy === "password-save" ? <LoaderPinwheel className="h-4 w-4 animate-spin" /> : null}
+                                Save password
+                            </Button>
+                        </>
+                    ) : null}
+                </CardContent>
+            </Card>
+        </div>
+    )
+}

@@ -65,9 +65,11 @@ export const authOptions: NextAuthOptions = {
 
       const row = await db.user.findUnique({
         where: { id: token.sub },
-        select: { role: true },
+        select: { role: true, name: true, email: true },
       })
       token.role = row?.role ?? "GUEST"
+      token.name = row?.name ?? null
+      token.email = row?.email ?? null
       return token
     },
     async session({ session, token }) {
@@ -78,6 +80,8 @@ export const authOptions: NextAuthOptions = {
         if (token.role) {
           session.user.role = token.role
         }
+        session.user.name = token.name ?? null
+        session.user.email = token.email ?? null
       }
       return session;
     },

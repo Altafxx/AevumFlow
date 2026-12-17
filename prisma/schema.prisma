@@ -118,6 +118,22 @@ model User {
   videos         Video[] // Videos owned by this user
   folders        Folder[] // Folders owned by this user
   apiKeys        ApiKey[]
+  accountChangeChallenges AccountChangeChallenge[]
+}
+
+model AccountChangeChallenge {
+  id        String   @id @default(cuid())
+  userId    String
+  purpose   String
+  target    String?
+  salt      String
+  codeHash  String
+  attempts  Int      @default(0)
+  expires   DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
 }
 
 model ApiKey {

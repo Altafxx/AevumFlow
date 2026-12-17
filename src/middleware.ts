@@ -33,6 +33,8 @@ export const config = {
         '/folders/:path*',
         '/api-keys',
         '/api-keys/:path*',
+        '/settings',
+        '/settings/:path*',
         '/login',
         '/register',
         '/admin',
