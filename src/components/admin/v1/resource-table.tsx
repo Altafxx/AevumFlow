@@ -1,6 +1,7 @@
 "use client"
 
-import { useId, useState, type ReactNode } from "react"
+import { useId, useState, useTransition, type ReactNode } from "react"
+import { useRouter } from "next/navigation"
 import {
     createColumnHelper,
     createPaginatedRowModel,
@@ -14,8 +15,9 @@ import {
     type SortingState,
 } from "@tanstack/react-table"
 import type { LucideIcon } from "lucide-react"
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react"
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import {
     Empty,
     EmptyDescription,
@@ -64,6 +66,48 @@ type Column<Row> = {
     className?: string
     cell: (row: Row) => ReactNode
     sortValue?: (row: Row) => string | number | null
+}
+
+export function RefreshTableButton() {
+    const router = useRouter()
+    const [pending, startTransition] = useTransition()
+
+    return (
+        <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            className="size-8 shrink-0"
+            aria-label="Refresh"
+            onClick={() => startTransition(() => router.refresh())}
+            disabled={pending}
+        >
+            <RefreshCw className={pending ? "animate-spin" : undefined} />
+        </Button>
+    )
+}
+
+export function TableCard({
+    title,
+    description,
+    children,
+}: {
+    title: string
+    description: ReactNode
+    children: ReactNode
+}) {
+    return (
+        <Card>
+            <CardHeader>
+                <div className="flex items-center justify-between gap-3">
+                    <CardTitle className="min-w-0">{title}</CardTitle>
+                    <RefreshTableButton />
+                </div>
+                <CardDescription>{description}</CardDescription>
+            </CardHeader>
+            <CardContent>{children}</CardContent>
+        </Card>
+    )
 }
 
 function compareSortValues(left: unknown, right: unknown) {

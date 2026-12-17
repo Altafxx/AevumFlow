@@ -11,6 +11,7 @@ import { isSuperAdminRole, type Role } from "@/lib/permission-map"
 import { UsersTableV1 } from "./users-table"
 import { VideosTableV1 } from "./videos-table"
 import { QueueLive, QueuePanel, QueueTabBadge } from "./queue-panel"
+import { TableCard } from "./resource-table"
 import { SiteSettingsForm } from "./settings-form"
 import { SmtpSettingsForm } from "./smtp-form"
 import type { VideoQueueJob } from "./types"
@@ -83,51 +84,36 @@ export function AdminPanelV1({
                 </TabsContent>
 
                 <TabsContent value="videos" className="mt-4">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Videos</CardTitle>
-                            <CardDescription>
-                                {canManage
-                                    ? "You can edit or delete any video."
-                                    : "Every upload, including ones still processing."}
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <VideosTableV1 videos={directory.videos} canManage={canManage} />
-                        </CardContent>
-                    </Card>
+                    <TableCard
+                        title="Videos"
+                        description={canManage
+                            ? "You can edit or delete any video."
+                            : "Every upload, including ones still processing."}
+                    >
+                        <VideosTableV1 videos={directory.videos} canManage={canManage} />
+                    </TableCard>
                 </TabsContent>
 
                 <TabsContent value="folders" className="mt-4">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Folders</CardTitle>
-                            <CardDescription>
-                                {canManage
-                                    ? "You can rename a folder or delete it. Videos in a deleted folder stay available outside it."
-                                    : "Folders used to group uploads."}
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <FoldersTableV1 folders={directory.folders} canManage={canManage} />
-                        </CardContent>
-                    </Card>
+                    <TableCard
+                        title="Folders"
+                        description={canManage
+                            ? "You can rename a folder or delete it. Videos in a deleted folder stay available outside it."
+                            : "Folders used to group uploads."}
+                    >
+                        <FoldersTableV1 folders={directory.folders} canManage={canManage} />
+                    </TableCard>
                 </TabsContent>
 
                 <TabsContent value="users" className="mt-4">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Users</CardTitle>
-                            <CardDescription>
-                                {canManage
-                                    ? "You can edit any account. Promoting someone to super admin demotes you to admin. There is only one super admin."
-                                    : "You can change a guest or user to guest, user, or admin. Passwords are not shown."}
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <UsersTableV1 users={directory.users} actorRole={actorRole} />
-                        </CardContent>
-                    </Card>
+                    <TableCard
+                        title="Users"
+                        description={canManage
+                            ? "You can edit any account. Promoting someone to super admin demotes you to admin. There is only one super admin."
+                            : "You can change a guest or user to guest, user, or admin. Passwords are not shown."}
+                    >
+                        <UsersTableV1 users={directory.users} actorRole={actorRole} />
+                    </TableCard>
                 </TabsContent>
 
                 <TabsContent value="settings" className="mt-4" forceMount>

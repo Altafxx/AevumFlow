@@ -108,7 +108,7 @@ The super admin can disable someone else's key from site-wide Statistics.
 
 Users open **Statistics** from the bar or the account menu. Admins and the super admin open their own statistics from the account menu. The bar link for staff is the site-wide page, described below. A personal page shows only your videos, your folders, your storage, your views, and your API keys.
 
-The tables can change page size, sort a column, and sort by more than one column with Shift-click. Storage counts the local video files, preview files, and manifests.
+The tables can change page size, sort a column, and sort by more than one column with Shift-click. The refresh icon beside the title reloads the latest rows. Storage counts the local video files, preview files, and manifests.
 
 ## Settings
 
@@ -122,7 +122,7 @@ Do not use **Send code** unless you intend to email that account.
 
 ## Admin
 
-Admins and the super admin open **Admin** from the bar. The page summarizes the library and has tabs for the queue, videos, folders, users, and settings.
+Admins and the super admin open **Admin** from the bar. The page summarizes the library and has tabs for the queue, videos, folders, users, and settings. Each table has a refresh icon on the same line as its title.
 
 ### Queue
 
@@ -159,6 +159,6 @@ A GIF or muted preview is created for new uploads. An older video that does not 
 
 ## Site-wide statistics
 
-**Statistics** in the bar, or the Statistics button on Admin, is the whole site. It adds an Accounts tab to the personal page and lets the super admin disable an API key. The Admin button on that page returns to the admin panel.
+**Statistics** in the bar, or the Statistics button on Admin, is the whole site. The refresh icon beside a table title reloads the latest rows. It adds an Accounts tab to the personal page and lets the super admin disable an API key. The Admin button on that page returns to the admin panel.
 
 Personal statistics and this page are separate. Changing a filter or sort on one does not change the other.

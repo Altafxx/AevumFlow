@@ -3,7 +3,7 @@
 import { fetchVideoQueue } from "@/app/action/admin"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { TableCard } from "./resource-table"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ListOrdered } from "lucide-react"
@@ -91,14 +91,10 @@ export function QueuePanel() {
                     : `${waiting} videos are waiting. Encoding starts with the oldest.`
 
     return (
-        <Card>
-            <CardHeader>
-                <CardTitle>Queue</CardTitle>
-                <CardDescription>
-                    Videos are encoded one at a time, oldest first. {summary}
-                </CardDescription>
-            </CardHeader>
-            <CardContent>
+        <TableCard
+            title="Queue"
+            description={`Videos are encoded one at a time, oldest first. ${summary}`}
+        >
                 {jobs.length === 0 ? (
                     <Empty>
                         <EmptyHeader>
@@ -155,7 +151,6 @@ export function QueuePanel() {
                         </TableBody>
                     </Table>
                 )}
-            </CardContent>
-        </Card>
+        </TableCard>
     )
 }

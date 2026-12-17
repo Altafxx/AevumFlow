@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ApiKeysTableV1 } from "./api-keys-table"
 import { displayName, formatBytes } from "./format"
-import { ResourceTableV1 } from "./resource-table"
+import { ResourceTableV1, TableCard } from "./resource-table"
 import { isSuperAdminRole, type Role } from "@/lib/permission-map"
 import type { UsageStatistics } from "./types"
 
@@ -100,12 +100,7 @@ export function StatisticsPanelV1({
                 </TabsList>
 
                 <TabsContent value="videos" className="mt-4">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Videos</CardTitle>
-                            <CardDescription>A view is one start of master.m3u8.</CardDescription>
-                        </CardHeader>
-                        <CardContent>
+                    <TableCard title="Videos" description="A view is one start of master.m3u8.">
                             <ResourceTableV1
                                 rows={stats.videos}
                                 getRowKey={(video) => video.id}
@@ -155,17 +150,11 @@ export function StatisticsPanelV1({
                                     },
                                 ]}
                             />
-                        </CardContent>
-                    </Card>
+                    </TableCard>
                 </TabsContent>
 
                 <TabsContent value="folders" className="mt-4">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Folders</CardTitle>
-                            <CardDescription>Storage is the video files inside each folder.</CardDescription>
-                        </CardHeader>
-                        <CardContent>
+                    <TableCard title="Folders" description="Storage is the video files inside each folder.">
                             <ResourceTableV1
                                 rows={stats.folders}
                                 getRowKey={(folder) => folder.id}
@@ -203,18 +192,12 @@ export function StatisticsPanelV1({
                                     },
                                 ]}
                             />
-                        </CardContent>
-                    </Card>
+                    </TableCard>
                 </TabsContent>
 
                 {personal ? null : (
                 <TabsContent value="accounts" className="mt-4">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Accounts</CardTitle>
-                            <CardDescription>Storage is the video files that account owns.</CardDescription>
-                        </CardHeader>
-                        <CardContent>
+                    <TableCard title="Accounts" description="Storage is the video files that account owns.">
                             <ResourceTableV1
                                 rows={stats.accounts}
                                 getRowKey={(account) => account.id}
@@ -254,25 +237,19 @@ export function StatisticsPanelV1({
                                     },
                                 ]}
                             />
-                        </CardContent>
-                    </Card>
+                    </TableCard>
                 </TabsContent>
                 )}
 
                 <TabsContent value="api-keys" className="mt-4">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>API keys</CardTitle>
-                            <CardDescription>
-                                {canDisableKeys
-                                    ? "Disabling a key stops it from playing videos."
-                                    : "Playback starts made with each key."}
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <ApiKeysTableV1 apiKeys={stats.apiKeys} canDisable={canDisableKeys} />
-                        </CardContent>
-                    </Card>
+                    <TableCard
+                        title="API keys"
+                        description={canDisableKeys
+                            ? "Disabling a key stops it from playing videos."
+                            : "Playback starts made with each key."}
+                    >
+                        <ApiKeysTableV1 apiKeys={stats.apiKeys} canDisable={canDisableKeys} />
+                    </TableCard>
                 </TabsContent>
             </Tabs>
         </div>
