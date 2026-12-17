@@ -1,24 +1,15 @@
-import { parentPort } from 'worker_threads';
 import Ffmpeg from 'fluent-ffmpeg';
 import { join } from 'path';
-import { PrismaClient } from '@prisma/client';
-import { Client } from 'minio';
-import defaultConfig from '../lib/default-config';
 import { createLowestResolutionPreview } from '../lib/thumbnail-preview';
-import { copyFile, writeFile, rm, mkdir } from 'fs/promises';
+import { copyFile, writeFile, mkdir } from 'fs/promises';
+import { db } from '@/lib/db-client';
 
-const db = new PrismaClient();
-
-const config = defaultConfig();
-
-/* eslint-disable @typescript-eslint/no-unused-vars */
-const minioClient = new Client({
-    endPoint: config.minio.endPoint,
-    port: config.minio.port,
-    useSSL: config.minio.useSSL,
-    accessKey: config.minio.accessKey,
-    secretKey: config.minio.secretKey,
-});
+export type VideoJob = {
+    fileName: string
+    videopath: string
+    videoId: number
+    folderPath: string
+}
 
 interface Resolution {
     width: number;
@@ -124,12 +115,8 @@ const updateJsonManifest = async (fileName: string, folderPath: string, resoluti
     await writeFile(jsonPath, JSON.stringify(manifest, null, 4));
 };
 
-parentPort?.on('message', async (data: {
-    fileName: string;
-    videopath: string;
-    videoId: number;
-    folderPath: string;
-}) => {
+export async function processVideoResolutions(data: VideoJob) {
+    await db.videoVersion.deleteMany({ where: { videoId: data.videoId } })
     try {
         const metadata = await new Promise<Ffmpeg.FfprobeData>((resolve, reject) => {
             Ffmpeg.ffprobe(data.videopath, (err, metadata) => {
@@ -214,53 +201,11 @@ parentPort?.on('message', async (data: {
             ...resolutionsToProcess
         ]);
 
-        // After all processing is done, update isProcessing to false
-        await db.video.update({
-            where: { id: data.videoId },
-            data: { isProcessing: false }
-        });
-
-        await rm(data.videopath);
-
-        try {
-            // Revalidate pages
-            await fetch("http://localhost:3000/api/revalidate?path=/");
-            await fetch("http://localhost:3000/api/revalidate?path=/" + data.videoId);
-        } catch (error) {
-            console.error('Failed to revalidate:', error);
-        }
-
-        parentPort?.postMessage({ success: true });
     } catch (error) {
         console.error('Failed to process video resolutions:', error);
-
-        // Update isProcessing to false even if there's an error
-        try {
-            await db.video.update({
-                where: { id: data.videoId },
-                data: { isProcessing: false }
-            });
-        } catch (updateError) {
-            console.error('Failed to update processing status:', updateError);
-        }
-
-        parentPort?.postMessage({ success: false, error });
-    } finally {
-        try {
-            await db.video.update({
-                where: { id: data.videoId },
-                data: {
-                    isProcessing: false,
-                    isReady: true
-                }
-            });
-        } catch (error) {
-            console.error('Failed to update video status:', error);
-        }
-        await db.$disconnect();
-        process.exit(0);
+        throw error
     }
-});
+}
 
 // Add this helper function to calculate appropriate bitrates
 function getBitrateForResolution(height: number): number {

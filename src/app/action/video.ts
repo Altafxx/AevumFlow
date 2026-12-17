@@ -7,9 +7,8 @@ import { mkdir, rm, writeFile } from "fs/promises";
 import { revalidatePath } from "next/cache";
 import path, { join } from "path";
 import { initializeMinio } from "./minio";
-import { Worker } from 'worker_threads';
-import { tmpdir } from "os";
 import { canManageOwned, getActor, requirePermission } from "@/lib/access";
+import { resumeVideoQueue } from "@/lib/video-queue";
 import { roleHasPermission } from "@/lib/permission-map";
 import { zodError } from "@/lib/schemas/result";
 import { ownerVideoSchema, uploadDetailsSchema, uploadFileSchema } from "@/lib/schemas/video";
@@ -281,14 +280,12 @@ export async function uploadVideo(title: string, file: File, description?: strin
 
     // Get folder path
     const folderPath = folder ? folder.path.replace(/^\//, '') : ''; // Remove leading slash
-    const vodFolderPath = join(tmpdir(), 'video-upload')
+    const storedFolder = join(process.cwd(), "data/vod", folderPath, fileName)
     const jsonFolderPath = join(process.cwd(), "data/json", folderPath);
 
-    await mkdir(vodFolderPath, { recursive: true });
+    await mkdir(storedFolder, { recursive: true });
+    await mkdir(jsonFolderPath, { recursive: true });
 
-
-    // Create file paths with folder structure
-    const videopath = join(vodFolderPath, fileName + ext);
     const jsonpath = join(jsonFolderPath, fileName + ".json");
 
 
@@ -313,17 +310,8 @@ export async function uploadVideo(title: string, file: File, description?: strin
 
     const buffer = Buffer.from(await file.arrayBuffer());
     const jsonbuffer = Buffer.from(JSON.stringify(source));
+    await writeFile(jsonpath, jsonbuffer);
 
-    // Write files and wait for completion
-    await Promise.all([
-        writeFile(jsonpath, jsonbuffer),
-        writeFile(videopath, buffer)
-    ]);
-
-    // Add a small delay to ensure files are fully written
-    await new Promise(resolve => setTimeout(resolve, 1000));
-
-    // Create video entry first without thumbnail
     const video = await db.video.create({
         data: {
             title,
@@ -334,9 +322,15 @@ export async function uploadVideo(title: string, file: File, description?: strin
         }
     });
 
-    // Start both workers with folder information
-    generateResolutionsInWorker(fileName, videopath, video.id, folderPath);
-    generateThumbnailInWorker(fileName, videopath, video.id, folderPath);
+    try {
+        await writeFile(join(storedFolder, `upload${ext}`), buffer)
+    } catch (error) {
+        await db.video.delete({ where: { id: video.id } }).catch(() => undefined)
+        console.error("Could not store the upload", error)
+        return Error("Could not store the upload")
+    }
+
+    resumeVideoQueue()
 
     // Revalidate after ensuring files are written
     revalidatePath('/');
@@ -344,55 +338,5 @@ export async function uploadVideo(title: string, file: File, description?: strin
     return {
         message: 'Video uploaded',
         video
-    }
-}
-
-async function generateThumbnailInWorker(fileName: string, videopath: string, videoId: number, folderPath: string) {
-    try {
-        const worker = new Worker(join(process.cwd(), 'src', 'workers', 'thumbnail-worker.ts'), {
-            workerData: {
-                env: process.env
-            },
-            execArgv: ['--require', 'ts-node/register']
-        });
-
-        worker.postMessage({ fileName, videopath, videoId, folderPath });
-
-        worker.on('error', (error) => {
-            console.error('Thumbnail worker error:', error);
-        });
-
-        worker.on('exit', (code) => {
-            if (code !== 0) {
-                console.error(`Thumbnail worker stopped with exit code ${code}`);
-            }
-        });
-    } catch (error) {
-        console.error('Failed to start thumbnail worker:', error);
-    }
-}
-
-async function generateResolutionsInWorker(fileName: string, videopath: string, videoId: number, folderPath: string) {
-    try {
-        const worker = new Worker(join(process.cwd(), 'src', 'workers', 'resolution-worker.ts'), {
-            workerData: {
-                env: process.env
-            },
-            execArgv: ['--require', 'ts-node/register']
-        });
-
-        worker.postMessage({ fileName, videopath, videoId, folderPath });
-
-        worker.on('error', (error) => {
-            console.error('Resolution worker error:', error);
-        });
-
-        worker.on('exit', (code) => {
-            if (code !== 0) {
-                console.error(`Resolution worker stopped with exit code ${code}`);
-            }
-        });
-    } catch (error) {
-        console.error('Failed to start resolution worker:', error);
     }
 }

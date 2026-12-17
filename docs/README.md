@@ -70,7 +70,7 @@ A view is one start of `master.m3u8` for a viewer. The same viewer counts again 
 - Description and folder are optional.
 - The public switch and the allowed-user list set who can watch it.
 
-While an upload is running, a notice stays on screen. Opening another page in this tab keeps the upload going. Refreshing or closing the tab cancels it. After a successful upload, the video appears at home while processing continues.
+While an upload is running, a notice stays on screen. Opening another page in this tab keeps the upload going. Refreshing or closing the tab cancels it. After a successful upload, the video appears at home while processing continues. Videos are processed one at a time. A restart continues an unfinished video from the beginning.
 
 ## Folders
 

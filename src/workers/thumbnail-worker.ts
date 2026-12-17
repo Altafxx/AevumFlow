@@ -1,14 +1,12 @@
-import { parentPort } from 'worker_threads';
 import Ffmpeg from 'fluent-ffmpeg';
 import { join } from 'path';
-import { PrismaClient } from '@prisma/client';
 import { Client } from 'minio';
 import defaultConfig from '../lib/default-config';
 import { generateGifPreview } from '../lib/thumbnail-preview';
 import { mkdir, unlink } from 'fs/promises';
 import { tmpdir } from 'os';
-
-const db = new PrismaClient();
+import { db } from '@/lib/db-client';
+import type { VideoJob } from '@/workers/resolution-worker';
 
 // Initialize Minio client in the worker
 const config = defaultConfig();
@@ -21,12 +19,7 @@ const minioClient = new Client({
     secretKey: config.minio.secretKey,
 });
 
-parentPort?.on('message', async (data: {
-    fileName: string;
-    videopath: string;
-    videoId: number;
-    folderPath: string;
-}) => {
+export async function processVideoThumbnail(data: VideoJob) {
     const tempThumbnailPath = join(tmpdir(), 'video-thumbnails');
     const thumbnailFile = join(tempThumbnailPath, `${data.fileName}.webp`);
 
@@ -73,18 +66,9 @@ parentPort?.on('message', async (data: {
             }
         });
 
-        try {
-            // Revalidate pages
-            await fetch("http://localhost:3000/api/revalidate?path=/");
-            await fetch("http://localhost:3000/api/revalidate?path=/" + data.videoId);
-        } catch (error) {
-            console.error('Failed to revalidate:', error);
-        }
-
-        parentPort?.postMessage({ success: true });
     } catch (error) {
         console.error('Failed to generate thumbnail:', error);
-        parentPort?.postMessage({ success: false, error });
+        throw error
     } finally {
         // Clean up: Remove temporary thumbnail file
         try {
@@ -93,7 +77,5 @@ parentPort?.on('message', async (data: {
             console.error('Failed to clean up thumbnail file:', error);
         }
 
-        await db.$disconnect();
-        process.exit(0);
     }
-});
+}
