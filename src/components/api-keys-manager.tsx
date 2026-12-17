@@ -5,6 +5,7 @@ import { defaultApiKeyExpiry, expiryInstantFromDateInput, toDateInputValue } fro
 import { readApiKeyWrite } from "@/lib/schemas/api-key"
 import type { ApiKeyRecord } from "@/lib/api-key"
 import { Button } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -269,12 +270,13 @@ export function ApiKeysManager({ initialKeys }: { initialKeys: ApiKeyRecord[] })
             </div>
 
             <form
-                className="space-y-3 rounded-lg border p-4"
                 onSubmit={(event) => {
                     event.preventDefault()
                     void create()
                 }}
             >
+                <Card>
+                    <CardContent className="space-y-3 p-6">
                 <div className="grid grid-cols-2 gap-3">
                     <div className="flex flex-col gap-2">
                         <Label htmlFor="api-key-name">Key name</Label>
@@ -319,10 +321,12 @@ export function ApiKeysManager({ initialKeys }: { initialKeys: ApiKeyRecord[] })
                 <Button type="submit" disabled={creating || name.trim() === ""}>
                     {creating ? "Creating..." : "Create API key"}
                 </Button>
+                    </CardContent>
+                </Card>
             </form>
 
             {secret && (
-                <div className="space-y-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-4">
+                <div className="space-y-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-6 shadow">
                     <p className="text-sm font-medium">Copy this key now. It will not be shown again.</p>
                     <p className="text-sm text-muted-foreground">
                         Anyone with this key can watch the videos your account can watch. Treat it like a password.
@@ -345,14 +349,17 @@ export function ApiKeysManager({ initialKeys }: { initialKeys: ApiKeyRecord[] })
             )}
 
             {keys.length === 0 ? (
-                <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed px-6 py-12 text-center">
-                    <KeyRound className="text-muted-foreground" />
-                    <p className="text-sm text-muted-foreground">No API keys yet.</p>
-                </div>
+                <Card>
+                    <CardContent className="flex flex-col items-center gap-3 px-6 py-12 text-center">
+                        <KeyRound className="text-muted-foreground" />
+                        <p className="text-sm text-muted-foreground">No API keys yet.</p>
+                    </CardContent>
+                </Card>
             ) : (
-                <div className="divide-y rounded-lg border">
+                <Card>
+                    <div className="divide-y">
                     {keys.map((key) => (
-                        <div key={key.id} className="flex items-center justify-between gap-4 p-4">
+                        <div key={key.id} className="flex items-center justify-between gap-4 p-6">
                             <div className="min-w-0">
                                 <p className="font-medium">{key.name}</p>
                                 <p className="truncate font-mono text-sm text-muted-foreground">{key.prefix}…</p>
@@ -376,7 +383,8 @@ export function ApiKeysManager({ initialKeys }: { initialKeys: ApiKeyRecord[] })
                             </div>
                         </div>
                     ))}
-                </div>
+                    </div>
+                </Card>
             )}
         </div>
     )
