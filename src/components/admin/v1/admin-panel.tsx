@@ -20,6 +20,8 @@ export function AdminPanelV1({
     actorRole,
     requireEmailVerification,
     requireApiKeyForPublic,
+    requireEmailChangeCode,
+    requirePasswordChangeCode,
     homeHoverPreview,
     smtp,
 }: {
@@ -27,6 +29,8 @@ export function AdminPanelV1({
     actorRole: Role
     requireEmailVerification: boolean
     requireApiKeyForPublic: boolean
+    requireEmailChangeCode: boolean
+    requirePasswordChangeCode: boolean
     homeHoverPreview: HomeHoverPreview
     smtp: SmtpAdminView
 }) {
@@ -118,7 +122,7 @@ export function AdminPanelV1({
                         <CardHeader>
                             <CardTitle>Settings</CardTitle>
                             <CardDescription>
-                                Signup verification, and what a home-page video shows while the pointer is over it.
+                                Signup verification, email and password changes, and what a home-page video shows while the pointer is over it.
                                 A GIF or muted preview is created for new uploads. A video that does not have one yet keeps the zoom.
                             </CardDescription>
                         </CardHeader>
@@ -126,6 +130,8 @@ export function AdminPanelV1({
                             <SiteSettingsForm
                                 requireEmailVerification={requireEmailVerification}
                                 requireApiKeyForPublic={requireApiKeyForPublic}
+                                requireEmailChangeCode={requireEmailChangeCode}
+                                requirePasswordChangeCode={requirePasswordChangeCode}
                                 homeHoverPreview={homeHoverPreview}
                             />
                         </CardContent>

@@ -4,7 +4,8 @@ export type PasswordStep = "idle" | "verify-code" | "choose-password"
 export type AccountSettingsView = {
     name: string
     email: string
-    smtpEnabled: boolean
+    emailCodeRequired: boolean
+    passwordCodeRequired: boolean
     hasPassword: boolean
     emailStep: EmailStep
     pendingEmail: string | null

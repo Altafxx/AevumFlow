@@ -22,6 +22,8 @@ export default async function AdminPage() {
             actorRole={admin.actorRole}
             requireEmailVerification={settings.requireEmailVerification}
             requireApiKeyForPublic={settings.requireApiKeyForPublic}
+            requireEmailChangeCode={settings.requireEmailChangeCode}
+            requirePasswordChangeCode={settings.requirePasswordChangeCode}
             homeHoverPreview={settings.homeHoverPreview}
             smtp={smtp}
         />

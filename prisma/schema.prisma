@@ -172,6 +172,8 @@ model SiteSettings {
   id                          Int      @id
   requireEmailVerification    Boolean  @default(false)
   requireApiKeyForPublic      Boolean  @default(false)
+  requireEmailChangeCode      Boolean  @default(true)
+  requirePasswordChangeCode   Boolean  @default(true)
   homeHoverPreview            String   @default("zoom")
   smtpHost                    String?
   smtpPort                    Int?

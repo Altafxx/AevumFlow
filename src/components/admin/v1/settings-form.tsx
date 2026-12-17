@@ -12,14 +12,20 @@ import { toast } from "sonner"
 export function SiteSettingsForm({
     requireEmailVerification,
     requireApiKeyForPublic,
+    requireEmailChangeCode,
+    requirePasswordChangeCode,
     homeHoverPreview,
 }: {
     requireEmailVerification: boolean
     requireApiKeyForPublic: boolean
+    requireEmailChangeCode: boolean
+    requirePasswordChangeCode: boolean
     homeHoverPreview: HomeHoverPreview
 }) {
     const [requireVerification, setRequireVerification] = useState(requireEmailVerification)
     const [requirePublicKey, setRequirePublicKey] = useState(requireApiKeyForPublic)
+    const [requireEmailCode, setRequireEmailCode] = useState(requireEmailChangeCode)
+    const [requirePasswordCode, setRequirePasswordCode] = useState(requirePasswordChangeCode)
     const [hoverPreview, setHoverPreview] = useState<HomeHoverPreview>(homeHoverPreview)
     const [isSaving, setIsSaving] = useState(false)
     const selected = HOME_HOVER_OPTIONS.find((option) => option.value === hoverPreview)
@@ -30,6 +36,8 @@ export function SiteSettingsForm({
             const result = await updateSiteSettings({
                 requireEmailVerification: requireVerification,
                 requireApiKeyForPublic: requirePublicKey,
+                requireEmailChangeCode: requireEmailCode,
+                requirePasswordChangeCode: requirePasswordCode,
                 homeHoverPreview: hoverPreview,
             })
 
@@ -59,6 +67,34 @@ export function SiteSettingsForm({
                     id="require-verification"
                     checked={requireVerification}
                     onCheckedChange={setRequireVerification}
+                />
+            </div>
+
+            <div className="flex items-start justify-between gap-6">
+                <div className="space-y-1">
+                    <Label htmlFor="require-email-change-code">Email a code to change email</Label>
+                    <p className="text-sm text-muted-foreground">
+                        When mail is configured, a code is sent to the current email and then to the new email. Turn this off to change the email with the current password.
+                    </p>
+                </div>
+                <Switch
+                    id="require-email-change-code"
+                    checked={requireEmailCode}
+                    onCheckedChange={setRequireEmailCode}
+                />
+            </div>
+
+            <div className="flex items-start justify-between gap-6">
+                <div className="space-y-1">
+                    <Label htmlFor="require-password-change-code">Email a code to change password</Label>
+                    <p className="text-sm text-muted-foreground">
+                        When mail is configured, a code is sent before the password can be changed. Turn this off to change it with the current password.
+                    </p>
+                </div>
+                <Switch
+                    id="require-password-change-code"
+                    checked={requirePasswordCode}
+                    onCheckedChange={setRequirePasswordCode}
                 />
             </div>
 

@@ -85,7 +85,8 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
         }
     }
 
-    const mailFlow = settings.smtpEnabled && Boolean(settings.email)
+    const emailCodes = settings.emailCodeRequired
+    const passwordCodes = settings.passwordCodeRequired && Boolean(settings.email)
 
     return (
         <div className="space-y-6">
@@ -120,12 +121,12 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                     <CardTitle>Email</CardTitle>
                     <CardDescription>
                         {settings.email ? `Current email: ${settings.email}.` : "No email address yet."}
-                        {mailFlow ? " A code is sent to your current email. After that code is confirmed, a second code is sent to the new email." : ""}
-                        {settings.smtpEnabled && !settings.email ? " A code is sent to the new address before it is saved." : ""}
+                        {emailCodes && settings.email ? " A code is sent to your current email. After that code is confirmed, a second code is sent to the new email." : ""}
+                        {emailCodes && !settings.email ? " A code is sent to the new address before it is saved." : ""}
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                    {mailFlow && settings.emailStep === "idle" ? (
+                    {emailCodes && settings.email && settings.emailStep === "idle" ? (
                         <Button
                             type="button"
                             disabled={busy !== null}
@@ -136,7 +137,7 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                         </Button>
                     ) : null}
 
-                    {mailFlow && settings.emailStep === "verify-current" ? (
+                    {emailCodes && settings.email && settings.emailStep === "verify-current" ? (
                         <>
                             <CodeField id="current-email-code" value={emailCode} onChange={setEmailCode} />
                             <div className="flex flex-wrap gap-2">
@@ -162,7 +163,7 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                         </>
                     ) : null}
 
-                    {settings.smtpEnabled && settings.emailStep === "enter-new" ? (
+                    {emailCodes && settings.emailStep === "enter-new" ? (
                         <>
                             <div className="space-y-2">
                                 <Label htmlFor="new-email">New email</Label>
@@ -186,7 +187,7 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                         </>
                     ) : null}
 
-                    {settings.smtpEnabled && settings.emailStep === "verify-new" ? (
+                    {emailCodes && settings.emailStep === "verify-new" ? (
                         <>
                             <p className="text-sm text-muted-foreground">
                                 Code sent to {settings.pendingEmail}.
@@ -218,7 +219,7 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                         </>
                     ) : null}
 
-                    {!settings.smtpEnabled ? (
+                    {!emailCodes ? (
                         <>
                             <div className="space-y-2">
                                 <Label htmlFor="direct-email">New email</Label>
@@ -254,13 +255,13 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                 <CardHeader>
                     <CardTitle>Password</CardTitle>
                     <CardDescription>
-                        {mailFlow
+                        {passwordCodes
                             ? "A code is sent to your current email. After that code is confirmed, you can choose a new password."
                             : "Choose a new password for this account."}
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                    {mailFlow && settings.passwordStep === "idle" ? (
+                    {passwordCodes && settings.passwordStep === "idle" ? (
                         <Button
                             type="button"
                             disabled={busy !== null}
@@ -271,7 +272,7 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                         </Button>
                     ) : null}
 
-                    {mailFlow && settings.passwordStep === "verify-code" ? (
+                    {passwordCodes && settings.passwordStep === "verify-code" ? (
                         <>
                             <CodeField id="password-code" value={passwordCode} onChange={setPasswordCode} />
                             <div className="flex flex-wrap gap-2">
@@ -297,7 +298,7 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                         </>
                     ) : null}
 
-                    {mailFlow && settings.passwordStep === "choose-password" ? (
+                    {passwordCodes && settings.passwordStep === "choose-password" ? (
                         <>
                             <div className="space-y-2">
                                 <Label htmlFor="new-password">New password</Label>
@@ -330,7 +331,7 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                         </>
                     ) : null}
 
-                    {!mailFlow ? (
+                    {!passwordCodes ? (
                         <>
                             {settings.hasPassword ? (
                                 <div className="space-y-2">

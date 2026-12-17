@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client"
 import { db } from "@/lib/db-client"
 import { getActor } from "@/lib/access"
 import { normalizeEmail } from "@/lib/email-verification"
+import { getSiteSettings } from "@/lib/site-settings"
 import { sendMail, smtpConfigurationError } from "@/lib/smtp"
 import type { AccountSettingsView, EmailStep, PasswordStep } from "@/lib/account-settings"
 
@@ -55,8 +56,26 @@ function codeMessage(intro: string, code: string) {
     return { text, html }
 }
 
-async function smtpEnabled() {
+async function mailReady() {
     return (await smtpConfigurationError()) === null
+}
+
+async function changeCodes() {
+    if (!await mailReady()) return { email: false, password: false }
+    const settings = await getSiteSettings()
+    return {
+        email: settings.requireEmailChangeCode,
+        password: settings.requirePasswordChangeCode,
+    }
+}
+
+async function ensureCodes(userId: string, kind: "email" | "password"): Promise<Result | null> {
+    if (!await mailReady()) return fail(userId, "Email delivery is not configured")
+    const required = kind === "email"
+        ? (await getSiteSettings()).requireEmailChangeCode
+        : (await getSiteSettings()).requirePasswordChangeCode
+    if (!required) return fail(userId, kind === "email" ? "Email codes are turned off" : "Password codes are turned off")
+    return null
 }
 
 async function clearExpired(userId: string) {
@@ -80,20 +99,25 @@ export async function accountSettingsFor(userId: string): Promise<AccountSetting
     const purposes = new Set(challenges.map((challenge) => challenge.purpose))
     const pending = challenges.find((challenge) => challenge.purpose === EMAIL_NEW)
 
+    const codes = await changeCodes()
     let emailStep: EmailStep = "idle"
-    if (purposes.has(EMAIL_NEW)) emailStep = "verify-new"
-    else if (purposes.has(EMAIL_UNLOCKED)) emailStep = "enter-new"
-    else if (purposes.has(EMAIL_CURRENT)) emailStep = "verify-current"
-    else if (!user.email && await smtpEnabled()) emailStep = "enter-new"
-
     let passwordStep: PasswordStep = "idle"
-    if (purposes.has(PASSWORD_UNLOCKED)) passwordStep = "choose-password"
-    else if (purposes.has(PASSWORD)) passwordStep = "verify-code"
+    if (codes.email) {
+        if (purposes.has(EMAIL_NEW)) emailStep = "verify-new"
+        else if (purposes.has(EMAIL_UNLOCKED)) emailStep = "enter-new"
+        else if (purposes.has(EMAIL_CURRENT)) emailStep = "verify-current"
+        else if (!user.email) emailStep = "enter-new"
+    }
+    if (codes.password) {
+        if (purposes.has(PASSWORD_UNLOCKED)) passwordStep = "choose-password"
+        else if (purposes.has(PASSWORD)) passwordStep = "verify-code"
+    }
 
     return {
         name: user.name ?? "",
         email: user.email ?? "",
-        smtpEnabled: await smtpEnabled(),
+        emailCodeRequired: codes.email,
+        passwordCodeRequired: codes.password,
         hasPassword: Boolean(user.hashedPassword),
         emailStep,
         pendingEmail: pending?.target ?? null,
@@ -249,7 +273,8 @@ export async function updateAccountName(name: string): Promise<Result> {
 export async function sendCurrentEmailCode(): Promise<Result> {
     const user = await signedInUser()
     if (!user) return { error: "Sign in to change your account" }
-    if (!await smtpEnabled()) return fail(user.id, "Email delivery is not configured")
+    const blocked = await ensureCodes(user.id, "email")
+    if (blocked) return blocked
     if (!user.email) return fail(user.id, "Add an email address first")
 
     const sent = await issueCode({
@@ -271,6 +296,8 @@ export async function sendCurrentEmailCode(): Promise<Result> {
 export async function verifyCurrentEmailCode(code: string): Promise<Result> {
     const user = await signedInUser()
     if (!user) return { error: "Sign in to change your account" }
+    const blocked = await ensureCodes(user.id, "email")
+    if (blocked) return blocked
 
     const verified = await verifyCode(user.id, EMAIL_CURRENT, code)
     if ("error" in verified) return fail(user.id, verified.error)
@@ -295,7 +322,8 @@ async function emailAvailable(userId: string, email: string) {
 export async function sendNewEmailCode(email: string): Promise<Result> {
     const user = await signedInUser()
     if (!user) return { error: "Sign in to change your account" }
-    if (!await smtpEnabled()) return fail(user.id, "Email delivery is not configured")
+    const blocked = await ensureCodes(user.id, "email")
+    if (blocked) return blocked
 
     const nextEmail = normalizeEmail(email || "")
     if (!nextEmail) return fail(user.id, "Enter a valid email")
@@ -326,6 +354,8 @@ export async function sendNewEmailCode(email: string): Promise<Result> {
 export async function verifyNewEmailCode(code: string): Promise<Result> {
     const user = await signedInUser()
     if (!user) return { error: "Sign in to change your account" }
+    const blocked = await ensureCodes(user.id, "email")
+    if (blocked) return blocked
 
     const verified = await verifyCode(user.id, EMAIL_NEW, code)
     if ("error" in verified) return fail(user.id, verified.error)
@@ -356,7 +386,7 @@ export async function verifyNewEmailCode(code: string): Promise<Result> {
 export async function updateEmailWithPassword(email: string, currentPassword: string): Promise<Result> {
     const user = await signedInUser()
     if (!user) return { error: "Sign in to change your account" }
-    if (await smtpEnabled()) return fail(user.id, "Confirm the email codes before changing the email")
+    if ((await changeCodes()).email) return fail(user.id, "Confirm the email codes before changing the email")
 
     const nextEmail = normalizeEmail(email || "")
     if (!nextEmail) return fail(user.id, "Enter a valid email")
@@ -386,7 +416,8 @@ export async function updateEmailWithPassword(email: string, currentPassword: st
 export async function sendPasswordCode(): Promise<Result> {
     const user = await signedInUser()
     if (!user) return { error: "Sign in to change your account" }
-    if (!await smtpEnabled()) return fail(user.id, "Email delivery is not configured")
+    const blocked = await ensureCodes(user.id, "password")
+    if (blocked) return blocked
     if (!user.email) return fail(user.id, "Add an email address before resetting the password")
 
     const sent = await issueCode({
@@ -408,6 +439,8 @@ export async function sendPasswordCode(): Promise<Result> {
 export async function verifyPasswordCode(code: string): Promise<Result> {
     const user = await signedInUser()
     if (!user) return { error: "Sign in to change your account" }
+    const blocked = await ensureCodes(user.id, "password")
+    if (blocked) return blocked
 
     const verified = await verifyCode(user.id, PASSWORD, code)
     if ("error" in verified) return fail(user.id, verified.error)
@@ -438,7 +471,8 @@ async function savePassword(userId: string, password: string, confirmation: stri
 export async function updatePasswordAfterCode(password: string, confirmation: string): Promise<Result> {
     const user = await signedInUser()
     if (!user) return { error: "Sign in to change your account" }
-    if (!await smtpEnabled()) return fail(user.id, "Email delivery is not configured")
+    const blocked = await ensureCodes(user.id, "password")
+    if (blocked) return blocked
 
     const unlocked = await db.accountChangeChallenge.findFirst({
         where: { userId: user.id, purpose: PASSWORD_UNLOCKED, expires: { gt: new Date() } },
@@ -450,7 +484,7 @@ export async function updatePasswordAfterCode(password: string, confirmation: st
 export async function updatePasswordWithCurrent(currentPassword: string, password: string, confirmation: string): Promise<Result> {
     const user = await signedInUser()
     if (!user) return { error: "Sign in to change your account" }
-    if (await smtpEnabled() && user.email) return fail(user.id, "Confirm the email code before changing the password")
+    if ((await changeCodes()).password && user.email) return fail(user.id, "Confirm the email code before changing the password")
     if (!await currentPasswordMatches(user.hashedPassword, currentPassword)) {
         return fail(user.id, "Current password is incorrect")
     }
