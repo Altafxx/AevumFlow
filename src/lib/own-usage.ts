@@ -32,6 +32,7 @@ export async function fetchOwnUsageStatistics(): Promise<UsageStatistics | null>
                 prefix: true,
                 useCount: true,
                 lastUsedAt: true,
+                expiresAt: true,
                 revokedAt: true,
             },
         }),
@@ -75,6 +76,7 @@ export async function fetchOwnUsageStatistics(): Promise<UsageStatistics | null>
                 prefix: key.prefix,
                 useCount: key.useCount,
                 lastUsedAt: key.lastUsedAt ? key.lastUsedAt.toISOString() : null,
+                expiresAt: key.expiresAt ? key.expiresAt.toISOString() : null,
                 revokedAt: key.revokedAt ? key.revokedAt.toISOString() : null,
                 ownerName: name,
             }))

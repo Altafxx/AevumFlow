@@ -132,6 +132,7 @@ export async function fetchUsageStatistics(): Promise<{ stats: UsageStatistics; 
                 prefix: true,
                 useCount: true,
                 lastUsedAt: true,
+                expiresAt: true,
                 revokedAt: true,
                 user: { select: { name: true, email: true } },
             },
@@ -187,6 +188,7 @@ export async function fetchUsageStatistics(): Promise<{ stats: UsageStatistics; 
                 prefix: key.prefix,
                 useCount: key.useCount,
                 lastUsedAt: key.lastUsedAt ? key.lastUsedAt.toISOString() : null,
+                expiresAt: key.expiresAt ? key.expiresAt.toISOString() : null,
                 revokedAt: key.revokedAt ? key.revokedAt.toISOString() : null,
                 ownerName: ownerLabel(key.user),
             }))

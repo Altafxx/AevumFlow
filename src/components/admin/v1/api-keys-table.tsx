@@ -10,6 +10,12 @@ import { displayName, formatCreatedAt } from "./format"
 import { ResourceTableV1 } from "./resource-table"
 import type { AdminApiKey } from "./types"
 
+function keyStatus(apiKey: AdminApiKey) {
+    if (apiKey.revokedAt) return "Disabled"
+    if (apiKey.expiresAt && new Date(apiKey.expiresAt).getTime() <= Date.now()) return "Expired"
+    return "Active"
+}
+
 function DisableApiKeyButton({ apiKey }: { apiKey: AdminApiKey }) {
     const [open, setOpen] = useState(false)
     const [saving, setSaving] = useState(false)
@@ -103,10 +109,17 @@ export function ApiKeysTableV1({ apiKeys, canDisable }: { apiKeys: AdminApiKey[]
                     cell: (key) => key.lastUsedAt ? formatCreatedAt(key.lastUsedAt) : "Never",
                 },
                 {
+                    id: "expires",
+                    header: "Expires",
+                    className: "whitespace-nowrap",
+                    sortValue: (key) => key.expiresAt,
+                    cell: (key) => key.expiresAt ? formatCreatedAt(key.expiresAt) : "Does not expire",
+                },
+                {
                     id: "status",
                     header: "Status",
-                    sortValue: (key) => key.revokedAt ? "Disabled" : "Active",
-                    cell: (key) => key.revokedAt ? "Disabled" : "Active",
+                    sortValue: (key) => keyStatus(key),
+                    cell: (key) => keyStatus(key),
                 },
                 ...(canDisable
                     ? [{

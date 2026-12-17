@@ -39,6 +39,7 @@ export type AdminApiKey = {
     prefix: string
     useCount: number
     lastUsedAt: string | null
+    expiresAt: string | null
     revokedAt: string | null
     ownerName: string | null
 }

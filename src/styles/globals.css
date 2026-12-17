@@ -63,3 +63,15 @@
     @apply bg-background text-foreground;
   }
 }
+
+input[type="date"] {
+  position: relative;
+  padding-inline-end: 2.25rem;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset-inline-end: 0.65rem;
+  margin: 0;
+  cursor: pointer;
+}

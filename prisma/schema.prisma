@@ -144,6 +144,7 @@ model ApiKey {
   keyHash    String    @unique
   useCount   Int       @default(0)
   lastUsedAt DateTime?
+  expiresAt  DateTime?
   revokedAt  DateTime?
   createdAt  DateTime  @default(now())
   user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
