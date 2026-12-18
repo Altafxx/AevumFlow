@@ -42,5 +42,17 @@ else
     echo "Database file found at ${db}."
 fi
 
-npx prisma migrate deploy
+if [ -x /opt/prisma/node_modules/.bin/prisma ]; then
+    NODE_PATH=/opt/prisma/node_modules /opt/prisma/node_modules/.bin/prisma migrate deploy
+else
+    npx prisma migrate deploy
+fi
+
+if [ -f /app/server.js ]; then
+    if [ -z "${NEXTAUTH_SECRET:-}" ]; then
+        export NEXTAUTH_SECRET="$(openssl rand -base64 32)"
+    fi
+    exec node /app/server.js
+fi
+
 exec npm run start

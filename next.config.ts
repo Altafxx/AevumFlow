@@ -5,6 +5,7 @@ import { RemotePattern } from "next/dist/shared/lib/image-config";
 
 const nextConfig: NextConfig = {
   /* config options here */
+  output: "standalone",
   experimental: {
     proxyClientMaxBodySize: "100mb",
     serverActions: {
