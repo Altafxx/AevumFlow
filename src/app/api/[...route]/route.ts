@@ -1,7 +1,7 @@
 import { fetchVideoByIDWithAuth, fetchVideos } from '@/app/action/video'
 import { fetchFolders } from '@/app/action/folder'
 import { Hono } from 'hono'
-import { handle } from 'hono/vercel'
+import { handle } from '@hono/vercel'
 import { ApiError } from 'next/dist/server/api-utils'
 import { revalidatePath } from 'next/cache'
 

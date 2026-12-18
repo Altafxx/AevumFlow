@@ -20,13 +20,13 @@ export const passwordChangeSchema = z.object({
     confirmation: z.string(),
 }).superRefine((value, context) => {
     if (value.password !== value.confirmation) {
-        context.addIssue({ code: z.ZodIssueCode.custom, message: "Passwords do not match" })
+        context.addIssue({ code: "custom", message: "Passwords do not match" })
         return
     }
     if (value.password.length < 8) {
-        context.addIssue({ code: z.ZodIssueCode.custom, message: "Password must be at least 8 characters" })
+        context.addIssue({ code: "custom", message: "Password must be at least 8 characters" })
     }
     if (value.password.length > 72) {
-        context.addIssue({ code: z.ZodIssueCode.custom, message: "Password must be 72 characters or less" })
+        context.addIssue({ code: "custom", message: "Password must be 72 characters or less" })
     }
 })

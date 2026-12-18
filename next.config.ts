@@ -6,7 +6,7 @@ import { RemotePattern } from "next/dist/shared/lib/image-config";
 const nextConfig: NextConfig = {
   /* config options here */
   experimental: {
-    middlewareClientMaxBodySize: "100mb",
+    proxyClientMaxBodySize: "100mb",
     serverActions: {
       bodySizeLimit: "100mb",
       allowedOrigins: allowedOrigins() as string[],
@@ -15,13 +15,8 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["fluent-ffmpeg", "nodemailer"],
   images: {
     remotePatterns: allowedRemotePattern() as RemotePattern[],
-  },
-  webpack(config) {
-    config.module.rules.push({
-      test: /\.svg$/,
-      use: ['@svgr/webpack'],
-    });
-    return config;
+    // Thumbnails come from MinIO on the private Docker network; remotePatterns limits which URLs are fetched.
+    dangerouslyAllowLocalIP: true,
   },
   env: {
     LOCALHOST: process.env.LOCALHOST || 'false',

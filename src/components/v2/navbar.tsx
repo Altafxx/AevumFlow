@@ -21,7 +21,7 @@ export default function NavbarV2() {
                 <div className="flex h-16 items-center justify-between">
                     <div className="flex items-center">
                         <Link href="/" className="text-xl font-bold inline-flex items-center gap-2">
-                            <span className="w-1.5 h-1.5 bg-primary rounded-full translate-y-[1px]" />
+                            <span className="w-1.5 h-1.5 bg-primary rounded-full translate-y-px" />
                             AevumFlow
                         </Link>
                     </div>

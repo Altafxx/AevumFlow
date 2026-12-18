@@ -190,7 +190,7 @@ export default function Upload() {
                     <p className="text-muted-foreground">Share your video with the world. Add details to help people discover your content.</p>
                 </div>
 
-                <div className="bg-card/50 backdrop-blur-sm border rounded-lg p-6">
+                <div className="bg-card/50 backdrop-blur-xs border rounded-lg p-6">
                     <Form {...form}>
                         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
                             <FormField

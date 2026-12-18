@@ -125,7 +125,7 @@ export default function Folders() {
                         {folders.map((folder) => (
                             <div
                                 key={folder.id}
-                                className="group bg-card/50 backdrop-blur-sm hover:bg-card/80 border rounded-lg p-4 transition-all duration-300"
+                                className="group bg-card/50 backdrop-blur-xs hover:bg-card/80 border rounded-lg p-4 transition-all duration-300"
                             >
                                 <div className="flex items-center justify-between">
                                     <div className="flex items-center gap-3">

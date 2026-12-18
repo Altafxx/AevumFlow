@@ -326,7 +326,7 @@ export function ApiKeysManager({ initialKeys }: { initialKeys: ApiKeyRecord[] })
             </form>
 
             {secret && (
-                <div className="space-y-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-6 shadow">
+                <div className="space-y-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-6 shadow-sm">
                     <p className="text-sm font-medium">Copy this key now. It will not be shown again.</p>
                     <p className="text-sm text-muted-foreground">
                         Anyone with this key can watch the videos your account can watch. Treat it like a password.

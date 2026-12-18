@@ -43,7 +43,7 @@ export function LoginForm({ mailEnabled }: { mailEnabled: boolean }) {
                 return
             }
 
-            window.location.href = from
+            window.location.assign(from)
         } catch {
             toast.error("Something went wrong")
         } finally {

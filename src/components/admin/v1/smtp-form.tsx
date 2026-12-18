@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { useRouter } from "next/navigation"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { toast } from "sonner"
 
 export function SmtpSettingsForm({
@@ -42,10 +42,12 @@ export function SmtpSettingsForm({
     const [hasPassword, setHasPassword] = useState(passwordSet)
     const [recipient, setRecipient] = useState("")
     const [smtpEnabled, setSmtpEnabledState] = useState(enabled)
+    const [prevEnabled, setPrevEnabled] = useState(enabled)
 
-    useEffect(() => {
+    if (enabled !== prevEnabled) {
+        setPrevEnabled(enabled)
         setSmtpEnabledState(enabled)
-    }, [enabled])
+    }
     const [isSaving, setIsSaving] = useState(false)
     const [isTesting, setIsTesting] = useState(false)
     const [isToggling, setIsToggling] = useState(false)

@@ -80,7 +80,7 @@ export function VideoManage({
     }
 
     return (
-        <Card className="border bg-card/50 backdrop-blur-sm">
+        <Card className="border bg-card/50 backdrop-blur-xs">
             <CardHeader>
                 <CardTitle>Video details</CardTitle>
                 <CardDescription>Update the title and description, or remove the video.</CardDescription>

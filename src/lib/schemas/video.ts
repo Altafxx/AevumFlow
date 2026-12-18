@@ -15,7 +15,7 @@ export function isUploadedFile(value: unknown): value is File {
 }
 
 export const uploadDetailsSchema = z.object({
-    title: z.string().min(2).max(50),
+    title: z.string().min(2, "Title must be 2 to 50 characters").max(50, "Title must be 2 to 50 characters"),
     description: z.string().optional(),
     folder: z.string().optional(),
 })

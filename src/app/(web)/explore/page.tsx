@@ -12,6 +12,12 @@ import { placeholderThumbnailUrl } from "@/lib/placeholder-thumbnail-path";
 import { hoverMediaAvailable } from "@/lib/video-preview-files";
 import type { HomeHoverPreview } from "@/lib/hover-preview";
 
+const THUMBNAIL_WAIT_MS = 10 * 60 * 1000
+
+function awaitingThumbnail(video: { thumbnail: string | null; createdAt: Date }) {
+  return !video.thumbnail && Date.now() - new Date(video.createdAt).getTime() < THUMBNAIL_WAIT_MS
+}
+
 export default async function ExplorePage() {
   const session = await getServerSession(authOptions);
   const canUpload = roleHasPermission(session?.user?.role, "VIDEO_CREATE");
@@ -51,7 +57,7 @@ export default async function ExplorePage() {
 
       <HomeProcessingRefresh
         pending={videos
-          .filter((video) => video.isProcessing || (!video.thumbnail && Date.now() - new Date(video.createdAt).getTime() < 10 * 60 * 1000))
+          .filter((video) => video.isProcessing || awaitingThumbnail(video))
           .map((video) => ({
             id: video.id,
             isProcessing: video.isProcessing,

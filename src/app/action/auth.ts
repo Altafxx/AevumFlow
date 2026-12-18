@@ -1,6 +1,6 @@
 "use server"
 
-import { Prisma } from "@prisma/client"
+import { Prisma } from "@/generated/prisma/client"
 import { hash } from "bcrypt"
 import { redirect } from "next/navigation"
 import { db } from "@/lib/db-client"

@@ -24,10 +24,12 @@ export function QueueLive({
     children: ReactNode
 }) {
     const [jobs, setJobs] = useState(initial)
+    const [prevInitial, setPrevInitial] = useState(initial)
 
-    useEffect(() => {
+    if (initial !== prevInitial) {
+        setPrevInitial(initial)
         setJobs(initial)
-    }, [initial])
+    }
 
     useEffect(() => {
         let cancelled = false

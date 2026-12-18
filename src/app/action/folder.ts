@@ -1,6 +1,6 @@
 "use server"
 import { db } from "@/lib/db-client";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 import { revalidatePath } from "next/cache";
 import { mkdir } from "fs/promises";
 import { join } from "path";

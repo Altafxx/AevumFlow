@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "crypto"
 import { hash, compare } from "bcrypt"
-import { Prisma } from "@prisma/client"
+import { Prisma } from "@/generated/prisma/client"
 import { db } from "@/lib/db-client"
 import { getActor } from "@/lib/access"
 import { normalizeEmail } from "@/lib/email-verification"

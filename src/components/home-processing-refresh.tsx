@@ -29,7 +29,7 @@ export function HomeProcessingRefresh({ pending }: { pending: PendingVideo[] }) 
                 id: video.id,
                 isProcessing: video.isProcessing,
                 thumbnail: video.thumbnail,
-                finishedAt: video.isProcessing ? null : Date.now(),
+                finishedAt: null,
             })
         }
         watchedRef.current = watched

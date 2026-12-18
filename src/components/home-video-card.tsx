@@ -46,7 +46,7 @@ export function HomeVideoCard({
             onFocus={() => setActive(true)}
             onBlur={() => setActive(false)}
         >
-            <Card className="h-full overflow-hidden border bg-card/50 backdrop-blur-sm hover:bg-card/80 transition-all duration-300">
+            <Card className="h-full overflow-hidden border bg-card/50 backdrop-blur-xs hover:bg-card/80 transition-all duration-300">
                 <CardHeader className="relative p-0">
                     <div className="overflow-hidden aspect-video relative">
                         <Image
@@ -81,7 +81,7 @@ export function HomeVideoCard({
                             </div>
                         ) : null}
                         {isProcessing ? (
-                            <div className="absolute right-2 top-2 flex items-center gap-1 bg-background/80 backdrop-blur-sm text-foreground rounded-full px-3 py-1 text-xs">
+                            <div className="absolute right-2 top-2 flex items-center gap-1 bg-background/80 backdrop-blur-xs text-foreground rounded-full px-3 py-1 text-xs">
                                 <Loader2 size={12} className="animate-spin" />
                                 Processing
                             </div>
@@ -93,7 +93,7 @@ export function HomeVideoCard({
                             </div>
                         ) : null}
                         {folderName ? (
-                            <div className="absolute left-2 top-2 flex items-center gap-1 bg-background/80 backdrop-blur-sm text-foreground rounded-full px-3 py-1 text-xs">
+                            <div className="absolute left-2 top-2 flex items-center gap-1 bg-background/80 backdrop-blur-xs text-foreground rounded-full px-3 py-1 text-xs">
                                 <FolderIcon size={12} />
                                 {folderName}
                             </div>

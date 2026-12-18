@@ -91,7 +91,7 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
             <div className="max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-3 gap-8">
                 <div className="lg:col-span-3 space-y-6">
                     {/* Video Player Section */}
-                    <div className="rounded-xl overflow-hidden bg-card/50 backdrop-blur-sm border">
+                    <div className="rounded-xl overflow-hidden bg-card/50 backdrop-blur-xs border">
                         {playerSrc && !video.isProcessing && !guestNeedsKey ? (
                             <VideoPlayerSlot src={playerSrc} title={video.title} availableResolutions={availableResolutions} />
                         ) : guestNeedsKey ? (
@@ -102,7 +102,7 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
                                 </p>
                             </div>
                         ) : (
-                            <div className="aspect-video bg-card/50 backdrop-blur-sm relative">
+                            <div className="aspect-video bg-card/50 backdrop-blur-xs relative">
                                 <Image
                                     src={video.thumbnail ? `http://${process.env.MINIO_ENDPOINT}:${process.env.MINIO_PORT}${video.thumbnail}.webp` : placeholderThumbnailUrl}
                                     alt={video?.title}
@@ -125,7 +125,7 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
                     </div>
 
                     {/* Video Info Card */}
-                    <Card className="bg-card/50 backdrop-blur-sm border">
+                    <Card className="bg-card/50 backdrop-blur-xs border">
                         <CardHeader className="space-y-4">
                             <div className="flex items-center justify-between">
                                 <h1 className="text-2xl font-bold">{video?.title}</h1>
@@ -173,7 +173,7 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
                     </Card>
 
                     {/* Available Resolutions Card */}
-                    <Card className="bg-card/50 backdrop-blur-sm border">
+                    <Card className="bg-card/50 backdrop-blur-xs border">
                         <CardHeader>
                             <h2 className="text-xl font-semibold">Available Resolutions</h2>
                         </CardHeader>

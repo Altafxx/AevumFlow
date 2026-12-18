@@ -11,15 +11,15 @@ export function apiKeyExpirySchema(now = new Date()) {
     return z.string().trim().min(1, "Choose an expiry date").superRefine((value, context) => {
         const parsed = new Date(value)
         if (!Number.isFinite(parsed.getTime())) {
-            context.addIssue({ code: z.ZodIssueCode.custom, message: "Choose a valid expiry date" })
+            context.addIssue({ code: "custom", message: "Choose a valid expiry date" })
             return
         }
         if (parsed.getTime() <= now.getTime()) {
-            context.addIssue({ code: z.ZodIssueCode.custom, message: "Choose an expiry date in the future" })
+            context.addIssue({ code: "custom", message: "Choose an expiry date in the future" })
             return
         }
         if (parsed.getTime() > latest) {
-            context.addIssue({ code: z.ZodIssueCode.custom, message: "Expiry must be within 10 years" })
+            context.addIssue({ code: "custom", message: "Expiry must be within 10 years" })
         }
     }).transform((value) => new Date(value))
 }

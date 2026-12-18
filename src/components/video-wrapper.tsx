@@ -23,7 +23,7 @@ export default function VideoWrapper({ src, title, status, folder, availableReso
             {/* <VideoPlayer src={src} /> */}
             {/* Top overlay - always visible */}
             <div
-                className="absolute top-0 left-0 right-0 bg-gradient-to-b from-black/80 via-black/40 to-transparent py-4 px-6 pointer-events-none"
+                className="absolute top-0 left-0 right-0 bg-linear-to-b from-black/80 via-black/40 to-transparent py-4 px-6 pointer-events-none"
             >
                 <div className="flex items-center justify-between text-white">
                     <div className="flex items-center gap-3">

@@ -1,7 +1,7 @@
 import { NextResponse, NextRequest } from 'next/server'
 import { getToken } from 'next-auth/jwt'
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
     const token = await getToken({ req: request })
     const { pathname, search } = request.nextUrl
     const isAdminLogin = pathname === '/admin/login' || pathname.startsWith('/admin/login/')

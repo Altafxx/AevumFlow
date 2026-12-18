@@ -1,7 +1,7 @@
 "use server"
 
 import { db } from "@/lib/db-client";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 import { randomUUID } from "crypto";
 import { mkdir, rm, writeFile } from "fs/promises";
 import { revalidatePath } from "next/cache";
