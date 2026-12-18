@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { promises as fs } from 'fs';
 import { join } from "path";
 import { redirect } from "next/navigation";
-export async function GET(request: NextRequest, { params }: { params: Promise<{ location: string }> }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ location: string[] }> }) {
     try {
         const location = (await params).location;
         const thumbnail = location.length ? Object.values(location).join('/') : location
@@ -18,6 +18,6 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
         /* eslint-disable @typescript-eslint/no-unused-vars */
     } catch (_) {
-        redirect('/thumbnail.webp');
+        redirect("/placeholder/thumbnail");
     }
 }

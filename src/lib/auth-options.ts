@@ -1,0 +1,89 @@
+import { PrismaAdapter } from "@auth/prisma-adapter"
+import { type NextAuthOptions } from "next-auth"
+import GithubProvider from "next-auth/providers/github"
+import CredentialsProvider from "next-auth/providers/credentials"
+import { db } from "@/lib/db-client"
+import { getSiteSettings } from "@/lib/site-settings"
+import { compare } from "bcrypt"
+
+export const authOptions: NextAuthOptions = {
+  adapter: PrismaAdapter(db),
+  providers: [
+    GithubProvider({
+      clientId: process.env.GITHUB_ID!,
+      clientSecret: process.env.GITHUB_SECRET!,
+    }),
+    CredentialsProvider({
+      name: "credentials",
+      credentials: {
+        email: { label: "Email", type: "email" },
+        password: { label: "Password", type: "password" }
+      },
+      async authorize(credentials) {
+        if (!credentials?.email || !credentials?.password) {
+          throw new Error('Invalid credentials');
+        }
+
+        const user = await db.user.findUnique({
+          where: { email: credentials.email }
+        });
+
+        if (!user || !user.hashedPassword) {
+          throw new Error('Invalid credentials');
+        }
+
+        const isCorrectPassword = await compare(
+          credentials.password,
+          user.hashedPassword
+        );
+
+        if (!isCorrectPassword) {
+          throw new Error('Invalid credentials');
+        }
+
+        const settings = await getSiteSettings()
+        if (settings.requireEmailVerification && !user.emailVerified) {
+          throw new Error('EMAIL_NOT_VERIFIED');
+        }
+
+        return user;
+      }
+    })
+  ],
+  pages: {
+    signIn: '/login',
+  },
+  session: {
+    strategy: "jwt"
+  },
+  callbacks: {
+    async jwt({ token, user }) {
+      if (user && "id" in user && typeof user.id === "string") {
+        token.sub = user.id
+      }
+      if (!token.sub) return token
+
+      const row = await db.user.findUnique({
+        where: { id: token.sub },
+        select: { role: true, name: true, email: true },
+      })
+      token.role = row?.role ?? "GUEST"
+      token.name = row?.name ?? null
+      token.email = row?.email ?? null
+      return token
+    },
+    async session({ session, token }) {
+      if (session.user) {
+        if (token.sub) {
+          session.user.id = token.sub;
+        }
+        if (token.role) {
+          session.user.role = token.role
+        }
+        session.user.name = token.name ?? null
+        session.user.email = token.email ?? null
+      }
+      return session;
+    },
+  },
+}

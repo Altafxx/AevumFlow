@@ -24,6 +24,7 @@
 /data
 prisma/data.db
 prisma/data.db-journal
+/src/generated/
 
 # misc
 .DS_Store

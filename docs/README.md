@@ -1,0 +1,170 @@
+# Using AevumFlow
+
+This is the guide for people using the site. Install and server setup are in the [project README](../README.md).
+
+Open the site at `http://localhost:3000` unless it is hosted somewhere else. The account menu is the person icon at the right of the bar.
+
+## First visit
+
+If nobody has finished setup, the site opens the setup wizard.
+
+1. Create the super admin email and password. This account is already verified, so you can sign in before mail works. The password must be at least 8 characters.
+2. Add SMTP if you want verification and account-change emails. You can skip this and turn mail on later from Admin.
+3. Choose what an Explore thumbnail does on hover: zoom, a short GIF, or a muted video.
+
+There is one super admin. After that account exists, `/setup` returns you to the landing page.
+
+## Sign in and accounts
+
+Signed-out visitors see **Sign in** and **Sign up**. Registration asks for a name, an email, and a password. If email verification is on, the new account cannot sign in until the link in that email is opened.
+
+**Forgot password?** appears on the sign-in page when SMTP is on and configured. It sends a one-hour link to the address on the account. The page says a link was sent even when that address has no account. The link opens a page to choose a new password and works once. Changing a password while signed in stays on **Settings**.
+
+The account menu has:
+
+- **Settings** for your name, email, and password
+- **Statistics** for your own uploads, when your role is user or staff
+- **API keys** for playback in another player
+- **Sign out**
+
+## Roles
+
+| | Signed out | Guest | User | Admin | Super admin |
+| --- | --- | --- | --- | --- | --- |
+| Watch a public video on its page | Yes, unless a key is required | Yes | Yes | Yes | Yes |
+| Upload | | | Yes | Yes | Yes |
+| Create a folder | | | Yes | Yes | Yes |
+| Delete a folder you own | | | Yes | Yes | Yes |
+| Personal statistics | | | Yes | In the account menu | In the account menu |
+| Admin and site-wide statistics | | | | Yes | Yes |
+| Change a lower role | | | | Up to admin | Up to super admin |
+| Edit any video, folder, or account from Admin | | | | | Yes |
+| Disable another person's API key | | | | | Yes |
+
+A guest can sign in and watch. Guests do not get Upload, folder creation, or Statistics. Opening `/statistics` sends a guest to Explore.
+
+A user works with their own videos and folders. An admin can see every account and the whole library, and can raise a guest or user as far as admin. The super admin can change content and accounts from the admin tables, and can hand the super admin role to someone else. That handoff demotes the current super admin to admin. The site keeps exactly one super admin.
+
+Staff means admin and super admin. Both can open **Admin** and the site-wide **Statistics** link in the bar.
+
+## Landing page
+
+`/` introduces the site. **Explore** in the bar opens `/explore`, where the videos are listed. Signing in without another destination also opens Explore. `/home` redirects there.
+
+## Explore and a video
+
+Explore lists videos you are allowed to see. A new upload shows a placeholder thumbnail while it is processing, then its own thumbnail. Hover follows the style chosen in setup or Admin → Settings. A video that does not have a GIF or muted preview yet keeps the zoom.
+
+Open a video to play it. The page shows the title, description, view count, folder, available resolutions, and the playback URL.
+
+While a video is processing, the player waits and the page says **Processing video**. Refresh after the renditions finish.
+
+On your own video you can change the title and description, delete it, and set who can watch it. The title needs at least 2 characters. A blank description is cleared. Staff can edit or delete a video from its page when they are allowed to open it. Only the owner can change public or private access from that page. The super admin can still change a private video from Admin.
+
+**Public** videos appear for people who can browse the library. **Private** videos open only for the owner, people on the video's allowed list, and people allowed on its folder. A direct link such as `/29` does not open the page or the stream for anyone else. Add each person and save.
+
+If **Require an API key for public videos** is on, a signed-out visitor sees the page but not the player. Signing in plays it on the page. The copied `master.m3u8` link still needs `?key=` and a valid API key.
+
+A view is one start of `master.m3u8` for a viewer. The same viewer counts again after 30 minutes. Requests for individual HLS segments are not views.
+
+## Upload
+
+**Upload** is in the bar for users and staff.
+
+- The file must be a video, such as MP4, MOV, or WebM, and under 100MB.
+- The title must be 2 to 50 characters.
+- Description and folder are optional.
+- The public switch and the allowed-user list set who can watch it.
+
+While an upload is running, a notice stays on screen. Opening another page in this tab keeps the upload going. Refreshing or closing the tab cancels it. After a successful upload, the video appears on Explore while processing continues. Videos are processed one at a time. A restart continues an unfinished video from the beginning.
+
+## Folders
+
+**Folders** lists folders you can see, with the date and how many videos are inside.
+
+Users and staff can create a folder from **New Folder**. You can delete a folder you own. Staff can delete any folder from this page. The videos stay in the library and are no longer in that folder.
+
+Renaming a folder is done in Admin, and only the super admin can do it.
+
+## API keys
+
+Any signed-in account, including a guest, can open **API keys** from the account menu. A key plays videos that your account is allowed to watch, including public videos when a key is required. Put it on the playback URL:
+
+```text
+http://localhost:3000/video/<filename>.json/master.m3u8?key=<your-key>
+```
+
+A video in a folder includes that folder. The name is lowercase, and spaces become hyphens:
+
+```text
+http://localhost:3000/video/<folder>/<filename>.json/master.m3u8?key=<your-key>
+```
+
+That URL works in VLC, QuickTime, and other players.
+
+- You can have 10 active keys.
+- A new key expires at the end of the day, 3 months ahead. Pick another date, up to 10 years ahead, or turn **Disable expiry** on. The date field stays visible and is disabled while expiry is off.
+- The key is shown once. Copy it before you leave the page.
+- The pen edits the name and expiry. The trash icon asks you to confirm, then revokes the key.
+- An expired key stays in the list, does not play, and does not count toward the 10 active keys.
+
+The super admin can disable someone else's key from site-wide Statistics.
+
+## Your statistics
+
+Users open **Statistics** from the bar or the account menu. Admins and the super admin open their own statistics from the account menu. The bar link for staff is the site-wide page, described below. A personal page shows only your videos, your folders, your storage, your views, and your API keys.
+
+The tables can change page size, sort a column, and sort by more than one column with Shift-click. The refresh icon beside the title reloads the latest rows. Storage counts the local video files, preview files, and manifests.
+
+## Settings
+
+**Settings** changes the signed-in account.
+
+- **Name** is 1 to 80 characters.
+- **Email** can require a code to the current address and then a code to the new address, when staff have turned that on and mail works. Otherwise you confirm with your current password.
+- **Password** must be 8 to 72 characters, and the confirmation must match. A code can be required first. Otherwise you confirm with your current password.
+
+Do not use **Send code** unless you intend to email that account.
+
+## Admin
+
+Admins and the super admin open **Admin** from the bar. The page summarizes the library and has tabs for the queue, videos, folders, users, and settings. Each table has a refresh icon on the same line as its title.
+
+### Queue
+
+Uploads are encoded one at a time, oldest first. This tab lists the video being encoded and the ones waiting behind it. The running row starts with Thumbnail, then names each resolution, and ends with Preview. The list updates on its own. A video that failed encoding leaves the queue and shows as not ready on the Videos tab.
+
+### Videos
+
+Every upload is listed, including ones still processing. The super admin uses the pen to change the title, description, and public flag, and the trash icon to delete the video. The title must be 2 to 120 characters. The description can be up to 2000 characters.
+
+### Folders
+
+The super admin uses the pen to rename a folder and the trash icon to delete it. Deleting a folder does not delete its videos. They remain available outside the folder.
+
+### Users
+
+Passwords are not shown. The pen edits the name and email, and that edit is limited to the super admin. The role control changes what the account can do.
+
+An admin can set a guest or a user to guest, user, or admin. An admin cannot change another admin or the super admin.
+
+The super admin can set lower accounts and can hand over the super admin role. Confirm that dialog only when you mean to become an admin and give the other account full control.
+
+### Settings
+
+Both admins and the super admin can save these:
+
+- **Require email verification** for new signups
+- **Email a code to change email**
+- **Email a code to change password**
+- **Require an API key for public videos**
+- **Explore hover**: zoom, animated GIF, or muted video
+- **Email**: **Enable SMTP** turns mail on or off without clearing the saved server. Off stops forgot password, verification emails, account-change codes, and the test email. **Email name** is the name people see, and **From** is the address. The host, port, account, name, and From address stay saved, and the password is not shown again. Use the test send when SMTP is on and you want to check that mail works.
+
+A GIF or muted preview is created for new uploads. An older video that does not have one keeps the zoom.
+
+## Site-wide statistics
+
+**Statistics** in the bar, or the Statistics button on Admin, is the whole site. The refresh icon beside a table title reloads the latest rows. It adds an Accounts tab to the personal page and lets the super admin disable an API key. The Admin button on that page returns to the admin panel.
+
+Personal statistics and this page are separate. Changing a filter or sort on one does not change the other.

@@ -1,0 +1,281 @@
+import { db } from "@/lib/db-client"
+import { emailSchema } from "@/lib/schemas/account"
+import nodemailer from "nodemailer"
+import type SMTPTransport from "nodemailer/lib/smtp-transport"
+
+export type SmtpSettings = {
+    host: string
+    port: number
+    secure: boolean
+    user?: string
+    pass?: string
+    fromName: string
+    fromAddress: string
+    from: string
+    rejectUnauthorized: boolean
+}
+
+export type SmtpAdminView = {
+    host: string
+    port: number
+    secure: boolean
+    user: string
+    fromName: string
+    from: string
+    rejectUnauthorized: boolean
+    passwordSet: boolean
+    enabled: boolean
+}
+
+export type MailMessage = {
+    to: string
+    subject: string
+    text: string
+    html: string
+}
+
+const EMPTY_ADMIN_VIEW: SmtpAdminView = {
+    host: "",
+    port: 587,
+    secure: false,
+    user: "",
+    fromName: "",
+    from: "",
+    rejectUnauthorized: true,
+    passwordSet: false,
+    enabled: true,
+}
+
+function readFlag(name: string) {
+    return process.env[name]?.trim().toLowerCase()
+}
+
+export function splitMailbox(value: string) {
+    const trimmed = value.trim()
+    const wrapped = trimmed.match(/^(.*)<([^<>]+)>\s*$/)
+    if (!wrapped) return { name: "", address: trimmed }
+
+    let name = wrapped[1].trim()
+    if (name.startsWith('"') && name.endsWith('"') && name.length >= 2) {
+        name = name.slice(1, -1).replace(/\\"/g, '"').replace(/\\\\/g, "\\")
+    }
+
+    return { name: name.trim(), address: wrapped[2].trim() }
+}
+
+function senderName(value: string): { ok: true; name: string } | { ok: false; error: string } {
+    const name = value.replace(/\s+/g, " ").trim()
+    if (name.length > 80) return { ok: false, error: "Email name must be 80 characters or fewer." }
+    if (/[\r\n<>"]/.test(name)) return { ok: false, error: "Email name cannot include quotes or angle brackets." }
+    return { ok: true, name }
+}
+
+export function formatMailbox(name: string, address: string) {
+    return name ? `${name} <${address}>` : address
+}
+
+export function parseSmtpSettings(input: {
+    host: string
+    port: number
+    secure: boolean
+    user: string
+    pass: string
+    fromName: string
+    from: string
+    rejectUnauthorized: boolean
+}): { ok: true; settings: SmtpSettings } | { ok: false; error: string } {
+    const host = input.host.trim()
+    const user = input.user.trim()
+    const mailbox = splitMailbox(input.from.trim() || user)
+    const address = emailSchema.safeParse(mailbox.address)
+    const name = senderName(input.fromName.trim() || mailbox.name)
+
+    if (!host || !address.success) {
+        return { ok: false, error: "Set the SMTP host and a valid From address." }
+    }
+
+    if (!name.ok) return name
+
+    if (!Number.isInteger(input.port) || input.port < 1 || input.port > 65535) {
+        return { ok: false, error: "SMTP port must be a number from 1 to 65535." }
+    }
+
+    return {
+        ok: true,
+        settings: {
+            host,
+            port: input.port,
+            secure: input.secure,
+            user: user || undefined,
+            pass: user ? input.pass : undefined,
+            fromName: name.name,
+            fromAddress: address.data,
+            from: formatMailbox(name.name, address.data),
+            rejectUnauthorized: input.rejectUnauthorized,
+        },
+    }
+}
+
+function readEnvSmtpConfig(): { ok: true; settings: SmtpSettings } | { ok: false; error: string } {
+    const host = process.env.SMTP_HOST?.trim() ?? ""
+    const mailbox = splitMailbox(process.env.SMTP_FROM?.trim() || process.env.SMTP_USER?.trim() || "")
+    const envName = process.env.SMTP_FROM_NAME
+    if (!host || !mailbox.address) {
+        return { ok: false, error: "Email verification is not configured. Set SMTP_HOST and SMTP_FROM." }
+    }
+
+    const port = Number(process.env.SMTP_PORT?.trim() || "587")
+    const secureFlag = readFlag("SMTP_SECURE")
+    const secure = secureFlag === "true" || secureFlag === "1"
+        || (port === 465 && secureFlag !== "false" && secureFlag !== "0")
+
+    return parseSmtpSettings({
+        host,
+        port,
+        secure,
+        user: process.env.SMTP_USER?.trim() ?? "",
+        pass: process.env.SMTP_PASSWORD ?? "",
+        fromName: envName !== undefined ? envName : mailbox.name,
+        from: mailbox.address,
+        rejectUnauthorized: readFlag("SMTP_TLS_REJECT_UNAUTHORIZED") !== "false",
+    })
+}
+
+async function loadSmtpConfig(): Promise<{ ok: true; settings: SmtpSettings } | { ok: false; error: string }> {
+    const row = await db.siteSettings.findUnique({ where: { id: 1 } })
+    if (row?.smtpHost?.trim()) {
+        const mailbox = splitMailbox(row.smtpFrom ?? "")
+        return parseSmtpSettings({
+            host: row.smtpHost,
+            port: row.smtpPort ?? 587,
+            secure: row.smtpSecure ?? row.smtpPort === 465,
+            user: row.smtpUser ?? "",
+            pass: row.smtpPassword ?? "",
+            fromName: row.smtpFromName ?? mailbox.name,
+            from: mailbox.address,
+            rejectUnauthorized: row.smtpTlsRejectUnauthorized,
+        })
+    }
+
+    return readEnvSmtpConfig()
+}
+
+export async function isSmtpEnabled() {
+    const row = await db.siteSettings.findUnique({
+        where: { id: 1 },
+        select: { smtpEnabled: true },
+    })
+    return row?.smtpEnabled ?? true
+}
+
+export async function resolveSmtpConfig(): Promise<{ ok: true; settings: SmtpSettings } | { ok: false; error: string }> {
+    if (!await isSmtpEnabled()) {
+        return { ok: false, error: "Email delivery is turned off." }
+    }
+    return loadSmtpConfig()
+}
+
+export async function mailDeliveryAvailable() {
+    return (await smtpConfigurationError()) === null
+}
+
+export async function getSmtpAdminView(): Promise<SmtpAdminView> {
+    const [config, enabled] = await Promise.all([loadSmtpConfig(), isSmtpEnabled()])
+    if (!config.ok) return { ...EMPTY_ADMIN_VIEW, enabled }
+
+    return {
+        host: config.settings.host,
+        port: config.settings.port,
+        secure: config.settings.secure,
+        user: config.settings.user ?? "",
+        fromName: config.settings.fromName,
+        from: config.settings.fromAddress,
+        rejectUnauthorized: config.settings.rejectUnauthorized,
+        passwordSet: Boolean(config.settings.pass),
+        enabled,
+    }
+}
+
+export async function composeSmtpSettings(input: {
+    host: string
+    port: number
+    secure: boolean
+    user: string
+    password: string
+    fromName: string
+    from: string
+    rejectUnauthorized: boolean
+}) {
+    let pass = input.password
+    if (!pass.trim()) {
+        const current = await loadSmtpConfig()
+        pass = current.ok ? current.settings.pass ?? "" : ""
+    }
+
+    return parseSmtpSettings({
+        host: input.host,
+        port: input.port,
+        secure: input.secure,
+        user: input.user,
+        pass,
+        fromName: input.fromName,
+        from: input.from,
+        rejectUnauthorized: input.rejectUnauthorized,
+    })
+}
+
+export async function smtpConfigurationError() {
+    const config = await resolveSmtpConfig()
+    return config.ok ? null : config.error
+}
+
+export function mailErrorMessage(error: unknown, pass?: string) {
+    const message = error instanceof Error ? error.message : "Could not send the email."
+    const redacted = pass && pass.length > 0 ? message.split(pass).join("******") : message
+    return redacted.slice(0, 300)
+}
+
+export async function deliverMail(settings: SmtpSettings, message: MailMessage) {
+    const options: SMTPTransport.Options = {
+        host: settings.host,
+        port: settings.port,
+        secure: settings.secure,
+        connectionTimeout: 10_000,
+        greetingTimeout: 10_000,
+        socketTimeout: 20_000,
+        tls: {
+            rejectUnauthorized: settings.rejectUnauthorized,
+        },
+    }
+
+    if (settings.user) {
+        options.auth = {
+            user: settings.user,
+            pass: settings.pass ?? "",
+        }
+    }
+
+    const transport = nodemailer.createTransport(options)
+    try {
+        await transport.sendMail({
+            from: settings.fromName
+                ? { name: settings.fromName, address: settings.fromAddress }
+                : settings.fromAddress,
+            to: message.to,
+            subject: message.subject,
+            text: message.text,
+            html: message.html,
+        })
+    } finally {
+        transport.close()
+    }
+}
+
+export async function sendMail(message: MailMessage) {
+    const config = await resolveSmtpConfig()
+    if (!config.ok) {
+        throw new Error(config.error)
+    }
+
+    await deliverMail(config.settings, message)
+}

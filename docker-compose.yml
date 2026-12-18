@@ -1,12 +1,13 @@
 services:
     video:
-      build: 
+      image: ghcr.io/altafxx/aevumflow/video-engine:latest
+      build:
         context: .
         dockerfile: docker/video.Dockerfile
-        platforms:
-          - ${TARGETPLATFORM:-linux/${HOSTARCH:-amd64}}
       environment:
         - LOCALHOST=${LOCALHOST:-false}
+      depends_on:
+        - app
       deploy:
         resources:
           limits:
@@ -25,25 +26,62 @@ services:
         - aevumflow
   
     app:
-      build: 
+      image: ghcr.io/altafxx/aevumflow/frontend:latest
+      build:
         context: .
         dockerfile: docker/app.Dockerfile
-        platforms:
-          - ${TARGETPLATFORM:-linux/${HOSTARCH:-amd64}}
-      command: npm run start
-      volumes: 
+      command: sh /docker-start.sh
+      environment:
+        # From .env when set. Empty or unset falls back to file:/data/sqlite/data.db.
+        - DATABASE_URL=${DATABASE_URL:-file:/data/sqlite/data.db}
+
+        # Minio Configuration
+        - MINIO_ENDPOINT=${MINIO_ENDPOINT:-minio}
+        - MINIO_PORT=${MINIO_PORT:-9000}
+        - MINIO_ACCESS_KEY=${MINIO_ACCESS_KEY:-root}
+        - MINIO_SECRET_KEY=${MINIO_SECRET_KEY:-password}
+        - MINIO_USE_SSL=${MINIO_USE_SSL:-false}
+        - MINIO_CONSOLE_PORT=${MINIO_CONSOLE_PORT:-9001}
+
+        # Auth Configuration
+        - NEXTAUTH_URL=${NEXTAUTH_URL:-http://localhost:3000}
+        - NEXTAUTH_SECRET=${NEXTAUTH_SECRET}
+        - GITHUB_ID=${GITHUB_ID}
+        - GITHUB_SECRET=${GITHUB_SECRET}
+
+        # SMTP account verification
+        - SMTP_HOST=${SMTP_HOST:-}
+        - SMTP_PORT=${SMTP_PORT:-587}
+        - SMTP_SECURE=${SMTP_SECURE:-false}
+        - SMTP_USER=${SMTP_USER:-}
+        - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+        - SMTP_FROM_NAME=${SMTP_FROM_NAME:-}
+        - SMTP_FROM=${SMTP_FROM:-}
+        - SMTP_TLS_REJECT_UNAUTHORIZED=${SMTP_TLS_REJECT_UNAUTHORIZED:-true}
+
+        # Security Configuration
+        - ALLOWED_ORIGINS=${ALLOWED_ORIGINS}
+        - ALLOWED_REMOTE_IMAGES=${ALLOWED_REMOTE_IMAGES}
+
+        # System Configuration
+        - USING_ARM=${USING_ARM:-false}
+        - LOCALHOST=${LOCALHOST:-false}
+      volumes:
         - ./data/json:/app/data/json
         - ./data/vod:/app/data/vod
+        - ./data/previews:/app/data/previews
+        - ./data/placeholder:/app/data/placeholder
         - ./src:/app/src
-        - ./prisma/data.db:/app/prisma/data.db
+        - ./prisma:/app/prisma
+        - ./data/sqlite:/data/sqlite
+        - ./scripts/docker-start.sh:/docker-start.sh:ro
       networks:
         - aevumflow
       depends_on:
         - minio
 
     minio:
-      image: minio/minio
-      platform: ${TARGETPLATFORM:-linux/${HOSTARCH:-amd64}}
+      image: pgsty/silo:latest
       ports:
         - "9000:9000"
         - "${MINIO_CONSOLE_PORT:-9001}:9001"

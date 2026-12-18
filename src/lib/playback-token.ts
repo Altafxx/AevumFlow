@@ -1,0 +1,66 @@
+import { createHmac, timingSafeEqual } from "crypto"
+
+const PREFIX = "afp."
+const TTL_SECONDS = 60 * 60 * 4
+
+function signingSecret() {
+    const secret = process.env.NEXTAUTH_SECRET
+    if (!secret) throw new Error("NEXTAUTH_SECRET is not set")
+    return secret
+}
+
+function encode(value: Buffer) {
+    return value.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "")
+}
+
+function decode(value: string) {
+    const padded = value.replace(/-/g, "+").replace(/_/g, "/")
+    const pad = padded.length % 4 === 0 ? "" : "=".repeat(4 - (padded.length % 4))
+    return Buffer.from(padded + pad, "base64")
+}
+
+export function videoFileKey(path: string) {
+    const match = path.match(/\/video\/(.+?)\.json/)
+    return match?.[1] ?? ""
+}
+
+export function createPlaybackToken(userId: string, path: string) {
+    const fileKey = videoFileKey(path)
+    const body = encode(Buffer.from(JSON.stringify({
+        u: userId,
+        f: fileKey,
+        e: Math.floor(Date.now() / 1000) + TTL_SECONDS,
+    })))
+    const sig = encode(createHmac("sha256", signingSecret()).update(body).digest())
+    return `${PREFIX}${body}.${sig}`
+}
+
+export function verifyPlaybackToken(token: string) {
+    if (!token.startsWith(PREFIX)) return null
+    const rest = token.slice(PREFIX.length)
+    const dot = rest.lastIndexOf(".")
+    if (dot <= 0) return null
+
+    const body = rest.slice(0, dot)
+    const sig = rest.slice(dot + 1)
+    let expected = ""
+    try {
+        expected = encode(createHmac("sha256", signingSecret()).update(body).digest())
+    } catch {
+        return null
+    }
+
+    const actualBuf = Buffer.from(sig)
+    const expectedBuf = Buffer.from(expected)
+    if (actualBuf.length !== expectedBuf.length || !timingSafeEqual(actualBuf, expectedBuf)) return null
+
+    try {
+        const parsed = JSON.parse(decode(body).toString()) as { u?: unknown; f?: unknown; e?: unknown }
+        if (typeof parsed.u !== "string" || typeof parsed.f !== "string" || typeof parsed.e !== "number") return null
+        if (parsed.e < Math.floor(Date.now() / 1000)) return null
+        if (!parsed.f) return null
+        return { userId: parsed.u, fileKey: parsed.f }
+    } catch {
+        return null
+    }
+}

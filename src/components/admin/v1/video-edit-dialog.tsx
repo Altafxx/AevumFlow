@@ -1,0 +1,147 @@
+"use client"
+
+import { deleteAdminVideo, updateAdminVideo } from "@/app/action/admin"
+import { Button } from "@/components/ui/button"
+import { Pencil, Trash2 } from "lucide-react"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Switch } from "@/components/ui/switch"
+import { Textarea } from "@/components/ui/textarea"
+import { useState } from "react"
+import { toast } from "sonner"
+import { adminVideoSchema } from "@/lib/schemas/video"
+import { zodError } from "@/lib/schemas/result"
+import type { AdminVideo } from "./types"
+
+export function VideoEditDialog({ video }: { video: AdminVideo }) {
+    const [open, setOpen] = useState(false)
+    const [title, setTitle] = useState(video.title)
+    const [description, setDescription] = useState(video.description ?? "")
+    const [isPublic, setIsPublic] = useState(video.isPublic)
+    const [saving, setSaving] = useState(false)
+    const [confirmDelete, setConfirmDelete] = useState(false)
+    const [deleting, setDeleting] = useState(false)
+
+    async function save() {
+        const parsed = adminVideoSchema.safeParse({ title, description, isPublic })
+        if (!parsed.success) {
+            toast.error(zodError(parsed.error))
+            return
+        }
+        try {
+            setSaving(true)
+            const result = await updateAdminVideo(video.id, parsed.data.title, parsed.data.description, parsed.data.isPublic)
+            if ("error" in result) {
+                toast.error(result.error)
+                return
+            }
+            toast.success("Video updated")
+            setOpen(false)
+        } catch {
+            toast.error("Could not update that video")
+        } finally {
+            setSaving(false)
+        }
+    }
+
+    async function remove() {
+        try {
+            setDeleting(true)
+            const result = await deleteAdminVideo(video.id)
+            if ("error" in result) {
+                toast.error(result.error)
+                return
+            }
+            toast.success("Video deleted")
+            setConfirmDelete(false)
+        } catch {
+            toast.error("Could not delete that video")
+        } finally {
+            setDeleting(false)
+        }
+    }
+
+    return (
+        <div className="flex items-center justify-end gap-1">
+            <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8"
+                aria-label={`Edit ${video.title}`}
+                onClick={() => {
+                    setTitle(video.title)
+                    setDescription(video.description ?? "")
+                    setIsPublic(video.isPublic)
+                    setOpen(true)
+                }}
+            >
+                <Pencil />
+            </Button>
+            <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 text-destructive"
+                aria-label={`Delete ${video.title}`}
+                onClick={() => setConfirmDelete(true)}
+            >
+                <Trash2 />
+            </Button>
+            <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Delete this video?</DialogTitle>
+                        <DialogDescription>
+                            {video.title} and its playback files will be removed.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <Button type="button" variant="outline" onClick={() => setConfirmDelete(false)} disabled={deleting}>
+                            Cancel
+                        </Button>
+                        <Button type="button" variant="destructive" onClick={() => void remove()} disabled={deleting}>
+                            {deleting ? "Deleting…" : "Delete video"}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+            <Dialog open={open} onOpenChange={setOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Edit video</DialogTitle>
+                        <DialogDescription>Change the title, description, and who can open this video.</DialogDescription>
+                    </DialogHeader>
+                    <form
+                        className="flex flex-col gap-4"
+                        onSubmit={(event) => {
+                            event.preventDefault()
+                            void save()
+                        }}
+                    >
+                        <div className="space-y-2">
+                            <Label htmlFor={`video-title-${video.id}`}>Title</Label>
+                            <Input id={`video-title-${video.id}`} value={title} onChange={(event) => setTitle(event.target.value)} />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor={`video-description-${video.id}`}>Description</Label>
+                            <Textarea
+                                id={`video-description-${video.id}`}
+                                value={description}
+                                onChange={(event) => setDescription(event.target.value)}
+                            />
+                        </div>
+                        <div className="flex items-center justify-between gap-4">
+                            <Label htmlFor={`video-public-${video.id}`}>Public</Label>
+                            <Switch id={`video-public-${video.id}`} checked={isPublic} onCheckedChange={setIsPublic} />
+                        </div>
+                        <DialogFooter>
+                            <Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save"}</Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+        </div>
+    )
+}

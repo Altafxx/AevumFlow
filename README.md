@@ -1,133 +1,115 @@
-# AevumFlow (formerly Nginx VOD Microservice)
+# AevumFlow
 
-A dockerized NGINX server configured with Kaltura VOD module for serving video content. This server handles VOD content streaming, JSON manifest delivery, and file upload capabilities.
+AevumFlow is a video-on-demand app. People sign in, upload videos, and watch them as HLS. NGINX with the Kaltura VOD module serves the streams. A Next.js app handles accounts, the library, and the admin panel.
+
+For how to use the site, from a visitor through a super admin, see [docs/README.md](docs/README.md).
 
 ## Features
 
-- Video streaming with HLS support
-- JSON manifest generation and serving
-- File upload handling
-- ARM64 architecture support
-- Docker containerization
+- HLS playback through `master.m3u8`
+- Uploads with generated renditions, a thumbnail, and an optional hover preview
+- Folders, public and private videos, and API keys for external players
+- Accounts with guest, user, admin, and super admin roles
+- Personal statistics and a staff-wide statistics page
+- Email verification and SMTP, when mail is configured
 
 ## Prerequisites
 
 - Docker and Docker Compose
-- Sufficient storage space for video content
-- Linux/macOS environment (Windows users should use WSL2)
-
-## Project Structure
-
-Create the following directory structure in data folder:
-```bash
-mkdir -p vod json upload thumbnails
-```
-
-The directories serve the following purposes:
-- `vod/`: Storage for video content
-- `json/`: Location for JSON manifests
-- `upload/`: Temporary storage for uploaded files (Not being used for now)
-- `thumbnails/`: Temporary storage for thumbnails before sending to minio
+- Disk space for the video files
+- Linux or macOS. On Windows, use WSL2.
 
 ## Installation
 
 1. Clone the repository:
+
 ```bash
 git clone https://github.com/Altafxx/aevumflow.git
 cd aevumflow
 ```
 
-2. Create required directories:
+2. Copy the environment file and set `NEXTAUTH_URL` and `NEXTAUTH_SECRET`:
+
 ```bash
-mkdir -p data/vod data/json data/upload data/thumbnails
+cp .env.example .env
 ```
 
-3. Build and start the containers:
+`NEXTAUTH_SECRET` is a random value from `openssl rand -base64 32`. Generate it and paste it into `.env`:
 
-   - Auto-detect architecture and build:
-   ```bash
-   npm run docker:up
-   ```
+```bash
+openssl rand -base64 32
+```
 
-   - Force ARM64 build (e.g., for M1/M2 Macs, Raspberry Pi):
-   ```bash
-   npm run docker:up:arm
-   ```
+Or let `npm run generate-secret` run that same command and write it into `.env` when `NEXTAUTH_SECRET` is empty:
 
-   - Force AMD64 build (e.g., for Intel/AMD systems):
-   ```bash
-   npm run docker:up:amd
-   ```
+```bash
+npm run generate-secret
+```
 
-   - Stop the containers:
-   ```bash
-   npm run docker:down
-   ```
+Leave `DATABASE_URL` empty unless you intend to override the database path. A value set in the shell overrides `.env`.
 
-## Architecture Support
+SMTP values are optional at first. Mail is required before email verification or emailed account-change codes can be sent. The setup wizard can fill these in, and staff can change them later in Admin.
 
-### x86_64 (Default)
-No changes required - uses `debian:11-slim` as base image
+3. Start the stack:
 
-### ARM64 (e.g., Raspberry Pi, never tried on Apple Silicon yet)
-Update `USING_ARM` value to `TRUE` in .env file
+```bash
+docker compose up -d --build
+```
+
+Docker builds for the machine it is running on. The first start creates `data/` for videos, manifests, previews, the placeholder thumbnail, the database, and MinIO. Stop the stack with `docker compose down`.
+
+4. Open `http://localhost:3000`. When no super admin exists, the app sends you to `/setup` to create that account. Setup is a one-time wizard: the admin password, optional mail, and the home-page hover style.
+
+## What is running
+
+| Service | Address | Purpose |
+| --- | --- | --- |
+| Site | `http://localhost:3000` | NGINX on port 3000, proxying to the Next.js app and serving video |
+| MinIO | `http://localhost:9000` | Thumbnail storage |
+| MinIO console | `http://localhost:9001` | MinIO admin UI. The port comes from `MINIO_CONSOLE_PORT`. |
+
+Video files and JSON manifests live in `data/vod` and `data/json`. Hover previews live in `data/previews`. The SQLite database lives in `data/sqlite`.
+
+A playback URL looks like:
+
+```text
+http://localhost:3000/video/<filename>.json/master.m3u8
+```
+
+A video placed in a folder keeps that folder in the path. The folder name is lowercase, and spaces become hyphens:
+
+```text
+http://localhost:3000/video/<folder>/<filename>.json/master.m3u8
+```
 
 ## Configuration
 
-The server configuration can be modified through:
-- `nginx.conf`: NGINX server configuration
-- `docker-compose.yml`: Container orchestration settings
-- Environment variables in `.env` file (create from `.env.example`)
-
-## Usage
-
-### Accessing the Server
-
-- Landing page: `http://localhost:3000/`
-- Video content: `http://localhost:3000/video/<filename>.json/master.m3u8`
-
-### Health Check
-
-Sorry, health care isn't free.
-
-<!-- ```bash
-curl http://localhost:3000/health
-``` -->
+- `.env`, copied from `.env.example`: site URL, auth secret, SMTP, MinIO, and allowed origins
+- `docker-compose.yml`: services, ports, and volumes
+- `docker/nginx.conf`: NGINX and Kaltura VOD
+- Admin → Settings, after setup: verification, account-change codes, public playback keys, hover style, and SMTP
 
 ## Development
 
-To make changes to the configuration:
+The app container runs the production build. `src` is mounted into the container, but the running site uses the compiled `.next` output. After a UI, route, or server-action change, rebuild the app:
 
-1. Modify the necessary files
-2. Rebuild and restart the container:
 ```bash
-docker-compose down
-docker-compose up -d --build
+env -u DATABASE_URL docker compose up -d --build app
 ```
 
-## Troubleshooting
+`env -u DATABASE_URL` keeps a shell database URL from overriding `.env`.
 
-If you encounter issues:
+Logs:
 
-1. Check container logs:
 ```bash
-docker-compose logs
-```
-
-2. Verify directory permissions:
-```bash
-ls -la data/vod/ data/json/ data/upload/ data/thumbnails/
-```
-
-3. Ensure ports are available:
-```bash
-netstat -tuln | grep 3000
+docker compose logs
 ```
 
 ## License
 
 Don't know yet which to choose, just use how ever you want. Probally will be using WTFPL in the future. Lol
 
+
 ## Contributing
 
-Pull requests are welcome. For major changes, please open an issue first to discuss what you would like to change.
+Pull requests are welcome. For a large change, open an issue first.

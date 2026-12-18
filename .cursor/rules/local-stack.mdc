@@ -1,0 +1,17 @@
+---
+description: How to run and verify the local Docker app without touching the wrong database or real accounts
+alwaysApply: true
+---
+
+# Local stack
+
+- After a UI, route, or server-action change, rebuild before checking the running app. `next start` serves the compiled `.next` build even though `src` is mounted.
+
+```bash
+env -u DATABASE_URL docker compose up -d --build app
+```
+
+- Unset `DATABASE_URL` before Docker and Prisma commands. A shell value overrides `.env` and points Prisma at the wrong file. Do not bind-mount the SQLite file.
+- Create probe users inside the app container and delete them in `finally`. A host Prisma write can stay invisible inside the container for a moment.
+- Do not print the super-admin password, live API keys, the SMTP password, or `NEXTAUTH_SECRET`. Do not send a real email or click Send code.
+- Verify a changed page in the browser by using the flow. A screenshot of the layout is not enough.

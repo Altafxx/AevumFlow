@@ -13,10 +13,17 @@ import { toast } from "sonner";
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import { z } from "zod";
+import { uploadFormSchema } from "@/lib/schemas/video";
 import { uploadVideo } from "@/app/action/video";
 import { createFolder, fetchFolders } from "@/app/action/folder";
 import { useRouter } from 'next/navigation'
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Badge } from "@/components/ui/badge";
+import { useSession } from "next-auth/react";
+import { ensurePlaceholderThumbnail } from "@/lib/draw-placeholder-thumbnail";
+import { beginActiveUpload, hasActiveUpload, subscribeActiveUploads } from "@/lib/active-upload";
+import { roleHasPermission } from "@/lib/permission-map";
 
 interface Folder {
     id: number;
@@ -31,37 +38,17 @@ export default function Upload() {
     const [isDialogOpen, setIsDialogOpen] = useState<boolean>(false);
     const [selectedFolder, setSelectedFolder] = useState<string>(""); // Add this state
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
+    const [isPublic, setIsPublic] = useState<boolean>(true);
+    const [allowedUsers, setAllowedUsers] = useState<string[]>([]);
+    const [newUser, setNewUser] = useState<string>("");
     const router = useRouter();
+    const { data: session, status } = useSession();
+    const canUpload = roleHasPermission(session?.user?.role, "VIDEO_CREATE");
 
-    const formSchema = z.object({
-        title: z
-            .string()
-            .min(2)
-            .max(50),
-        description: z
-            .string()
-            .optional(),
-        folder: z
-            .string()
-            .optional(),
-        video: z
-            .any()
-            .refine((files) => files instanceof FileList, {
-                message: "Please upload a video.",
-            })
-            .refine((files) => files?.length > 0, {
-                message: "Please upload at least one video.",
-            })
-            .refine((files) => files[0]?.type.startsWith("video/"), {
-                message: "Please upload a valid video file.",
-            })
-            .refine((files) => files[0]?.size <= 100 * 1024 * 1024, {
-                message: "Video size must be less than 100MB.",
-            })
-    })
+    useEffect(() => subscribeActiveUploads(setIsUploading), []);
 
-    const form = useForm<z.infer<typeof formSchema>>({
-        resolver: zodResolver(formSchema),
+    const form = useForm<z.input<typeof uploadFormSchema>, unknown, z.output<typeof uploadFormSchema>>({
+        resolver: zodResolver(uploadFormSchema),
         defaultValues: {
             title: "",
             folder: "", // Add default value for folder
@@ -102,43 +89,69 @@ export default function Upload() {
     }, [isFetch]);
 
     const submitFolder = async (e: HTMLInputElement) => {
-        const res = await createFolder(e.value);
+        try {
+            const res = await createFolder(e.value);
 
-        if (res instanceof Error) {
-            toast.error(res.message);
-            return;
+            if ("error" in res) {
+                toast.error(res.error);
+                return;
+            }
+
+            const newFolderId = res.folder.id.toString();
+            setFolders([...folders, res.folder]);
+            setSelectedFolder(newFolderId);
+            form.setValue('folder', newFolderId);
+
+            toast.success(res.message);
+            setIsDialogOpen(false);
+            setSelectDisabled(false);
+            e.value = "";
+        } catch {
+            toast.error("Could not create the folder");
         }
-
-        const newFolderId = res.folder.id.toString();
-        setFolders([...folders, res.folder]);
-        setSelectedFolder(newFolderId);
-        form.setValue('folder', newFolderId);
-
-        toast.success(res.message);
-        setIsDialogOpen(false);
-        setSelectDisabled(false);
     }
 
-    const onSubmit = async (data: z.infer<typeof formSchema>) => {
+    const addUser = () => {
+        if (newUser.trim() && !allowedUsers.includes(newUser.trim())) {
+            setAllowedUsers([...allowedUsers, newUser.trim()]);
+            setNewUser("");
+        }
+    };
+
+    const removeUser = (userToRemove: string) => {
+        setAllowedUsers(allowedUsers.filter(user => user !== userToRemove));
+    };
+
+    const onSubmit = async (data: z.infer<typeof uploadFormSchema>) => {
+        if (hasActiveUpload()) return
         const { title, description, video, folder } = data;
+        const finishUpload = beginActiveUpload()
 
         try {
-            toast.promise(
-                uploadVideo(title, video[0], description, folder).then(() => router.refresh()),
+            try {
+                await ensurePlaceholderThumbnail();
+            } catch (error) {
+                console.error("Could not create the placeholder thumbnail", error);
+            }
+
+            await toast.promise(
+                uploadVideo(title, video[0], description, folder, isPublic, allowedUsers).then((result) => {
+                    if (result instanceof Error) throw result
+                    return router.refresh()
+                }),
                 {
                     loading: 'Uploading video...',
                     success: 'Video uploaded successfully',
                     error: (err) => `Upload failed: ${err.message}`
                 }
-            );
+            ).unwrap()
 
             form.resetField("video");
-
-            setIsUploading(false);
+            clearSelectedFile();
         } catch (error) {
             console.error(error);
-            toast.error("Failed to start upload");
-            setIsUploading(false);
+        } finally {
+            finishUpload()
         }
     }
 
@@ -149,6 +162,22 @@ export default function Upload() {
             submitFolder(input);
         }
     };
+
+    if (status === "loading") {
+        return (
+            <main className="flex min-h-screen items-center justify-center py-24">
+                <LoaderPinwheel className="animate-spin text-muted-foreground" />
+            </main>
+        )
+    }
+
+    if (!canUpload) {
+        return (
+            <main className="flex min-h-screen items-center justify-center py-24">
+                <p className="text-muted-foreground">You can view videos, but you cannot upload them.</p>
+            </main>
+        )
+    }
 
     return (
         <main className="flex flex-col min-h-screen place-items-center py-24">
@@ -161,7 +190,7 @@ export default function Upload() {
                     <p className="text-muted-foreground">Share your video with the world. Add details to help people discover your content.</p>
                 </div>
 
-                <div className="bg-card/50 backdrop-blur-sm border rounded-lg p-6">
+                <div className="bg-card/50 backdrop-blur-xs border rounded-lg p-6">
                     <Form {...form}>
                         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
                             <FormField
@@ -301,7 +330,7 @@ export default function Upload() {
                                                             }}
                                                         >
                                                             <DialogTrigger asChild>
-                                                                <Button variant="ghost" className="w-full">
+                                                                <Button type="button" variant="ghost" className="w-full">
                                                                     <Plus className="mr-2 h-4 w-4" />
                                                                     Create folder
                                                                 </Button>
@@ -325,6 +354,7 @@ export default function Upload() {
                                                                 </div>
                                                                 <DialogFooter>
                                                                     <Button
+                                                                        type="button"
                                                                         onClick={() => submitFolder(document.getElementById("name") as HTMLInputElement)}
                                                                     >
                                                                         Create Folder
@@ -339,6 +369,56 @@ export default function Upload() {
                                         </FormItem>
                                     )}
                                 />
+
+                                {/* Privacy Settings */}
+                                <div className="space-y-4 p-4 border rounded-lg bg-card/50">
+                                    <h3 className="text-lg font-medium">Privacy Settings</h3>
+
+                                    <div className="flex items-center space-x-2">
+                                        <Switch
+                                            id="public-video"
+                                            checked={isPublic}
+                                            onCheckedChange={setIsPublic}
+                                        />
+                                        <Label htmlFor="public-video">
+                                            Make this video public
+                                        </Label>
+                                    </div>
+
+                                    {!isPublic && (
+                                        <div className="space-y-4">
+                                            <Label>Allowed Users (User IDs or emails)</Label>
+                                            <div className="flex gap-2">
+                                                <Input
+                                                    placeholder="Enter user ID or email"
+                                                    value={newUser}
+                                                    onChange={(e) => setNewUser(e.target.value)}
+                                                    onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), addUser())}
+                                                />
+                                                <Button type="button" onClick={addUser} size="sm">
+                                                    <Plus className="h-4 w-4" />
+                                                </Button>
+                                            </div>
+
+                                            {allowedUsers.length > 0 && (
+                                                <div className="space-y-2">
+                                                    <Label>Allowed Users:</Label>
+                                                    <div className="flex flex-wrap gap-2">
+                                                        {allowedUsers.map((user) => (
+                                                            <Badge key={user} variant="secondary" className="flex items-center gap-1">
+                                                                {user}
+                                                                <X
+                                                                    className="h-3 w-3 cursor-pointer"
+                                                                    onClick={() => removeUser(user)}
+                                                                />
+                                                            </Badge>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
                             </div>
 
                             <Button

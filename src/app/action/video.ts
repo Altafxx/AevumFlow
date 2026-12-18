@@ -1,23 +1,104 @@
 "use server"
 
 import { db } from "@/lib/db-client";
+import { Prisma } from "@/generated/prisma/client";
 import { randomUUID } from "crypto";
-import { mkdir, writeFile } from "fs/promises";
+import { mkdir, rm, writeFile } from "fs/promises";
 import { revalidatePath } from "next/cache";
 import path, { join } from "path";
 import { initializeMinio } from "./minio";
-import { Worker } from 'worker_threads';
-import { tmpdir } from "os";
+import { canManageOwned, getActor, requirePermission } from "@/lib/access";
+import { resumeVideoQueue } from "@/lib/video-queue";
+import { roleHasPermission } from "@/lib/permission-map";
+import { zodError } from "@/lib/schemas/result";
+import { ownerVideoSchema, uploadDetailsSchema, uploadFileSchema } from "@/lib/schemas/video";
+import { canWatchVideo } from "@/lib/watch-access";
 
 export async function fetchVideos() {
+    const actor = await getActor()
+    if (!actor.id) return fetchPublicVideos()
+    return fetchUserVideos(actor.id)
+}
+
+export async function fetchPublicVideos() {
+    const actor = await getActor()
+    if (!roleHasPermission(actor.role, "VIDEO_READ")) return []
+
     return await db.video.findMany({
+        where: {
+            isPublic: true,
+            OR: [
+                { folderID: null },
+                { folder: { isPublic: true } },
+            ],
+        },
         orderBy: {
             createdAt: 'desc'
         },
         include: {
-            folder: true
+            folder: true,
+            owner: true
         }
     })
+}
+
+export async function fetchUserVideos(userId: string) {
+    const actor = await getActor()
+    if (!roleHasPermission(actor.role, "VIDEO_READ")) return []
+
+    return await db.video.findMany({
+        where: {
+            OR: [
+                { ownerId: userId },
+                { isPublic: true },
+                {
+                    allowedUsers: {
+                        contains: userId
+                    }
+                }
+            ]
+        },
+        orderBy: {
+            createdAt: 'desc'
+        },
+        include: {
+            folder: true,
+            owner: true
+        }
+    })
+}
+
+export async function fetchHomeVideoStatuses(ids: number[]) {
+    const actor = await getActor()
+    if (!roleHasPermission(actor.role, "VIDEO_READ")) return []
+
+    const unique = [...new Set(ids.filter((id) => Number.isInteger(id) && id > 0))].slice(0, 50)
+    if (unique.length === 0) return []
+
+    const videos = await db.video.findMany({
+        where: {
+            id: { in: unique },
+            ...(actor.id
+                ? {
+                    OR: [
+                        { ownerId: actor.id },
+                        { isPublic: true },
+                        { allowedUsers: { contains: actor.id } },
+                    ],
+                }
+                : {
+                    isPublic: true,
+                    OR: [{ folderID: null }, { folder: { isPublic: true } }],
+                }),
+        },
+        select: { id: true, isProcessing: true, thumbnail: true },
+    })
+
+    return videos.map((video) => ({
+        id: video.id,
+        isProcessing: video.isProcessing,
+        thumbnail: video.thumbnail,
+    }))
 }
 
 export async function fetchVideoByID(id: number) {
@@ -26,13 +107,118 @@ export async function fetchVideoByID(id: number) {
         include: {
             folder: true,
             versions: true,
+            owner: true
         }
     })
 }
 
-export async function uploadVideo(title: string, file: File, description?: string, folderID?: string) {
-    if (!file) return Error('No file provided');
-    if (!title) return Error('No title provided');
+export async function fetchVideoByIDWithAuth(id: number, userId?: string) {
+    const actor = await getActor()
+    const video = await db.video.findUnique({
+        where: { id },
+        include: {
+            folder: true,
+            versions: true,
+            owner: true
+        }
+    });
+
+    if (!video) return null;
+
+    const viewerId = actor.id ?? userId ?? null
+    if (!canWatchVideo({ id: viewerId, role: actor.role }, video)) return null
+    return video
+}
+
+export async function updateVideoDetails(videoId: number, title: string, description?: string) {
+    const parsed = ownerVideoSchema.safeParse({ title, description })
+    if (!parsed.success) return Error(zodError(parsed.error))
+    const trimmedTitle = parsed.data.title
+    const nextDescription = parsed.data.description
+
+    const actor = await getActor()
+    const video = await db.video.findUnique({ where: { id: videoId } })
+    if (!video || !canManageOwned(actor, video.ownerId, "VIDEO_UPDATE")) {
+        return Error('Permission denied')
+    }
+
+    const updated = await db.video.update({
+        where: { id: videoId },
+        data: {
+            title: trimmedTitle,
+            description: nextDescription,
+        },
+    })
+
+    revalidatePath('/explore')
+    revalidatePath(`/${videoId}`)
+    return { message: 'Video updated', video: updated }
+}
+
+export async function deleteVideo(videoId: number) {
+    const actor = await getActor()
+    const video = await db.video.findUnique({ where: { id: videoId } })
+    if (!video || !canManageOwned(actor, video.ownerId, "VIDEO_DELETE")) {
+        return Error('Permission denied')
+    }
+
+    await db.videoVersion.deleteMany({ where: { videoId } })
+    await db.video.delete({ where: { id: videoId } })
+
+    const stored = video.path.match(/^\/video\/(.+)\.json\/master\.m3u8$/)
+    if (stored?.[1]) {
+        await rm(join(process.cwd(), "data", "vod", stored[1]), { recursive: true, force: true }).catch(() => undefined)
+        await rm(join(process.cwd(), "data", "json", `${stored[1]}.json`), { force: true }).catch(() => undefined)
+    }
+
+    revalidatePath('/explore')
+    revalidatePath(`/${videoId}`)
+    return { message: 'Video deleted' }
+}
+
+export async function updateVideoPermissions(videoId: number, isPublic: boolean, allowedUsers?: string[]) {
+    const actor = await getActor()
+
+    if (!actor.id) {
+        return Error('Authentication required');
+    }
+
+    // Check if user owns the video, or is an admin with update permission
+    const video = await db.video.findUnique({
+        where: { id: videoId }
+    });
+
+    if (!video || !canManageOwned(actor, video.ownerId, "VIDEO_UPDATE")) {
+        return Error('Permission denied');
+    }
+
+    const updateData: Prisma.VideoUncheckedUpdateInput = { isPublic };
+    if (allowedUsers && allowedUsers.length > 0) {
+        updateData.allowedUsers = JSON.stringify(allowedUsers);
+    } else {
+        updateData.allowedUsers = null;
+    }
+
+    const updatedVideo = await db.video.update({
+        where: { id: videoId },
+        data: updateData
+    });
+
+    revalidatePath('/explore');
+    return { message: 'Video permissions updated', video: updatedVideo };
+}
+
+export async function uploadVideo(title: string, file: File, description?: string, folderID?: string, isPublic: boolean = true, allowedUsers?: string[]) {
+    const details = uploadDetailsSchema.safeParse({ title, description, folder: folderID })
+    if (!details.success) return Error(zodError(details.error))
+    const uploaded = uploadFileSchema.safeParse(file)
+    if (!uploaded.success) return Error(zodError(uploaded.error))
+    title = details.data.title
+    description = details.data.description
+
+    const { actor, allowed } = await requirePermission("VIDEO_CREATE")
+    if (!allowed) return Error('You do not have permission to upload videos')
+    const ownerId = actor.id;
 
     await initializeMinio();
 
@@ -46,18 +232,16 @@ export async function uploadVideo(title: string, file: File, description?: strin
 
     // Get folder path
     const folderPath = folder ? folder.path.replace(/^\//, '') : ''; // Remove leading slash
-    const vodFolderPath = join(tmpdir(), 'video-upload')
+    const storedFolder = join(process.cwd(), "data/vod", folderPath, fileName)
     const jsonFolderPath = join(process.cwd(), "data/json", folderPath);
 
-    await mkdir(vodFolderPath, { recursive: true });
+    await mkdir(storedFolder, { recursive: true });
+    await mkdir(jsonFolderPath, { recursive: true });
 
-
-    // Create file paths with folder structure
-    const videopath = join(vodFolderPath, fileName + ext);
     const jsonpath = join(jsonFolderPath, fileName + ".json");
 
 
-    const struct: { folderID?: number; description?: string } = {};
+    const struct: { folderID?: number; description?: string; ownerId?: string; isPublic?: boolean; allowedUsers?: string } = {};
 
     // Initial empty manifest
     const source = {
@@ -70,20 +254,16 @@ export async function uploadVideo(title: string, file: File, description?: strin
 
     if (folder && folderID) struct['folderID'] = +folderID;
     if (description) struct['description'] = description;
+    if (ownerId) struct['ownerId'] = ownerId;
+    struct['isPublic'] = isPublic;
+    if (allowedUsers && allowedUsers.length > 0) {
+        struct['allowedUsers'] = JSON.stringify(allowedUsers);
+    }
 
     const buffer = Buffer.from(await file.arrayBuffer());
     const jsonbuffer = Buffer.from(JSON.stringify(source));
+    await writeFile(jsonpath, jsonbuffer);
 
-    // Write files and wait for completion
-    await Promise.all([
-        writeFile(jsonpath, jsonbuffer),
-        writeFile(videopath, buffer)
-    ]);
-
-    // Add a small delay to ensure files are fully written
-    await new Promise(resolve => setTimeout(resolve, 1000));
-
-    // Create video entry first without thumbnail
     const video = await db.video.create({
         data: {
             title,
@@ -94,65 +274,21 @@ export async function uploadVideo(title: string, file: File, description?: strin
         }
     });
 
-    // Start both workers with folder information
-    generateResolutionsInWorker(fileName, videopath, video.id, folderPath);
-    generateThumbnailInWorker(fileName, videopath, video.id, folderPath);
+    try {
+        await writeFile(join(storedFolder, `upload${ext}`), buffer)
+    } catch (error) {
+        await db.video.delete({ where: { id: video.id } }).catch(() => undefined)
+        console.error("Could not store the upload", error)
+        return Error("Could not store the upload")
+    }
+
+    resumeVideoQueue()
 
     // Revalidate after ensuring files are written
-    revalidatePath('/');
+    revalidatePath('/explore');
 
     return {
         message: 'Video uploaded',
         video
-    }
-}
-
-async function generateThumbnailInWorker(fileName: string, videopath: string, videoId: number, folderPath: string) {
-    try {
-        const worker = new Worker(join(process.cwd(), 'src', 'workers', 'thumbnail-worker.ts'), {
-            workerData: {
-                env: process.env
-            },
-            execArgv: ['--require', 'ts-node/register']
-        });
-
-        worker.postMessage({ fileName, videopath, videoId, folderPath });
-
-        worker.on('error', (error) => {
-            console.error('Thumbnail worker error:', error);
-        });
-
-        worker.on('exit', (code) => {
-            if (code !== 0) {
-                console.error(`Thumbnail worker stopped with exit code ${code}`);
-            }
-        });
-    } catch (error) {
-        console.error('Failed to start thumbnail worker:', error);
-    }
-}
-
-async function generateResolutionsInWorker(fileName: string, videopath: string, videoId: number, folderPath: string) {
-    try {
-        const worker = new Worker(join(process.cwd(), 'src', 'workers', 'resolution-worker.ts'), {
-            workerData: {
-                env: process.env
-            },
-            execArgv: ['--require', 'ts-node/register']
-        });
-
-        worker.postMessage({ fileName, videopath, videoId, folderPath });
-
-        worker.on('error', (error) => {
-            console.error('Resolution worker error:', error);
-        });
-
-        worker.on('exit', (code) => {
-            if (code !== 0) {
-                console.error(`Resolution worker stopped with exit code ${code}`);
-            }
-        });
-    } catch (error) {
-        console.error('Failed to start resolution worker:', error);
     }
 }
