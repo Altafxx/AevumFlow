@@ -1,0 +1,9 @@
+---
+description: Dependency version pins and why they exist
+alwaysApply: true
+---
+
+# Dependency pins
+
+- Keep `plyr` at `~3.7.8`. Plyr 3.8 adds an `exports` map that the project's `moduleResolution: "node"` cannot resolve types from, so `tsc` fails on `import Plyr from 'plyr'`. Plyr is also deprecated upstream.
+- Do not bump `plyr` to 3.8 or change `tsconfig` just to make it fit. The long-term step is replacing Plyr with another player, such as Video.js.
