@@ -47,7 +47,7 @@ export default function Upload() {
 
     useEffect(() => subscribeActiveUploads(setIsUploading), []);
 
-    const form = useForm<z.infer<typeof uploadFormSchema>>({
+    const form = useForm<z.input<typeof uploadFormSchema>, unknown, z.output<typeof uploadFormSchema>>({
         resolver: zodResolver(uploadFormSchema),
         defaultValues: {
             title: "",

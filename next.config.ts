@@ -6,6 +6,7 @@ import { RemotePattern } from "next/dist/shared/lib/image-config";
 const nextConfig: NextConfig = {
   /* config options here */
   experimental: {
+    middlewareClientMaxBodySize: "100mb",
     serverActions: {
       bodySizeLimit: "100mb",
       allowedOrigins: allowedOrigins() as string[],
