@@ -20,6 +20,8 @@ RUN npm ci
 
 COPY . .
 
+RUN mkdir -p public
+
 RUN npm install -g ts-node typescript
 
 RUN npm rebuild better-sqlite3 --build-from-source
