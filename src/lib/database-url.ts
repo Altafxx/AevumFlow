@@ -1,10 +1,15 @@
 import path from "node:path"
 
-// Prisma 6 resolved relative SQLite paths against prisma/, and scripts/docker-start.sh still does.
-// The better-sqlite3 adapter resolves them against the working directory, so normalize first.
-export function resolveDatabaseUrl(raw = process.env.DATABASE_URL || "file:./data.db") {
-    const location = raw.replace(/^file:/, "").split("?")[0]
+// The one SQLite file lives in data/sqlite, next to the other runtime data. Docker maps the same
+// file to /data/sqlite/data.db. Relative paths resolve against prisma/ (where the schema lives),
+// so the host default climbs out to data/.
+export const DEFAULT_DATABASE_URL = "file:../data/sqlite/data.db"
+
+export function resolveDatabaseUrl(raw = process.env.DATABASE_URL) {
+    const value = raw || DEFAULT_DATABASE_URL
+    const location = value.replace(/^file:/, "").split("?")[0]
     if (location.startsWith("///")) return `file:${location.slice(2)}`
     if (path.isAbsolute(location)) return `file:${location}`
     return `file:${path.join(process.cwd(), "prisma", location.replace(/^\.\//, ""))}`
 }
+
