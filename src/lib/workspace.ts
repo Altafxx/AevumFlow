@@ -6,6 +6,7 @@ import { db } from "@/lib/db-client"
 import type { Actor } from "@/lib/access"
 import { removeStoredVideo } from "@/lib/folder-release"
 import { minioClient } from "@/lib/minio-client"
+import { thumbnailBucket } from "@/lib/thumbnail-storage"
 import { isStaffRole, roleHasPermission, type Permission } from "@/lib/permission-map"
 import type { VisibilityViewer } from "@/lib/video-visibility"
 import { workspaceRoleHas, type WorkspaceRole } from "@/lib/workspace-roles"
@@ -201,7 +202,7 @@ export async function deleteWorkspaceAndContent(workspaceId: string): Promise<{ 
         await removeStoredVideo(video.path)
         const thumbnailKey = video.thumbnail?.replace(/^\/thumbnails\//, "")
         if (thumbnailKey && !thumbnailKey.includes("..")) {
-            await minioClient.removeObject("thumbnails", `${thumbnailKey}.webp`).catch(() => undefined)
+            await minioClient.removeObject(thumbnailBucket(), `${thumbnailKey}.webp`).catch(() => undefined)
         }
     }
     for (const folder of workspace.folders) {

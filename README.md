@@ -68,7 +68,9 @@ Docker builds for the machine it is running on. The first start creates `data/` 
 | MinIO | `http://localhost:9000` | Thumbnail storage. Bound to localhost only, and the bucket is private. |
 | MinIO console | `http://localhost:9001` | MinIO admin UI, bound to localhost only. The port comes from `MINIO_CONSOLE_PORT`. |
 
-Thumbnails reach the browser through `/previews/<id>?kind=thumbnail`, which applies the same access check as the video. Starting the app removes any public read policy left on the `thumbnails` bucket by an older install.
+Thumbnails reach the browser through `/previews/<id>?kind=thumbnail`, which applies the same access check as the video. Starting the app removes any public read policy left on the thumbnail bucket by an older install.
+
+To use an existing MinIO on the same machine (`MINIO_ENDPOINT=host.docker.internal`) or on another device, set `MINIO_ENDPOINT`, `MINIO_PORT`, `MINIO_USE_SSL`, `MINIO_BUCKET`, and the credentials in `.env`, then start only the app and video services with `docker compose up -d app video`. To expose the bundled MinIO on your LAN instead of localhost only, set `MINIO_BIND_HOST=0.0.0.0`.
 
 Video files and JSON manifests live in `data/vod` and `data/json`. Hover previews live in `data/previews`. The SQLite database lives in `data/sqlite`.
 

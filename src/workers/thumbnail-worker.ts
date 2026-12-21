@@ -6,6 +6,7 @@ import { generateGifPreview } from '../lib/thumbnail-preview';
 import { mkdir, unlink } from 'fs/promises';
 import { tmpdir } from 'os';
 import { db } from '@/lib/db-client';
+import { thumbnailBucket } from '@/lib/thumbnail-storage';
 import type { VideoJob } from '@/workers/resolution-worker';
 
 // Initialize Minio client in the worker
@@ -54,7 +55,7 @@ export async function processVideoThumbnail(data: VideoJob, onProgress?: (stage:
 
         // Upload to MinIO without folder structure
         await minioClient.fPutObject(
-            'thumbnails',
+            thumbnailBucket(),
             `${data.fileName}.webp`,
             thumbnailFile,
             { 'Content-Type': 'image/webp' }

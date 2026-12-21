@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest"
 vi.mock("@/lib/minio-client", () => ({ minioClient: {} }))
 
 import { internalRequestToken, isInternalRequest } from "./internal-request"
-import { thumbnailObjectName, videoThumbnailUrl } from "./thumbnail-storage"
+import { thumbnailBucket, thumbnailObjectName, videoThumbnailUrl } from "./thumbnail-storage"
 import { viewerIp } from "./viewer-ip"
 
 beforeAll(() => {
@@ -49,5 +49,18 @@ describe("thumbnail keys", () => {
     it("builds the access-checked URL", () => {
         expect(videoThumbnailUrl({ id: 7, thumbnail: "/thumbnails/abc" })).toBe("/previews/7?kind=thumbnail&v=%2Fthumbnails%2Fabc")
         expect(videoThumbnailUrl({ id: 7, thumbnail: null })).toBeNull()
+    })
+
+    it("uses MINIO_BUCKET when set and defaults to thumbnails", () => {
+        const prev = process.env.MINIO_BUCKET
+        try {
+            delete process.env.MINIO_BUCKET
+            expect(thumbnailBucket()).toBe("thumbnails")
+            process.env.MINIO_BUCKET = "  aevumflow-thumbs  "
+            expect(thumbnailBucket()).toBe("aevumflow-thumbs")
+        } finally {
+            if (prev === undefined) delete process.env.MINIO_BUCKET
+            else process.env.MINIO_BUCKET = prev
+        }
     })
 })
