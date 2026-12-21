@@ -160,7 +160,7 @@ export async function updateVideoPermissions(videoId: number, visibility: VideoV
         where: { id: videoId }
     });
 
-    if (!video || !(await canManageItem(actor, video, "VIDEO_UPDATE"))) {
+    if (!video || video.ownerId !== actor.id || !roleHasPermission(actor.role, "VIDEO_UPDATE")) {
         return Error('Permission denied');
     }
 

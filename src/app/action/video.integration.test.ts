@@ -275,6 +275,26 @@ describe("editing and deleting videos", () => {
         expect(await videos.updateVideoPermissions(v.id, "FOLDER")).toEqual(Error("Folder visibility needs the video to be in a folder"))
         expect(await videos.updateVideoPermissions(v.id, "EVERYONE" as never)).toEqual(Error("Choose who can watch this video"))
         expect(await videos.updateVideoPermissions(inFolder.id, "FOLDER")).toMatchObject({ video: { visibility: "FOLDER" } })
+
+        // Workspace owners and admins cannot flip another member's private video to watch it.
+        const member = await person("member")
+        const wsAdmin = await person("wsAdmin")
+        await join_(owner.workspaceId, member, "MEMBER")
+        await join_(owner.workspaceId, wsAdmin, "ADMIN")
+        const memberPrivate = await video(member, "member-private", {
+            visibility: "PRIVATE",
+            workspaceId: owner.workspaceId,
+        })
+        signIn(owner)
+        expect(await videos.updateVideoPermissions(memberPrivate.id, "WORKSPACE")).toEqual(Error("Permission denied"))
+        signIn(wsAdmin, owner.workspaceId)
+        expect(await videos.updateVideoPermissions(memberPrivate.id, "WORKSPACE")).toEqual(Error("Permission denied"))
+
+        // Platform staff outside /admin do not bypass workspace roles.
+        const siteAdmin = await person("siteAdmin", "ADMIN")
+        signIn(siteAdmin)
+        expect(await videos.updateVideoDetails(v.id, "Tampered")).toEqual(Error("Permission denied"))
+        expect(await videos.deleteVideo(v.id)).toEqual(Error("Permission denied"))
     })
 
     it("lets members delete their own videos and workspace admins delete any, but not viewers", async () => {

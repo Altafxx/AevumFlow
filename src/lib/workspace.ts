@@ -7,7 +7,7 @@ import type { Actor } from "@/lib/access"
 import { removeStoredVideo } from "@/lib/folder-release"
 import { minioClient } from "@/lib/minio-client"
 import { thumbnailBucket } from "@/lib/thumbnail-storage"
-import { isStaffRole, roleHasPermission, type Permission } from "@/lib/permission-map"
+import { roleHasPermission, type Permission } from "@/lib/permission-map"
 import type { VisibilityViewer } from "@/lib/video-visibility"
 import { workspaceRoleHas, type WorkspaceRole } from "@/lib/workspace-roles"
 
@@ -148,8 +148,8 @@ export function canCreateInWorkspace(actor: Actor, role: WorkspaceRole | null, p
 }
 
 /**
- * Uploaders keep control of their own items. Workspace owners and admins manage everything in the
- * workspace, and platform staff keep their site-wide override.
+ * Uploaders keep control of their own items, and workspace owners and admins manage workspace
+ * content. Outside `/admin`, platform roles do not override workspace roles.
  */
 export function canManageWorkspaceItem(
     actor: Actor,
@@ -158,7 +158,6 @@ export function canManageWorkspaceItem(
     permission: Permission,
 ) {
     if (!actor.id || !roleHasPermission(actor.role, permission)) return false
-    if (isStaffRole(actor.role)) return true
     if (item.ownerId === actor.id) return true
     return workspaceRoleHas(role, "CONTENT_MANAGE_ANY")
 }
