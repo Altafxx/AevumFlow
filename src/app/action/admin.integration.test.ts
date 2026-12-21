@@ -1,0 +1,283 @@
+import { existsSync, mkdirSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+import { clearTables, createTestDatabase } from "@/test-utils/test-db"
+
+const state = vi.hoisted(() => ({
+    session: null as null | { user: { id: string; email: string } },
+    queue: { running: false, currentId: null as number | null, stage: null as string | null },
+}))
+
+vi.mock("next-auth", () => ({ getServerSession: async () => state.session }))
+vi.mock("@/lib/auth-options", () => ({ authOptions: {} }))
+vi.mock("next/cache", () => ({ revalidatePath: () => undefined }))
+vi.mock("next/navigation", () => ({
+    redirect: (url: string) => {
+        throw new Error(`REDIRECT ${url}`)
+    },
+}))
+vi.mock("@/lib/video-queue", () => ({ readVideoQueueActivity: () => state.queue }))
+
+type Db = typeof import("@/lib/db-client")["db"]
+type Role = "SUPER_ADMIN" | "ADMIN" | "USER" | "GUEST"
+
+let testDb: { root: string; cleanup: () => void }
+let db: Db
+let admin: typeof import("@/app/action/admin")
+let ownUsage: typeof import("@/lib/own-usage")
+let workspaces: typeof import("@/lib/workspace")
+
+beforeAll(async () => {
+    testDb = createTestDatabase()
+    vi.spyOn(process, "cwd").mockReturnValue(testDb.root)
+    db = (await import("@/lib/db-client")).db
+    admin = await import("@/app/action/admin")
+    ownUsage = await import("@/lib/own-usage")
+    workspaces = await import("@/lib/workspace")
+}, 120_000)
+
+afterAll(async () => {
+    await db.$disconnect()
+    vi.restoreAllMocks()
+    testDb.cleanup()
+})
+
+beforeEach(async () => {
+    await clearTables(db)
+    state.session = null
+    state.queue = { running: false, currentId: null, stage: null }
+})
+
+async function account(id: string, role: Role) {
+    const user = await db.user.create({ data: { id, email: `${id}@example.test`, name: id, role } })
+    const workspaceId = await workspaces.createPersonalWorkspace(user.id)
+    if (!workspaceId) throw new Error("workspace was not created")
+    return { ...user, workspaceId }
+}
+
+function signIn(user: { id: string; email: string | null }) {
+    state.session = { user: { id: user.id, email: user.email ?? "" } }
+}
+
+async function folder(owner: { id: string; workspaceId: string }, name: string, slug = name) {
+    return db.folder.create({ data: { name, path: `/${owner.workspaceId}/${slug}`, ownerId: owner.id, workspaceId: owner.workspaceId } })
+}
+
+async function video(owner: { id: string; workspaceId: string }, key: string, extra: { folderID?: number; viewCount?: number; isProcessing?: boolean } = {}) {
+    return db.video.create({
+        data: {
+            title: key,
+            filename: `${key}.mp4`,
+            path: `/video/${key}.json/master.m3u8`,
+            ownerId: owner.id,
+            workspaceId: owner.workspaceId,
+            isProcessing: extra.isProcessing ?? false,
+            ...extra,
+        },
+    })
+}
+
+function writeBytes(relative: string, bytes: number) {
+    const target = join(testDb.root, relative)
+    mkdirSync(join(target, ".."), { recursive: true })
+    writeFileSync(target, Buffer.alloc(bytes))
+}
+
+async function redirectOf(action: () => Promise<unknown>) {
+    try {
+        await action()
+    } catch (error) {
+        return error instanceof Error ? error.message.replace(/^REDIRECT /, "") : null
+    }
+    return null
+}
+
+/** The super admin, a regular admin and a regular user. */
+async function staff() {
+    return {
+        superAdmin: await account("root", "SUPER_ADMIN"),
+        admin: await account("admin", "ADMIN"),
+        user: await account("user", "USER"),
+    }
+}
+
+describe("admin access", () => {
+    it("sends signed-out visitors to the admin login and non-staff to explore", async () => {
+        expect(await redirectOf(() => admin.fetchAdminDirectory())).toBe("/admin/login?from=%2Fadmin")
+        expect(await redirectOf(() => admin.fetchUsageStatistics())).toBe("/admin/login?from=%2Fadmin%2Fstatistics")
+        signIn(await account("user", "USER"))
+        expect(await redirectOf(() => admin.fetchAdminDirectory())).toBe("/explore")
+        expect(await redirectOf(() => admin.fetchVideoQueue())).toBe("/explore")
+    })
+
+    it("lists videos, folders with their workspace, and users for staff", async () => {
+        const { admin: staffAdmin, user } = await staff()
+        const f = await folder(user, "Trips")
+        await video(user, `${user.workspaceId}/trips/v1`, { folderID: f.id })
+        signIn(staffAdmin)
+
+        const { directory, actorRole } = await admin.fetchAdminDirectory()
+        expect(actorRole).toBe("ADMIN")
+        expect(directory.folders).toEqual([expect.objectContaining({ name: "Trips", videoCount: 1, ownerName: "user", workspaceName: "user's workspace" })])
+        expect(directory.videos).toEqual([expect.objectContaining({ folderName: "Trips", ownerName: "user" })])
+        expect(directory.users.map((item) => item.email)).toEqual(["admin@example.test", "root@example.test", "user@example.test"])
+    })
+
+    it("shows the processing queue in upload order with the running job", async () => {
+        const { admin: staffAdmin, user } = await staff()
+        const first = await video(user, "ws/q1", { isProcessing: true })
+        const second = await video(user, "ws/q2", { isProcessing: true })
+        await video(user, "ws/done")
+        state.queue = { running: true, currentId: first.id, stage: "720p" }
+        signIn(staffAdmin)
+
+        expect(await admin.fetchVideoQueue()).toEqual([
+            expect.objectContaining({ id: first.id, state: "running", position: 1, resolution: "720p" }),
+            expect.objectContaining({ id: second.id, state: "waiting", position: 2, resolution: null }),
+        ])
+    })
+})
+
+describe("usage statistics", () => {
+    it("adds up storage per video, folder and account", async () => {
+        const { admin: staffAdmin, user } = await staff()
+        const f = await folder(user, "Trips")
+        const a = await video(user, `${user.workspaceId}/trips/a`, { folderID: f.id, viewCount: 5 })
+        const b = await video(user, `${user.workspaceId}/b`, { viewCount: 9 })
+        writeBytes(`data/vod/${user.workspaceId}/trips/a/360p.mp4`, 100)
+        writeBytes(`data/json/${user.workspaceId}/trips/a.json`, 10)
+        writeBytes(`data/vod/${user.workspaceId}/b/360p.mp4`, 40)
+        await db.apiKey.create({ data: { userId: user.id, name: "k", prefix: "af_x", keyHash: "h1", useCount: 3 } })
+        signIn(staffAdmin)
+
+        const { stats } = await admin.fetchUsageStatistics()
+        expect(stats.videos.map((item) => [item.id, item.storageBytes])).toEqual([[b.id, 40], [a.id, 110]])
+        expect(stats.folders).toEqual([expect.objectContaining({ name: "Trips", storageBytes: 110, videoCount: 1 })])
+        expect(stats.accounts.find((item) => item.id === user.id)?.storageBytes).toBe(150)
+        expect(stats.apiKeys).toEqual([expect.objectContaining({ name: "k", useCount: 3, ownerName: "user" })])
+    })
+
+    it("shows signed-in users only their own videos, folders and keys", async () => {
+        const { user, admin: other } = await staff()
+        await folder(user, "Mine")
+        await video(user, "ws/mine")
+        await folder(other, "Theirs")
+        await video(other, "ws/theirs")
+        await db.apiKey.create({ data: { userId: user.id, name: "mine", prefix: "af_m", keyHash: "hm" } })
+        await db.apiKey.create({ data: { userId: other.id, name: "theirs", prefix: "af_t", keyHash: "ht" } })
+
+        expect(await ownUsage.fetchOwnUsageStatistics()).toBeNull()
+        signIn(await account("guest", "GUEST"))
+        expect(await ownUsage.fetchOwnUsageStatistics()).toBeNull()
+
+        signIn(user)
+        const stats = await ownUsage.fetchOwnUsageStatistics()
+        expect(stats?.videos.map((item) => item.title)).toEqual(["ws/mine"])
+        expect(stats?.folders.map((item) => item.name)).toEqual(["Mine"])
+        expect(stats?.apiKeys.map((item) => item.name)).toEqual(["mine"])
+        expect(stats?.accounts).toEqual([])
+    })
+})
+
+describe("account management", () => {
+    it("lets staff change roles within their ceiling", async () => {
+        const { admin: staffAdmin, user } = await staff()
+        signIn(user)
+        expect(await admin.updateUserRole(staffAdmin.id, "GUEST")).toEqual({ error: "Permission denied" })
+
+        signIn(staffAdmin)
+        expect(await admin.updateUserRole(user.id, "OWNER")).toEqual({ error: "Unknown role" })
+        expect(await admin.updateUserRole(user.id, "SUPER_ADMIN")).toEqual({ error: expect.stringContaining("up to your own role") })
+        expect(await admin.updateUserRole(user.id, "ADMIN")).toEqual({ ok: true, transferred: false })
+    })
+
+    it("lets only the super admin edit account details", async () => {
+        const { superAdmin, admin: staffAdmin, user } = await staff()
+        signIn(staffAdmin)
+        expect(await admin.updateUserProfile(user.id, "X", "x@example.test")).toEqual({ error: expect.stringContaining("Only the super admin") })
+
+        signIn(superAdmin)
+        expect(await admin.updateUserProfile(user.id, "", "x@example.test")).toEqual({ error: "Name must be 1 to 80 characters" })
+        vi.spyOn(console, "error").mockImplementationOnce(() => undefined)
+        expect(await admin.updateUserProfile(user.id, "X", "admin@example.test")).toEqual({ error: expect.stringContaining("already used") })
+        expect(await admin.updateUserProfile(user.id, " New Name ", "NEW@example.test")).toEqual({ ok: true })
+        expect(await db.user.findUniqueOrThrow({ where: { id: user.id } })).toMatchObject({ name: "New Name", email: "new@example.test" })
+    })
+
+    it("lets only the super admin disable API keys", async () => {
+        const { superAdmin, admin: staffAdmin, user } = await staff()
+        const key = await db.apiKey.create({ data: { userId: user.id, name: "k", prefix: "af_x", keyHash: "h" } })
+        signIn(staffAdmin)
+        expect(await admin.disableApiKey(key.id)).toEqual({ error: expect.stringContaining("Only the super admin") })
+
+        signIn(superAdmin)
+        expect(await admin.disableApiKey(key.id)).toEqual({ ok: true })
+        expect((await db.apiKey.findUniqueOrThrow({ where: { id: key.id } })).revokedAt).not.toBeNull()
+        expect(await admin.disableApiKey(key.id)).toEqual({ error: "That API key is already disabled" })
+    })
+})
+
+describe("video and folder management", () => {
+    it("lets only the super admin edit videos", async () => {
+        const { superAdmin, admin: staffAdmin, user } = await staff()
+        const v = await video(user, "ws/edit")
+        signIn(staffAdmin)
+        expect(await admin.updateAdminVideo(v.id, "New title", "", false)).toEqual({ error: expect.stringContaining("Only the super admin") })
+
+        signIn(superAdmin)
+        expect(await admin.updateAdminVideo(v.id, "x", "", false)).toEqual({ error: "Title must be 2 to 120 characters" })
+        expect(await admin.updateAdminVideo(9999, "New title", "", false)).toEqual({ error: "Video not found" })
+        expect(await admin.updateAdminVideo(v.id, " New title ", "  ", false)).toEqual({ ok: true })
+        expect(await db.video.findUniqueOrThrow({ where: { id: v.id } })).toMatchObject({ title: "New title", description: null, isPublic: false })
+    })
+
+    it("lets only the super admin delete videos, and removes their files", async () => {
+        const { superAdmin, admin: staffAdmin, user } = await staff()
+        const key = `${user.workspaceId}/gone`
+        const v = await video(user, key)
+        writeBytes(`data/vod/${key}/360p.mp4`, 1)
+        writeBytes(`data/json/${key}.json`, 1)
+
+        signIn(staffAdmin)
+        expect(await admin.deleteAdminVideo(v.id)).toEqual({ error: expect.stringContaining("Only the super admin") })
+        signIn(superAdmin)
+        expect(await admin.deleteAdminVideo(9999)).toEqual({ error: "Video not found" })
+        expect(await admin.deleteAdminVideo(v.id)).toEqual({ ok: true })
+        expect(await db.video.count()).toBe(0)
+        expect(existsSync(join(testDb.root, "data/vod", key))).toBe(false)
+        expect(existsSync(join(testDb.root, "data/json", `${key}.json`))).toBe(false)
+    })
+
+    it("renames folders without moving storage, keeping names unique per workspace", async () => {
+        const { superAdmin, admin: staffAdmin, user } = await staff()
+        const trips = await folder(user, "Trips")
+        await folder(user, "Work")
+        await folder(staffAdmin, "Holidays")
+
+        signIn(staffAdmin)
+        expect(await admin.updateAdminFolder(trips.id, "Renamed", true)).toEqual({ error: expect.stringContaining("Only the super admin") })
+
+        signIn(superAdmin)
+        expect(await admin.updateAdminFolder(trips.id, "  ", true)).toEqual({ error: expect.stringContaining("Enter a folder name") })
+        expect(await admin.updateAdminFolder(9999, "X", true)).toEqual({ error: "Folder not found" })
+        expect(await admin.updateAdminFolder(trips.id, "Work", true)).toEqual({ error: expect.stringContaining("already exists") })
+        expect(await admin.updateAdminFolder(trips.id, "Holidays", false)).toEqual({ ok: true })
+        expect(await db.folder.findUniqueOrThrow({ where: { id: trips.id } })).toMatchObject({ name: "Holidays", isPublic: false, path: trips.path })
+    })
+
+    it("lets only the super admin delete folders, moving their videos out", async () => {
+        const { superAdmin, admin: staffAdmin, user } = await staff()
+        const trips = await folder(user, "Trips", "trips-uuid")
+        const v = await video(user, `${user.workspaceId}/trips-uuid/v1`, { folderID: trips.id })
+
+        signIn(staffAdmin)
+        expect(await admin.deleteAdminFolder(trips.id)).toEqual({ error: expect.stringContaining("Only the super admin") })
+        signIn(superAdmin)
+        expect(await admin.deleteAdminFolder(trips.id)).toEqual({ ok: true })
+        expect(await db.folder.count({ where: { id: trips.id } })).toBe(0)
+        expect(await db.video.findUniqueOrThrow({ where: { id: v.id } })).toMatchObject({
+            folderID: null,
+            path: `/video/${user.workspaceId}/v1.json/master.m3u8`,
+        })
+    })
+})

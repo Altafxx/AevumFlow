@@ -29,7 +29,7 @@ export default function allowedRemotePattern(): RemotePattern[] {
                     protocol: url.protocol.replace(":", "") === "https" ? "https" : "http",
                     hostname: url.hostname,
                     port: url.port,
-                    pathname: url.pathname.charAt(-1) === "/" || url.pathname === "/" ? url.pathname + "**" : url.pathname + "/**"
+                    pathname: url.pathname.endsWith("/") ? url.pathname + "**" : url.pathname + "/**"
                 };
                 return pattern;
                 /* eslint-disable @typescript-eslint/no-unused-vars */
