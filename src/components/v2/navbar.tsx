@@ -2,13 +2,12 @@
 
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Upload, Compass, FolderIcon, Home, Shield, BarChart3 } from "lucide-react";
+import { Upload, Compass, Home } from "lucide-react";
 import { AuthStatus } from "@/components/auth-status";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { hasOwnStatistics, isStaffRole } from "@/lib/permission-map";
 import { fetchWorkspaceNav } from "@/app/action/workspace";
 import { WORKSPACE_CHANGED_EVENT, WorkspaceSwitcher } from "@/components/workspace-switcher";
 
@@ -16,7 +15,7 @@ type WorkspaceNav = Awaited<ReturnType<typeof fetchWorkspaceNav>>
 
 /** V2 of `src/components/navbar.tsx`. The original navbar is unchanged. */
 export default function NavbarV2() {
-    const { data, status } = useSession()
+    const { status } = useSession()
     const pathname = usePathname()
     const [nav, setNav] = useState<WorkspaceNav>(null)
     const signedIn = status === "authenticated"
@@ -39,8 +38,6 @@ export default function NavbarV2() {
             window.removeEventListener(WORKSPACE_CHANGED_EVENT, load)
         }
     }, [signedIn, pathname])
-    const canOpenAdmin = isStaffRole(data?.user?.role)
-    const canOpenOwnStats = hasOwnStatistics(data?.user?.role) && !canOpenAdmin
 
     return (
         <nav className="border-b bg-background/50 backdrop-blur-xl sticky top-0 z-50">
@@ -71,36 +68,6 @@ export default function NavbarV2() {
                                 <span className="hidden sm:inline">Explore</span>
                             </Link>
                         </Button>
-                        <Button asChild variant="ghost" size="sm">
-                            <Link href="/folders" className="flex items-center gap-2">
-                                <FolderIcon size={18} />
-                                <span className="hidden sm:inline">Folders</span>
-                            </Link>
-                        </Button>
-                        {canOpenAdmin && (
-                            <Button asChild variant="ghost" size="sm">
-                                <Link href="/admin" className="flex items-center gap-2">
-                                    <Shield size={18} />
-                                    <span className="hidden sm:inline">Admin</span>
-                                </Link>
-                            </Button>
-                        )}
-                        {canOpenAdmin && (
-                            <Button asChild variant="ghost" size="sm">
-                                <Link href="/admin/statistics" className="flex items-center gap-2">
-                                    <BarChart3 size={18} />
-                                    <span className="hidden sm:inline">Statistics</span>
-                                </Link>
-                            </Button>
-                        )}
-                        {canOpenOwnStats && (
-                            <Button asChild variant="ghost" size="sm">
-                                <Link href="/statistics" className="flex items-center gap-2">
-                                    <BarChart3 size={18} />
-                                    <span className="hidden sm:inline">Statistics</span>
-                                </Link>
-                            </Button>
-                        )}
                         {canUpload && (
                             <Button asChild size="sm">
                                 <Link href="/upload" className="flex items-center gap-2">

@@ -4,8 +4,8 @@ import { useSession } from "next-auth/react"
 import { Button } from "./ui/button"
 import { signOut } from "next-auth/react"
 import Link from "next/link"
-import { LogOut, LogIn, UserPlus, User, Loader2, KeyRound, Settings, BarChart3 } from "lucide-react"
-import { hasOwnStatistics } from "@/lib/permission-map"
+import { LogOut, LogIn, UserPlus, User, Loader2, KeyRound, Settings, BarChart3, FolderIcon, Shield } from "lucide-react"
+import { hasOwnStatistics, isStaffRole } from "@/lib/permission-map"
 import { useState, useRef, useEffect } from "react"
 
 export function AuthStatus() {
@@ -33,29 +33,67 @@ export function AuthStatus() {
   }
 
   if (status === "authenticated") {
+    const canOpenAdmin = isStaffRole(session.user?.role)
+    const canOpenOwnStats = hasOwnStatistics(session.user?.role)
+
     return (
       <div className="relative" ref={menuRef}>
         <Button
           variant="ghost"
           size="icon"
           className="rounded-full"
+          aria-label="Account menu"
           onClick={() => setIsOpen(!isOpen)}
         >
           <User size={18} />
         </Button>
 
         {isOpen && (
-          <div className="absolute right-0 mt-2 w-48 py-2 bg-background border rounded-md shadow-lg">
-            <div className="px-4 py-2 text-sm border-b">
+          <div className="absolute right-0 mt-2 w-52 py-1.5 bg-background border rounded-md shadow-lg">
+            <div className="px-4 py-2 text-sm font-medium truncate">
               {session.user?.name || session.user?.email}
             </div>
+
+            <div className="my-1 border-t" />
+            <div className="px-4 pt-1 pb-0.5 text-xs font-medium text-muted-foreground">
+              Workspace
+            </div>
+            <Button asChild variant="ghost" size="sm" className="w-full justify-start px-4">
+              <Link href="/folders" onClick={() => setIsOpen(false)}>
+                <FolderIcon size={18} />
+                <span className="ml-2">Folders</span>
+              </Link>
+            </Button>
+
+            {canOpenAdmin ? (
+              <>
+                <div className="my-1 border-t" />
+                <div className="px-4 pt-1 pb-0.5 text-xs font-medium text-muted-foreground">
+                  Admin
+                </div>
+                <Button asChild variant="ghost" size="sm" className="w-full justify-start px-4">
+                  <Link href="/admin" onClick={() => setIsOpen(false)}>
+                    <Shield size={18} />
+                    <span className="ml-2">Admin</span>
+                  </Link>
+                </Button>
+                <Button asChild variant="ghost" size="sm" className="w-full justify-start px-4">
+                  <Link href="/admin/statistics" onClick={() => setIsOpen(false)}>
+                    <BarChart3 size={18} />
+                    <span className="ml-2">Statistics</span>
+                  </Link>
+                </Button>
+              </>
+            ) : null}
+
+            <div className="my-1 border-t" />
             <Button asChild variant="ghost" size="sm" className="w-full justify-start px-4">
               <Link href="/settings" onClick={() => setIsOpen(false)}>
                 <Settings size={18} />
                 <span className="ml-2">Settings</span>
               </Link>
             </Button>
-            {hasOwnStatistics(session.user?.role) ? (
+            {canOpenOwnStats ? (
               <Button asChild variant="ghost" size="sm" className="w-full justify-start px-4">
                 <Link href="/statistics" onClick={() => setIsOpen(false)}>
                   <BarChart3 size={18} />
