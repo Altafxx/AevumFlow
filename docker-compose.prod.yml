@@ -74,6 +74,10 @@ services:
         - "host.docker.internal:host-gateway"
       networks:
         - aevumflow
+      depends_on:
+        minio:
+          condition: service_started
+          required: false
 
     minio:
       image: pgsty/silo:latest
