@@ -19,10 +19,11 @@ export async function fetchOwnUsageStatistics(): Promise<UsageStatistics | null>
         }),
         db.video.findMany({
             where: { ownerId: actor.id },
-            include: { folder: { select: { name: true } } },
+            include: { folder: { select: { name: true } }, workspace: { select: { name: true } } },
         }),
         db.folder.findMany({
             where: { ownerId: actor.id },
+            include: { workspace: { select: { name: true } } },
         }),
         db.apiKey.findMany({
             where: { userId: actor.id },
@@ -53,6 +54,7 @@ export async function fetchOwnUsageStatistics(): Promise<UsageStatistics | null>
             .map((video) => ({
                 id: video.id,
                 title: video.title,
+                workspaceName: video.workspace.name,
                 folderName: video.folder?.name ?? null,
                 ownerName: name,
                 viewCount: video.viewCount,
@@ -63,12 +65,14 @@ export async function fetchOwnUsageStatistics(): Promise<UsageStatistics | null>
             .map((folder) => ({
                 id: folder.id,
                 name: folder.name,
+                workspaceName: folder.workspace.name,
                 ownerName: name,
                 videoCount: folderVideoCount.get(folder.id) ?? 0,
                 storageBytes: folderStorage.get(folder.id) ?? 0,
             }))
             .sort((a, b) => b.storageBytes - a.storageBytes),
         accounts: [],
+        workspaces: [],
         apiKeys: apiKeys
             .map((key) => ({
                 id: key.id,

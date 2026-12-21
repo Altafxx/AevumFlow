@@ -1,5 +1,6 @@
 import { StatisticsPanelV1 } from "@/components/admin/v1/statistics-panel"
 import { fetchOwnUsageStatistics } from "@/lib/own-usage"
+import { availableStatisticsScopes } from "@/lib/statistics-scopes"
 import { redirect } from "next/navigation"
 
 export const dynamic = "force-dynamic"
@@ -9,8 +10,8 @@ export const metadata = {
 }
 
 export default async function OwnStatisticsPage() {
-    const stats = await fetchOwnUsageStatistics()
+    const [stats, scopes] = await Promise.all([fetchOwnUsageStatistics(), availableStatisticsScopes()])
     if (!stats) redirect("/explore")
 
-    return <StatisticsPanelV1 stats={stats} personal />
+    return <StatisticsPanelV1 stats={stats} scope="personal" scopes={scopes} />
 }

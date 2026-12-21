@@ -1,5 +1,6 @@
 import type { Role } from "@/lib/permission-map"
 import type { VideoVisibility } from "@/lib/video-visibility"
+import type { WorkspaceRole } from "@/lib/workspace-roles"
 
 export type AdminVideo = {
     id: number
@@ -67,6 +68,7 @@ export type AdminDirectory = {
 export type UsageVideo = {
     id: number
     title: string
+    workspaceName: string
     folderName: string | null
     ownerName: string | null
     viewCount: number
@@ -76,6 +78,7 @@ export type UsageVideo = {
 export type UsageFolder = {
     id: number
     name: string
+    workspaceName: string
     ownerName: string | null
     videoCount: number
     storageBytes: number
@@ -85,7 +88,20 @@ export type UsageAccount = {
     id: string
     name: string | null
     email: string | null
+    /** Set on workspace statistics, where accounts are that workspace's members. */
+    workspaceRole?: WorkspaceRole
     videoCount: number
+    storageBytes: number
+}
+
+export type UsageWorkspace = {
+    id: string
+    name: string
+    ownerName: string | null
+    memberCount: number
+    folderCount: number
+    videoCount: number
+    viewCount: number
     storageBytes: number
 }
 
@@ -93,5 +109,8 @@ export type UsageStatistics = {
     videos: UsageVideo[]
     folders: UsageFolder[]
     accounts: UsageAccount[]
+    workspaces: UsageWorkspace[]
     apiKeys: AdminApiKey[]
 }
+
+export type StatisticsScope = "personal" | "workspace" | "admin"

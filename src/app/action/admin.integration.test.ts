@@ -6,6 +6,15 @@ import { clearTables, createTestDatabase } from "@/test-utils/test-db"
 const state = vi.hoisted(() => ({
     session: null as null | { user: { id: string; email: string } },
     queue: { running: false, currentId: null as number | null, stage: null as string | null },
+    workspaceCookie: undefined as string | undefined,
+}))
+
+vi.mock("next/headers", () => ({
+    cookies: async () => ({
+        get: () => (state.workspaceCookie ? { value: state.workspaceCookie } : undefined),
+        set: () => undefined,
+        delete: () => undefined,
+    }),
 }))
 
 vi.mock("next-auth", () => ({ getServerSession: async () => state.session }))
@@ -25,6 +34,8 @@ let testDb: { root: string; cleanup: () => void }
 let db: Db
 let admin: typeof import("@/app/action/admin")
 let ownUsage: typeof import("@/lib/own-usage")
+let workspaceUsage: typeof import("@/lib/workspace-usage")
+let statisticsScopes: typeof import("@/lib/statistics-scopes")
 let workspaces: typeof import("@/lib/workspace")
 
 beforeAll(async () => {
@@ -33,6 +44,8 @@ beforeAll(async () => {
     db = (await import("@/lib/db-client")).db
     admin = await import("@/app/action/admin")
     ownUsage = await import("@/lib/own-usage")
+    workspaceUsage = await import("@/lib/workspace-usage")
+    statisticsScopes = await import("@/lib/statistics-scopes")
     workspaces = await import("@/lib/workspace")
 }, 120_000)
 
@@ -46,6 +59,7 @@ beforeEach(async () => {
     await clearTables(db)
     state.session = null
     state.queue = { running: false, currentId: null, stage: null }
+    state.workspaceCookie = undefined
 })
 
 async function account(id: string, role: Role) {
@@ -152,9 +166,58 @@ describe("usage statistics", () => {
 
         const { stats } = await admin.fetchUsageStatistics()
         expect(stats.videos.map((item) => [item.id, item.storageBytes])).toEqual([[b.id, 40], [a.id, 110]])
-        expect(stats.folders).toEqual([expect.objectContaining({ name: "Trips", storageBytes: 110, videoCount: 1 })])
+        expect(stats.videos.every((item) => item.workspaceName === "user's workspace")).toBe(true)
+        expect(stats.folders).toEqual([expect.objectContaining({ name: "Trips", workspaceName: "user's workspace", storageBytes: 110, videoCount: 1 })])
         expect(stats.accounts.find((item) => item.id === user.id)?.storageBytes).toBe(150)
         expect(stats.apiKeys).toEqual([expect.objectContaining({ name: "k", useCount: 3, ownerName: "user" })])
+        expect(stats.workspaces.find((item) => item.id === user.workspaceId)).toEqual(expect.objectContaining({
+            name: "user's workspace",
+            ownerName: "user",
+            memberCount: 1,
+            folderCount: 1,
+            videoCount: 2,
+            viewCount: 14,
+            storageBytes: 150,
+        }))
+        expect(stats.workspaces.find((item) => item.id === staffAdmin.workspaceId)).toEqual(expect.objectContaining({ videoCount: 0, storageBytes: 0 }))
+    })
+
+    it("shows a workspace's Owner and Admins every video, folder, and member in it", async () => {
+        const { user: owner, admin: other } = await staff()
+        const helper = await account("helper", "USER")
+        const viewer = await account("viewer", "USER")
+        await db.workspaceMember.createMany({
+            data: [
+                { workspaceId: owner.workspaceId, userId: helper.id, role: "ADMIN" },
+                { workspaceId: owner.workspaceId, userId: viewer.id, role: "VIEWER" },
+            ],
+        })
+        const f = await folder(owner, "Locked")
+        await video(owner, `${owner.workspaceId}/locked/a`, { folderID: f.id, visibility: "FOLDER", viewCount: 2 })
+        await video({ id: helper.id, workspaceId: owner.workspaceId }, `${owner.workspaceId}/b`, { visibility: "PRIVATE", viewCount: 4 })
+        await video(other, "elsewhere")
+        writeBytes(`data/vod/${owner.workspaceId}/locked/a/360p.mp4`, 70)
+
+        state.workspaceCookie = owner.workspaceId
+        signIn(viewer)
+        expect(await workspaceUsage.fetchWorkspaceUsageStatistics()).toBeNull()
+        expect(await statisticsScopes.availableStatisticsScopes()).toEqual(["personal"])
+
+        signIn(helper)
+        const usage = await workspaceUsage.fetchWorkspaceUsageStatistics()
+        expect(usage?.workspaceName).toBe("user's workspace")
+        expect(usage?.stats.videos.map((item) => item.title).sort()).toEqual([`${owner.workspaceId}/b`, `${owner.workspaceId}/locked/a`])
+        expect(usage?.stats.folders).toEqual([expect.objectContaining({ name: "Locked", storageBytes: 70, videoCount: 1 })])
+        expect(usage?.stats.accounts.map((item) => [item.name, item.workspaceRole, item.videoCount]).sort()).toEqual([
+            ["helper", "ADMIN", 1],
+            ["user", "OWNER", 1],
+            ["viewer", "VIEWER", 0],
+        ])
+        expect(usage?.stats.apiKeys).toEqual([])
+        expect(await statisticsScopes.availableStatisticsScopes()).toEqual(["personal", "workspace"])
+
+        signIn(other)
+        expect(await statisticsScopes.availableStatisticsScopes()).toEqual(["personal", "workspace", "admin"])
     })
 
     it("shows signed-in users only their own videos, folders and keys", async () => {
@@ -172,8 +235,9 @@ describe("usage statistics", () => {
 
         signIn(user)
         const stats = await ownUsage.fetchOwnUsageStatistics()
-        expect(stats?.videos.map((item) => item.title)).toEqual(["ws/mine"])
-        expect(stats?.folders.map((item) => item.name)).toEqual(["Mine"])
+        expect(stats?.videos.map((item) => [item.title, item.workspaceName])).toEqual([["ws/mine", "user's workspace"]])
+        expect(stats?.folders.map((item) => [item.name, item.workspaceName])).toEqual([["Mine", "user's workspace"]])
+        expect(stats?.workspaces).toEqual([])
         expect(stats?.apiKeys.map((item) => item.name)).toEqual(["mine"])
         expect(stats?.accounts).toEqual([])
     })

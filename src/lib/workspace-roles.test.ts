@@ -10,9 +10,15 @@ import {
 
 describe("workspaceRoleHas", () => {
     it("gives the owner every permission", () => {
-        for (const permission of ["CONTENT_CREATE", "CONTENT_MANAGE_ANY", "MEMBER_MANAGE", "INVITE_MANAGE", "WORKSPACE_RENAME", "WORKSPACE_DELETE"] as const) {
+        for (const permission of ["CONTENT_CREATE", "CONTENT_MANAGE_ANY", "MEMBER_MANAGE", "INVITE_MANAGE", "WORKSPACE_RENAME", "WORKSPACE_DELETE", "STATISTICS_VIEW"] as const) {
             expect(workspaceRoleHas("OWNER", permission)).toBe(true)
         }
+    })
+
+    it("shows workspace statistics to owners and admins only", () => {
+        expect(workspaceRoleHas("ADMIN", "STATISTICS_VIEW")).toBe(true)
+        expect(workspaceRoleHas("MEMBER", "STATISTICS_VIEW")).toBe(false)
+        expect(workspaceRoleHas("VIEWER", "STATISTICS_VIEW")).toBe(false)
     })
 
     it("lets admins manage content and people but not delete the workspace", () => {

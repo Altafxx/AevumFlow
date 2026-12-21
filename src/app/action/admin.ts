@@ -137,15 +137,17 @@ export async function fetchVideoQueue(): Promise<VideoQueueJob[]> {
 export async function fetchUsageStatistics(): Promise<{ stats: UsageStatistics; actorRole: Role }> {
     const actor = await requireStaff("/admin/statistics")
 
-    const [videos, folders, users, apiKeys] = await Promise.all([
+    const [videos, folders, users, workspaces, apiKeys] = await Promise.all([
         db.video.findMany({
             include: {
                 folder: { select: { name: true } },
+                workspace: { select: { name: true } },
                 owner: { select: { name: true, email: true } },
             },
         }),
         db.folder.findMany({
             include: {
+                workspace: { select: { name: true } },
                 owner: { select: { name: true, email: true } },
                 _count: { select: { Video: true } },
             },
@@ -156,6 +158,12 @@ export async function fetchUsageStatistics(): Promise<{ stats: UsageStatistics; 
                 name: true,
                 email: true,
                 _count: { select: { videos: true } },
+            },
+        }),
+        db.workspace.findMany({
+            include: {
+                owner: { select: { name: true, email: true } },
+                _count: { select: { members: true, folders: true, videos: true } },
             },
         }),
         db.apiKey.findMany({
@@ -175,6 +183,8 @@ export async function fetchUsageStatistics(): Promise<{ stats: UsageStatistics; 
     const storage = await videoStorageMap(videos.map((video) => ({ id: video.id, path: video.path })))
     const folderStorage = new Map<number, number>()
     const userStorage = new Map<string, number>()
+    const workspaceStorage = new Map<string, number>()
+    const workspaceViews = new Map<string, number>()
     for (const video of videos) {
         const bytes = storage.get(video.id) ?? 0
         if (video.folderID != null) {
@@ -183,6 +193,8 @@ export async function fetchUsageStatistics(): Promise<{ stats: UsageStatistics; 
         if (video.ownerId) {
             userStorage.set(video.ownerId, (userStorage.get(video.ownerId) ?? 0) + bytes)
         }
+        workspaceStorage.set(video.workspaceId, (workspaceStorage.get(video.workspaceId) ?? 0) + bytes)
+        workspaceViews.set(video.workspaceId, (workspaceViews.get(video.workspaceId) ?? 0) + video.viewCount)
     }
 
     const stats = {
@@ -190,6 +202,7 @@ export async function fetchUsageStatistics(): Promise<{ stats: UsageStatistics; 
             .map((video) => ({
                 id: video.id,
                 title: video.title,
+                workspaceName: video.workspace.name,
                 folderName: video.folder?.name ?? null,
                 ownerName: ownerLabel(video.owner),
                 viewCount: video.viewCount,
@@ -200,9 +213,22 @@ export async function fetchUsageStatistics(): Promise<{ stats: UsageStatistics; 
             .map((folder) => ({
                 id: folder.id,
                 name: folder.name,
+                workspaceName: folder.workspace.name,
                 ownerName: ownerLabel(folder.owner),
                 videoCount: folder._count.Video,
                 storageBytes: folderStorage.get(folder.id) ?? 0,
+            }))
+            .sort((a, b) => b.storageBytes - a.storageBytes),
+        workspaces: workspaces
+            .map((workspace) => ({
+                id: workspace.id,
+                name: workspace.name,
+                ownerName: ownerLabel(workspace.owner),
+                memberCount: workspace._count.members,
+                folderCount: workspace._count.folders,
+                videoCount: workspace._count.videos,
+                viewCount: workspaceViews.get(workspace.id) ?? 0,
+                storageBytes: workspaceStorage.get(workspace.id) ?? 0,
             }))
             .sort((a, b) => b.storageBytes - a.storageBytes),
         accounts: users

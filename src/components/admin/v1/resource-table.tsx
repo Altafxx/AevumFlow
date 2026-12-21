@@ -60,7 +60,7 @@ type ColumnMeta = {
     className?: string
 }
 
-type Column<Row> = {
+export type ResourceColumn<Row> = {
     id: string
     header: string
     className?: string
@@ -159,7 +159,7 @@ export function ResourceTableV1<Row extends Record<string, unknown>>({
     initialSorting = [],
 }: {
     rows: Row[]
-    columns: Column<Row>[]
+    columns: ResourceColumn<Row>[]
     empty: {
         title: string
         description: string

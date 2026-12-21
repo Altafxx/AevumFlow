@@ -78,7 +78,7 @@ export default function NavbarV2() {
                         )}
                         <div className="flex flex-row pl-4 border-l">
                             <ThemeToggle />
-                            <AuthStatus />
+                            <AuthStatus workspaceRole={nav?.current.role ?? null} />
                         </div>
                     </div>
                 </div>

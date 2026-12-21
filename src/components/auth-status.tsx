@@ -6,9 +6,10 @@ import { signOut } from "next-auth/react"
 import Link from "next/link"
 import { LogOut, LogIn, UserPlus, User, Loader2, KeyRound, Settings, BarChart3, FolderIcon, Shield } from "lucide-react"
 import { hasOwnStatistics, isStaffRole } from "@/lib/permission-map"
+import { workspaceRoleHas, type WorkspaceRole } from "@/lib/workspace-roles"
 import { useState, useRef, useEffect } from "react"
 
-export function AuthStatus() {
+export function AuthStatus({ workspaceRole = null }: { workspaceRole?: WorkspaceRole | null }) {
   const { data: session, status } = useSession()
   const [isOpen, setIsOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -35,6 +36,7 @@ export function AuthStatus() {
   if (status === "authenticated") {
     const canOpenAdmin = isStaffRole(session.user?.role)
     const canOpenOwnStats = hasOwnStatistics(session.user?.role)
+    const canOpenWorkspaceStats = workspaceRoleHas(workspaceRole, "STATISTICS_VIEW")
 
     return (
       <div className="relative" ref={menuRef}>
@@ -64,6 +66,14 @@ export function AuthStatus() {
                 <span className="ml-2">Folders</span>
               </Link>
             </Button>
+            {canOpenWorkspaceStats ? (
+              <Button asChild variant="ghost" size="sm" className="w-full justify-start px-4">
+                <Link href="/statistics/workspace" onClick={() => setIsOpen(false)}>
+                  <BarChart3 size={18} />
+                  <span className="ml-2">Statistics</span>
+                </Link>
+              </Button>
+            ) : null}
 
             {canOpenAdmin ? (
               <>
