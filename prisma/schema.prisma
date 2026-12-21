@@ -31,25 +31,85 @@ model Video {
   isPublic     Boolean        @default(true) // Public by default
   allowedUsers String? // JSON array of user IDs who can access this video
   ownerId      String? // User who uploaded/owns the video
+  workspaceId  String
   viewCount    Int            @default(0)
   createdAt    DateTime       @default(now())
   folder       Folder?        @relation(fields: [folderID], references: [id])
   owner        User?          @relation(fields: [ownerId], references: [id])
+  workspace    Workspace      @relation(fields: [workspaceId], references: [id])
   versions     VideoVersion[]
   playbackDedupes PlaybackDedupe[]
+
+  @@index([workspaceId])
 }
 
 model Folder {
-  id           Int      @id @default(autoincrement())
-  name         String   @unique
-  path         String   @unique
-  isPublic     Boolean  @default(true) // Public by default
+  id           Int       @id @default(autoincrement())
+  name         String
+  // Storage slug under data/vod and data/json, so it stays unique across workspaces.
+  path         String    @unique
+  isPublic     Boolean   @default(true) // Public by default
   allowedUsers String? // JSON array of user IDs who can access this folder
   ownerId      String? // User who created/owns the folder
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  owner        User?    @relation(fields: [ownerId], references: [id])
+  workspaceId  String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  owner        User?     @relation(fields: [ownerId], references: [id])
+  workspace    Workspace @relation(fields: [workspaceId], references: [id])
   Video        Video[]
+
+  @@unique([workspaceId, name])
+}
+
+enum WorkspaceRole {
+  OWNER
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
+model Workspace {
+  id        String            @id @default(cuid())
+  name      String
+  // The workspace's single super user. Their membership row has role OWNER.
+  ownerId   String
+  createdAt DateTime          @default(now())
+  owner     User              @relation("WorkspaceOwner", fields: [ownerId], references: [id])
+  members   WorkspaceMember[]
+  invites   WorkspaceInvite[]
+  folders   Folder[]
+  videos    Video[]
+
+  @@index([ownerId])
+}
+
+model WorkspaceMember {
+  workspaceId String
+  userId      String
+  role        WorkspaceRole
+  createdAt   DateTime      @default(now())
+  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([workspaceId, userId])
+  @@index([userId])
+}
+
+model WorkspaceInvite {
+  id          String        @id @default(cuid())
+  workspaceId String
+  tokenHash   String        @unique
+  // Set for an emailed invite, which only that address can accept once.
+  email       String?
+  role        WorkspaceRole
+  invitedById String?
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime      @default(now())
+  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
 }
 
 model Account {
@@ -118,6 +178,8 @@ model User {
   folders        Folder[] // Folders owned by this user
   apiKeys        ApiKey[]
   accountChangeChallenges AccountChangeChallenge[]
+  ownedWorkspaces Workspace[]      @relation("WorkspaceOwner")
+  workspaces      WorkspaceMember[]
 }
 
 model AccountChangeChallenge {

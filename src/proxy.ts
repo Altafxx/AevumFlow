@@ -39,6 +39,8 @@ export const config = {
         '/settings/:path*',
         '/statistics',
         '/statistics/:path*',
+        '/workspace',
+        '/workspace/:path*',
         '/login',
         '/register',
         '/forgot-password',

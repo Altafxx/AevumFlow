@@ -4,6 +4,7 @@ import { db } from "@/lib/db-client"
 import { normalizeEmail } from "@/lib/email-verification"
 import { isHomeHoverPreview, type HomeHoverPreview } from "@/lib/hover-preview"
 import { hasSuperAdmin } from "@/lib/setup"
+import { personalWorkspaceName } from "@/lib/workspace"
 import { composeSmtpSettings, deliverMail, mailErrorMessage } from "@/lib/smtp"
 import { hash } from "bcrypt"
 
@@ -137,13 +138,20 @@ export async function createInitialAdmin(input: {
                 throw new Error("An admin account already exists")
             }
 
-            await tx.user.create({
+            const created = await tx.user.create({
                 data: {
                     email: normalizedEmail,
                     name,
                     hashedPassword,
                     role: "SUPER_ADMIN",
                     emailVerified: new Date(),
+                },
+            })
+            await tx.workspace.create({
+                data: {
+                    name: personalWorkspaceName(created),
+                    ownerId: created.id,
+                    members: { create: { userId: created.id, role: "OWNER" } },
                 },
             })
 

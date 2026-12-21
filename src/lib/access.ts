@@ -1,6 +1,6 @@
 import { authOptions } from "@/lib/auth-options"
 import { db } from "@/lib/db-client"
-import { isStaffRole, roleHasPermission, type Permission, type Role } from "@/lib/permission-map"
+import { roleHasPermission, type Permission, type Role } from "@/lib/permission-map"
 import { getServerSession } from "next-auth"
 
 export type Actor = {
@@ -38,10 +38,4 @@ export async function requirePermission(permission: Permission) {
     const actor = await getActor()
     const allowed = actor.id != null && roleHasPermission(actor.role, permission)
     return { actor, allowed }
-}
-
-export function canManageOwned(actor: Actor, ownerId: string | null, permission: Permission) {
-    if (!roleHasPermission(actor.role, permission)) return false
-    if (isStaffRole(actor.role)) return true
-    return actor.id != null && actor.id === ownerId
 }

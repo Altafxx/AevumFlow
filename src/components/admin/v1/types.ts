@@ -21,6 +21,7 @@ export type AdminFolder = {
     createdAt: string
     videoCount: number
     ownerName: string | null
+    workspaceName: string
 }
 
 export type AdminUser = {

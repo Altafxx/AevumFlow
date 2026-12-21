@@ -2,11 +2,11 @@ import { HomeProcessingRefresh } from "@/components/home-processing-refresh";
 import { HomeVideoCard } from "@/components/home-video-card";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import { fetchPublicVideos, fetchUserVideos } from "../../action/video";
+import { fetchVideos } from "../../action/video";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { Upload } from "lucide-react";
-import { roleHasPermission } from "@/lib/permission-map";
+import { fetchWorkspaceNav } from "@/app/action/workspace";
 import { getSiteSettings } from "@/lib/site-settings";
 import { placeholderThumbnailUrl } from "@/lib/placeholder-thumbnail-path";
 import { hoverMediaAvailable } from "@/lib/video-preview-files";
@@ -20,10 +20,11 @@ function awaitingThumbnail(video: { thumbnail: string | null; createdAt: Date })
 
 export default async function ExplorePage() {
   const session = await getServerSession(authOptions);
-  const canUpload = roleHasPermission(session?.user?.role, "VIDEO_CREATE");
+  const nav = session?.user?.id ? await fetchWorkspaceNav() : null;
+  const canUpload = nav?.canUpload ?? false;
 
   const [videos, settings] = await Promise.all([
-    session?.user?.id ? fetchUserVideos(session.user.id) : fetchPublicVideos(),
+    fetchVideos(),
     getSiteSettings(),
   ]);
   const previews = await Promise.all(videos.map((video) => hoverMediaAvailable(video.path)));

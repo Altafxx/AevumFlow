@@ -26,6 +26,14 @@ export function FoldersTableV1({ folders, canManage }: { folders: AdminFolder[];
                     cell: (folder) => <span className="font-medium">{folder.name}</span>,
                 },
                 {
+                    id: "workspace",
+                    header: "Workspace",
+                    sortValue: (folder) => folder.workspaceName,
+                    cell: (folder) => (
+                        <span className="block max-w-48 truncate">{folder.workspaceName}</span>
+                    ),
+                },
+                {
                     id: "path",
                     header: "Path",
                     sortValue: (folder) => folder.path,

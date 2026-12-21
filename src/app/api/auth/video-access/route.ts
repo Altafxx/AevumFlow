@@ -137,6 +137,7 @@ export async function GET(request: NextRequest) {
                 isPublic: true,
                 ownerId: true,
                 allowedUsers: true,
+                workspaceId: true,
                 folder: {
                     select: {
                         isPublic: true,
@@ -152,7 +153,14 @@ export async function GET(request: NextRequest) {
         }
 
         const viewerRole = watchRole(viewer.role)
-        if (!canWatchVideo({ id: viewer.userId, role: viewerRole }, video)) {
+        const member = viewer.userId
+            ? await db.workspaceMember.findUnique({
+                where: { workspaceId_userId: { workspaceId: video.workspaceId, userId: viewer.userId } },
+                select: { userId: true },
+            })
+            : null
+        const workspaceIds = member ? [video.workspaceId] : []
+        if (!canWatchVideo({ id: viewer.userId, role: viewerRole, workspaceIds }, video)) {
             return denied(viewer)
         }
 

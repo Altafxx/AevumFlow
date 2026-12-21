@@ -20,10 +20,9 @@ import { useRouter } from 'next/navigation'
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { useSession } from "next-auth/react";
 import { ensurePlaceholderThumbnail } from "@/lib/draw-placeholder-thumbnail";
 import { beginActiveUpload, hasActiveUpload, subscribeActiveUploads } from "@/lib/active-upload";
-import { roleHasPermission } from "@/lib/permission-map";
+import { fetchWorkspaceNav } from "@/app/action/workspace";
 
 interface Folder {
     id: number;
@@ -42,10 +41,19 @@ export default function Upload() {
     const [allowedUsers, setAllowedUsers] = useState<string[]>([]);
     const [newUser, setNewUser] = useState<string>("");
     const router = useRouter();
-    const { data: session, status } = useSession();
-    const canUpload = roleHasPermission(session?.user?.role, "VIDEO_CREATE");
+    const [access, setAccess] = useState<{ canUpload: boolean; canCreateFolder: boolean; workspaceName: string | null } | null>(null);
 
     useEffect(() => subscribeActiveUploads(setIsUploading), []);
+
+    useEffect(() => {
+        fetchWorkspaceNav()
+            .then((nav) => setAccess({
+                canUpload: nav?.canUpload ?? false,
+                canCreateFolder: nav?.canCreateFolder ?? false,
+                workspaceName: nav?.current.name ?? null,
+            }))
+            .catch(() => setAccess({ canUpload: false, canCreateFolder: false, workspaceName: null }));
+    }, []);
 
     const form = useForm<z.input<typeof uploadFormSchema>, unknown, z.output<typeof uploadFormSchema>>({
         resolver: zodResolver(uploadFormSchema),
@@ -163,7 +171,7 @@ export default function Upload() {
         }
     };
 
-    if (status === "loading") {
+    if (!access) {
         return (
             <main className="flex min-h-screen items-center justify-center py-24">
                 <LoaderPinwheel className="animate-spin text-muted-foreground" />
@@ -171,10 +179,14 @@ export default function Upload() {
         )
     }
 
-    if (!canUpload) {
+    if (!access.canUpload) {
         return (
             <main className="flex min-h-screen items-center justify-center py-24">
-                <p className="text-muted-foreground">You can view videos, but you cannot upload them.</p>
+                <p className="text-muted-foreground">
+                    {access.workspaceName
+                        ? `You can view videos in ${access.workspaceName}, but you cannot upload to it.`
+                        : "You can view videos, but you cannot upload them."}
+                </p>
             </main>
         )
     }
@@ -187,7 +199,9 @@ export default function Upload() {
                         <UploadIcon size={32} className="text-primary" />
                     </div>
                     <h1 className="text-3xl font-bold">Upload Video</h1>
-                    <p className="text-muted-foreground">Share your video with the world. Add details to help people discover your content.</p>
+                    <p className="text-muted-foreground">
+                        {access.workspaceName ? `Uploading to ${access.workspaceName}. ` : ""}Add details to help people discover your content.
+                    </p>
                 </div>
 
                 <div className="bg-card/50 backdrop-blur-xs border rounded-lg p-6">

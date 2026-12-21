@@ -10,6 +10,7 @@ import {
     normalizeEmail,
 } from "@/lib/email-verification"
 import { getSiteSettings } from "@/lib/site-settings"
+import { createPersonalWorkspace } from "@/lib/workspace"
 import { smtpConfigurationError } from "@/lib/smtp"
 import { registerSchema } from "@/lib/schemas/account"
 import { zodError } from "@/lib/schemas/result"
@@ -37,8 +38,9 @@ export async function registerUser(email: string, name: string, password: string
     }
 
     if (!settings.requireEmailVerification) {
+        let createdId: string
         try {
-            await db.user.create({
+            const user = await db.user.create({
                 data: {
                     email: normalizedEmail,
                     name: normalizedName,
@@ -46,6 +48,7 @@ export async function registerUser(email: string, name: string, password: string
                     emailVerified: new Date(),
                 },
             })
+            createdId = user.id
         } catch (error) {
             if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
                 return { error: "Email already exists" }
@@ -55,6 +58,9 @@ export async function registerUser(email: string, name: string, password: string
             return { error: "Could not create the account" }
         }
 
+        await createPersonalWorkspace(createdId).catch((error) => {
+            console.error("workspace creation failed:", error instanceof Error ? error.message : error)
+        })
         return { status: "created" as const }
     }
 
@@ -106,6 +112,9 @@ export async function registerUser(email: string, name: string, password: string
         return { error: SEND_FAILURE }
     }
 
+    await createPersonalWorkspace(userId).catch((error) => {
+        console.error("workspace creation failed:", error instanceof Error ? error.message : error)
+    })
     return { status: "pending" as const, email: normalizedEmail }
 }
 

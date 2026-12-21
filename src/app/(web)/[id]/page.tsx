@@ -11,7 +11,8 @@ import { Clock, FolderIcon, Loader2 } from "lucide-react";
 // import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import Image from "next/image";
-import { canManageOwned, getActor } from "@/lib/access";
+import { getActor } from "@/lib/access";
+import { canManageWorkspaceItem, workspaceRoleFor } from "@/lib/workspace";
 import { VideoManage } from "@/components/video-manage";
 import { PlaybackUrl } from "@/components/playback-url";
 import { createPlaybackToken } from "@/lib/playback-token";
@@ -64,8 +65,9 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
 
     if (!video) notFound()
 
-    const canUpdate = canManageOwned(actor, video.ownerId, "VIDEO_UPDATE")
-    const canDelete = canManageOwned(actor, video.ownerId, "VIDEO_DELETE")
+    const workspaceRole = await workspaceRoleFor(actor.id, video.workspaceId)
+    const canUpdate = canManageWorkspaceItem(actor, video, workspaceRole, "VIDEO_UPDATE")
+    const canDelete = canManageWorkspaceItem(actor, video, workspaceRole, "VIDEO_DELETE")
 
     // Sort versions by resolution
     const sortedVersions = [...(video.versions || [])].sort(

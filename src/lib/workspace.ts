@@ -1,0 +1,190 @@
+import { cookies } from "next/headers"
+import { rm } from "fs/promises"
+import { join } from "path"
+import { db } from "@/lib/db-client"
+import type { Actor } from "@/lib/access"
+import { removeStoredVideo } from "@/lib/folder-release"
+import { minioClient } from "@/lib/minio-client"
+import { isStaffRole, roleHasPermission, type Permission } from "@/lib/permission-map"
+import { workspaceRoleHas, type WorkspaceRole } from "@/lib/workspace-roles"
+
+export const WORKSPACE_COOKIE = "aevumflow-workspace"
+
+export type WorkspaceSummary = {
+    id: string
+    name: string
+    ownerId: string
+    role: WorkspaceRole
+}
+
+export type WorkspaceContext = {
+    current: WorkspaceSummary
+    workspaces: WorkspaceSummary[]
+}
+
+export function personalWorkspaceName(user: { name?: string | null; email?: string | null }) {
+    const label = user.name?.trim() || user.email?.trim().split("@")[0] || "My"
+    return `${label}'s workspace`
+}
+
+export async function createPersonalWorkspace(userId: string) {
+    const user = await db.user.findUnique({ where: { id: userId }, select: { name: true, email: true } })
+    if (!user) return null
+    const workspace = await db.workspace.create({
+        data: {
+            name: personalWorkspaceName(user),
+            ownerId: userId,
+            members: { create: { userId, role: "OWNER" } },
+        },
+        select: { id: true },
+    })
+    return workspace.id
+}
+
+async function listWorkspaces(userId: string): Promise<WorkspaceSummary[]> {
+    const memberships = await db.workspaceMember.findMany({
+        where: { userId },
+        orderBy: { createdAt: "asc" },
+        select: { role: true, workspace: { select: { id: true, name: true, ownerId: true } } },
+    })
+    return memberships.map((membership) => ({ ...membership.workspace, role: membership.role }))
+}
+
+/** Every account owns one personal workspace; a fresh one replaces it after the owner deletes it. */
+export async function getWorkspaceContext(actor: Actor): Promise<WorkspaceContext | null> {
+    if (!actor.id) return null
+    const actorId = actor.id
+
+    let workspaces = await listWorkspaces(actorId)
+    if (!workspaces.some((workspace) => workspace.ownerId === actorId)) {
+        await createPersonalWorkspace(actorId)
+        workspaces = await listWorkspaces(actorId)
+        if (workspaces.length === 0) return null
+    }
+
+    const selected = (await cookies()).get(WORKSPACE_COOKIE)?.value
+    const current = workspaces.find((workspace) => workspace.id === selected)
+        ?? workspaces.find((workspace) => workspace.ownerId === actorId)
+        ?? workspaces[0]
+    return { current, workspaces }
+}
+
+export async function setCurrentWorkspaceCookie(workspaceId: string) {
+    ;(await cookies()).set(WORKSPACE_COOKIE, workspaceId, {
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        secure: process.env.NODE_ENV === "production" && (process.env.NEXTAUTH_URL ?? "").startsWith("https://"),
+        maxAge: 60 * 60 * 24 * 365,
+    })
+}
+
+export async function clearCurrentWorkspaceCookie() {
+    ;(await cookies()).delete(WORKSPACE_COOKIE)
+}
+
+export async function memberWorkspaceIds(userId: string | null) {
+    if (!userId) return []
+    const memberships = await db.workspaceMember.findMany({ where: { userId }, select: { workspaceId: true } })
+    return memberships.map((membership) => membership.workspaceId)
+}
+
+export async function workspaceRoleFor(userId: string | null, workspaceId: string): Promise<WorkspaceRole | null> {
+    if (!userId) return null
+    const membership = await db.workspaceMember.findUnique({
+        where: { workspaceId_userId: { workspaceId, userId } },
+        select: { role: true },
+    })
+    return membership?.role ?? null
+}
+
+/** Creating content needs both the account's platform role and a contributing workspace role. */
+export function canCreateInWorkspace(actor: Actor, role: WorkspaceRole | null, permission: Permission) {
+    return actor.id != null && roleHasPermission(actor.role, permission) && workspaceRoleHas(role, "CONTENT_CREATE")
+}
+
+/**
+ * Uploaders keep control of their own items. Workspace owners and admins manage everything in the
+ * workspace, and platform staff keep their site-wide override.
+ */
+export function canManageWorkspaceItem(
+    actor: Actor,
+    item: { ownerId: string | null },
+    role: WorkspaceRole | null,
+    permission: Permission,
+) {
+    if (!actor.id || !roleHasPermission(actor.role, permission)) return false
+    if (isStaffRole(actor.role)) return true
+    if (item.ownerId === actor.id) return true
+    return workspaceRoleHas(role, "CONTENT_MANAGE_ANY")
+}
+
+export async function canManageItem(
+    actor: Actor,
+    item: { ownerId: string | null; workspaceId: string },
+    permission: Permission,
+) {
+    const role = await workspaceRoleFor(actor.id, item.workspaceId)
+    return canManageWorkspaceItem(actor, item, role, permission)
+}
+
+function slugBase(name: string) {
+    return name.trim().replaceAll(" ", "-").toLowerCase()
+}
+
+/** Folder storage slugs share data/vod and data/json, so they stay unique across workspaces. */
+export async function uniqueFolderPath(name: string, excludeFolderId?: number) {
+    const base = slugBase(name)
+    if (!base || base.includes("/") || base.includes("..")) return null
+    for (let attempt = 1; attempt < 1000; attempt += 1) {
+        const path = `/${attempt === 1 ? base : `${base}-${attempt}`}`
+        const taken = await db.folder.findFirst({
+            where: { path, ...(excludeFolderId ? { id: { not: excludeFolderId } } : {}) },
+            select: { id: true },
+        })
+        if (!taken) return path
+    }
+    return null
+}
+
+export async function deleteWorkspaceAndContent(workspaceId: string): Promise<{ error: string } | { ok: true; videoIds: number[] }> {
+    const workspace = await db.workspace.findUnique({
+        where: { id: workspaceId },
+        select: {
+            videos: { select: { id: true, path: true, thumbnail: true, isProcessing: true } },
+            folders: { select: { path: true } },
+        },
+    })
+    if (!workspace) return { error: "Workspace not found" }
+    if (workspace.videos.some((video) => video.isProcessing)) {
+        return { error: "Wait for videos in this workspace to finish processing, then try again" }
+    }
+
+    const videoIds = workspace.videos.map((video) => video.id)
+    try {
+        await db.$transaction(async (tx) => {
+            await tx.videoVersion.deleteMany({ where: { videoId: { in: videoIds } } })
+            await tx.video.deleteMany({ where: { workspaceId } })
+            await tx.folder.deleteMany({ where: { workspaceId } })
+            await tx.workspace.delete({ where: { id: workspaceId } })
+        })
+    } catch (error) {
+        console.error("Could not delete workspace", error)
+        return { error: "Could not delete the workspace" }
+    }
+
+    for (const video of workspace.videos) {
+        await removeStoredVideo(video.path)
+        const thumbnailKey = video.thumbnail?.replace(/^\/thumbnails\//, "")
+        if (thumbnailKey && !thumbnailKey.includes("..")) {
+            await minioClient.removeObject("thumbnails", `${thumbnailKey}.webp`).catch(() => undefined)
+        }
+    }
+    for (const folder of workspace.folders) {
+        const slug = folder.path.replace(/^\//, "")
+        if (!slug || slug.includes("/") || slug.includes("..")) continue
+        await rm(join(process.cwd(), "data", "vod", slug), { recursive: true, force: true }).catch(() => undefined)
+        await rm(join(process.cwd(), "data", "json", slug), { recursive: true, force: true }).catch(() => undefined)
+    }
+    return { ok: true, videoIds }
+}

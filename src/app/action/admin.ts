@@ -11,6 +11,7 @@ import { db } from "@/lib/db-client"
 import { isStaffRole, isSuperAdminRole, type Role } from "@/lib/permission-map"
 import { deleteFolderAndReleaseVideos, removeStoredVideo } from "@/lib/folder-release"
 import { changeUserRole, parseRole } from "@/lib/role-change"
+import { uniqueFolderPath } from "@/lib/workspace"
 import { videoStorageMap } from "@/lib/storage-usage"
 import { accountProfileSchema } from "@/lib/schemas/account"
 import { zodError } from "@/lib/schemas/result"
@@ -52,6 +53,7 @@ export async function fetchAdminDirectory(): Promise<{ directory: AdminDirectory
             orderBy: { createdAt: "desc" },
             include: {
                 owner: { select: { name: true, email: true } },
+                workspace: { select: { name: true } },
                 _count: { select: { Video: true } },
             },
         }),
@@ -91,6 +93,7 @@ export async function fetchAdminDirectory(): Promise<{ directory: AdminDirectory
             createdAt: folder.createdAt.toISOString(),
             videoCount: folder._count.Video,
             ownerName: ownerLabel(folder.owner),
+            workspaceName: folder.workspace.name,
         })),
         users: users.map((user) => ({
             id: user.id,
@@ -344,26 +347,25 @@ export async function updateAdminFolder(folderId: number, name: string, isPublic
     const folder = await db.folder.findUnique({ where: { id: folderId } })
     if (!folder) return { error: "Folder not found" }
 
-    const nextPath = `/${nextSlug}`
+    const clash = await db.folder.findFirst({
+        where: { id: { not: folderId }, workspaceId: folder.workspaceId, name: nextName },
+        select: { id: true },
+    })
+    if (clash) return { error: "A folder with that name already exists in its workspace" }
+
+    const nextPath = await uniqueFolderPath(nextSlug, folderId)
+    if (!nextPath) return { error: "Could not find a free folder path" }
+    const storageSlug = nextPath.replace(/^\//, "")
     const oldSlug = folder.path.replace(/^\//, "")
     const pathChanged = nextPath !== folder.path
     if (pathChanged && (oldSlug.length === 0 || oldSlug.includes("/") || oldSlug.includes(".."))) {
         return { error: "This folder path cannot be renamed" }
     }
 
-    const clash = await db.folder.findFirst({
-        where: {
-            id: { not: folderId },
-            OR: [{ name: nextName }, { path: nextPath }],
-        },
-        select: { id: true },
-    })
-    if (clash) return { error: "A folder with that name already exists" }
-
     const vodFrom = join(process.cwd(), "data", "vod", oldSlug)
-    const vodTo = join(process.cwd(), "data", "vod", nextSlug)
+    const vodTo = join(process.cwd(), "data", "vod", storageSlug)
     const jsonFrom = join(process.cwd(), "data", "json", oldSlug)
-    const jsonTo = join(process.cwd(), "data", "json", nextSlug)
+    const jsonTo = join(process.cwd(), "data", "json", storageSlug)
     let movedVod = false
     let movedJson = false
 
@@ -381,7 +383,7 @@ export async function updateAdminFolder(folderId: number, name: string, isPublic
         }
         movedJson = json === "moved"
         try {
-            await rewriteManifests(movedJson ? jsonTo : jsonFrom, oldSlug, nextSlug)
+            await rewriteManifests(movedJson ? jsonTo : jsonFrom, oldSlug, storageSlug)
         } catch (error) {
             if (movedVod) await rename(vodTo, vodFrom).catch(() => undefined)
             if (movedJson) await rename(jsonTo, jsonFrom).catch(() => undefined)
@@ -400,7 +402,7 @@ export async function updateAdminFolder(folderId: number, name: string, isPublic
                 for (const video of videos) {
                     await tx.video.update({
                         where: { id: video.id },
-                        data: { path: video.path.split(`/video/${oldSlug}/`).join(`/video/${nextSlug}/`) },
+                        data: { path: video.path.split(`/video/${oldSlug}/`).join(`/video/${storageSlug}/`) },
                     })
                 }
             }
@@ -412,7 +414,7 @@ export async function updateAdminFolder(folderId: number, name: string, isPublic
     } catch (error) {
         if (movedVod) await rename(vodTo, vodFrom).catch(() => undefined)
         if (movedJson) await rename(jsonTo, jsonFrom).catch(() => undefined)
-        if (movedJson) await rewriteManifests(jsonFrom, nextSlug, oldSlug).catch(() => undefined)
+        if (movedJson) await rewriteManifests(jsonFrom, storageSlug, oldSlug).catch(() => undefined)
         console.error("Could not update folder", error)
         return { error: "Could not update the folder" }
     }

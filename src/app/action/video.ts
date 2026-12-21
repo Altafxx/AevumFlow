@@ -3,11 +3,13 @@
 import { db } from "@/lib/db-client";
 import { Prisma } from "@/generated/prisma/client";
 import { randomUUID } from "crypto";
-import { mkdir, rm, writeFile } from "fs/promises";
+import { mkdir, writeFile } from "fs/promises";
 import { revalidatePath } from "next/cache";
 import path, { join } from "path";
 import { initializeMinio } from "./minio";
-import { canManageOwned, getActor, requirePermission } from "@/lib/access";
+import { getActor } from "@/lib/access";
+import { removeStoredVideo } from "@/lib/folder-release";
+import { canCreateInWorkspace, canManageItem, getWorkspaceContext, memberWorkspaceIds } from "@/lib/workspace";
 import { resumeVideoQueue } from "@/lib/video-queue";
 import { roleHasPermission } from "@/lib/permission-map";
 import { zodError } from "@/lib/schemas/result";
@@ -17,7 +19,7 @@ import { canWatchVideo } from "@/lib/watch-access";
 export async function fetchVideos() {
     const actor = await getActor()
     if (!actor.id) return fetchPublicVideos()
-    return fetchUserVideos(actor.id)
+    return fetchUserVideos()
 }
 
 export async function fetchPublicVideos() {
@@ -42,13 +44,16 @@ export async function fetchPublicVideos() {
     })
 }
 
-export async function fetchUserVideos(userId: string) {
+export async function fetchUserVideos() {
     const actor = await getActor()
-    if (!roleHasPermission(actor.role, "VIDEO_READ")) return []
+    if (!actor.id || !roleHasPermission(actor.role, "VIDEO_READ")) return []
+    const userId = actor.id
+    const context = await getWorkspaceContext(actor)
 
     return await db.video.findMany({
         where: {
             OR: [
+                ...(context ? [{ workspaceId: context.current.id }] : []),
                 { ownerId: userId },
                 { isPublic: true },
                 {
@@ -75,12 +80,14 @@ export async function fetchHomeVideoStatuses(ids: number[]) {
     const unique = [...new Set(ids.filter((id) => Number.isInteger(id) && id > 0))].slice(0, 50)
     if (unique.length === 0) return []
 
+    const workspaceIds = await memberWorkspaceIds(actor.id)
     const videos = await db.video.findMany({
         where: {
             id: { in: unique },
             ...(actor.id
                 ? {
                     OR: [
+                        { workspaceId: { in: workspaceIds } },
                         { ownerId: actor.id },
                         { isPublic: true },
                         { allowedUsers: { contains: actor.id } },
@@ -126,7 +133,8 @@ export async function fetchVideoByIDWithAuth(id: number, userId?: string) {
     if (!video) return null;
 
     const viewerId = actor.id ?? userId ?? null
-    if (!canWatchVideo({ id: viewerId, role: actor.role }, video)) return null
+    const workspaceIds = await memberWorkspaceIds(actor.id)
+    if (!canWatchVideo({ id: viewerId, role: actor.role, workspaceIds }, video)) return null
     return video
 }
 
@@ -138,7 +146,7 @@ export async function updateVideoDetails(videoId: number, title: string, descrip
 
     const actor = await getActor()
     const video = await db.video.findUnique({ where: { id: videoId } })
-    if (!video || !canManageOwned(actor, video.ownerId, "VIDEO_UPDATE")) {
+    if (!video || !(await canManageItem(actor, video, "VIDEO_UPDATE"))) {
         return Error('Permission denied')
     }
 
@@ -158,18 +166,13 @@ export async function updateVideoDetails(videoId: number, title: string, descrip
 export async function deleteVideo(videoId: number) {
     const actor = await getActor()
     const video = await db.video.findUnique({ where: { id: videoId } })
-    if (!video || !canManageOwned(actor, video.ownerId, "VIDEO_DELETE")) {
+    if (!video || !(await canManageItem(actor, video, "VIDEO_DELETE"))) {
         return Error('Permission denied')
     }
 
     await db.videoVersion.deleteMany({ where: { videoId } })
     await db.video.delete({ where: { id: videoId } })
-
-    const stored = video.path.match(/^\/video\/(.+)\.json\/master\.m3u8$/)
-    if (stored?.[1]) {
-        await rm(join(process.cwd(), "data", "vod", stored[1]), { recursive: true, force: true }).catch(() => undefined)
-        await rm(join(process.cwd(), "data", "json", `${stored[1]}.json`), { force: true }).catch(() => undefined)
-    }
+    await removeStoredVideo(video.path)
 
     revalidatePath('/explore')
     revalidatePath(`/${videoId}`)
@@ -188,7 +191,7 @@ export async function updateVideoPermissions(videoId: number, isPublic: boolean,
         where: { id: videoId }
     });
 
-    if (!video || !canManageOwned(actor, video.ownerId, "VIDEO_UPDATE")) {
+    if (!video || !(await canManageItem(actor, video, "VIDEO_UPDATE"))) {
         return Error('Permission denied');
     }
 
@@ -216,9 +219,13 @@ export async function uploadVideo(title: string, file: File, description?: strin
     title = details.data.title
     description = details.data.description
 
-    const { actor, allowed } = await requirePermission("VIDEO_CREATE")
-    if (!allowed) return Error('You do not have permission to upload videos')
+    const actor = await getActor()
+    const context = await getWorkspaceContext(actor)
+    if (!context || !canCreateInWorkspace(actor, context.current.role, "VIDEO_CREATE")) {
+        return Error('You do not have permission to upload videos in this workspace')
+    }
     const ownerId = actor.id;
+    const workspaceId = context.current.id;
 
     await initializeMinio();
 
@@ -227,8 +234,9 @@ export async function uploadVideo(title: string, file: File, description?: strin
 
     // Get folder information if folderID is provided
     const folder = folderID
-        ? await db.folder.findUnique({ where: { id: +folderID } })
+        ? await db.folder.findFirst({ where: { id: +folderID, workspaceId } })
         : null;
+    if (folderID && !folder) return Error('That folder is not in this workspace')
 
     // Get folder path
     const folderPath = folder ? folder.path.replace(/^\//, '') : ''; // Remove leading slash
@@ -270,6 +278,7 @@ export async function uploadVideo(title: string, file: File, description?: strin
             filename: file.name,
             path: `/video/${folderPath ? folderPath + '/' : ''}${fileName}.json/master.m3u8`,
             thumbnail: null,
+            workspaceId,
             ...struct
         }
     });

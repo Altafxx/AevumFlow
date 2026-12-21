@@ -4,9 +4,16 @@ import { Prisma } from "@/generated/prisma/client";
 import { revalidatePath } from "next/cache";
 import { mkdir } from "fs/promises";
 import { join } from "path";
-import { canManageOwned, getActor, requirePermission } from "@/lib/access";
+import { getActor } from "@/lib/access";
 import { deleteFolderAndReleaseVideos } from "@/lib/folder-release";
-import { isStaffRole, roleHasPermission } from "@/lib/permission-map";
+import { roleHasPermission } from "@/lib/permission-map";
+import {
+    canCreateInWorkspace,
+    canManageItem,
+    canManageWorkspaceItem,
+    getWorkspaceContext,
+    uniqueFolderPath,
+} from "@/lib/workspace";
 
 function failure(error: string) {
     return { error }
@@ -35,8 +42,10 @@ function toFolderRecord(folder: {
 export async function fetchFolders() {
     const actor = await getActor()
     if (!roleHasPermission(actor.role, "FOLDER_READ")) return []
+    const context = await getWorkspaceContext(actor)
 
     const folders = await db.folder.findMany({
+        where: context ? { workspaceId: context.current.id } : { isPublic: true },
         orderBy: {
             createdAt: 'desc'
         },
@@ -79,13 +88,16 @@ export async function fetchPublicFolders() {
     return folders.map(toFolderRecord);
 }
 
-export async function fetchUserFolders(userId: string) {
+export async function fetchUserFolders() {
     const actor = await getActor()
-    if (!roleHasPermission(actor.role, "FOLDER_READ")) return []
+    if (!actor.id || !roleHasPermission(actor.role, "FOLDER_READ")) return []
+    const userId = actor.id
+    const context = await getWorkspaceContext(actor)
 
     const folders = await db.folder.findMany({
         where: {
             OR: [
+                ...(context ? [{ workspaceId: context.current.id }] : []),
                 { ownerId: userId },
                 { isPublic: true },
                 {
@@ -116,24 +128,19 @@ export async function createFolder(name: string, isPublic: boolean = true, allow
     const trimmed = name.trim()
     if (!trimmed) return failure("Enter a folder name")
 
-    const path = "/" + trimmed.replaceAll(" ", "-").toLowerCase();
-
-    const { actor, allowed } = await requirePermission("FOLDER_CREATE")
-    if (!allowed) return failure("You do not have permission to create folders")
-    const ownerId = actor.id;
-
-    const checkFolder = await db.folder.findMany({
-        where: {
-            OR: [
-                { name: trimmed },
-                { path }
-            ]
-        }
-    })
-
-    if (checkFolder.length > 0) {
-        return failure("Folder already exists");
+    const actor = await getActor()
+    const context = await getWorkspaceContext(actor)
+    if (!context || !canCreateInWorkspace(actor, context.current.role, "FOLDER_CREATE")) {
+        return failure("You do not have permission to create folders in this workspace")
     }
+    const ownerId = actor.id;
+    const workspaceId = context.current.id;
+
+    const clash = await db.folder.findFirst({ where: { workspaceId, name: trimmed }, select: { id: true } })
+    if (clash) return failure("A folder with that name already exists in this workspace");
+
+    const path = await uniqueFolderPath(trimmed)
+    if (!path) return failure("Use a folder name without slashes or dots");
 
     // Create the physical folder structure
     const folderPath = path.replace(/^\//, ''); // Remove leading slash
@@ -154,7 +161,8 @@ export async function createFolder(name: string, isPublic: boolean = true, allow
     const folderData: Prisma.FolderUncheckedCreateInput = {
         name: trimmed,
         path,
-        isPublic
+        isPublic,
+        workspaceId,
     };
 
     if (ownerId) folderData.ownerId = ownerId;
@@ -182,7 +190,7 @@ export async function deleteFolder(id: number) {
     try {
         const actor = await getActor()
         const folder = await db.folder.findUnique({ where: { id } })
-        if (!folder || !canManageOwned(actor, folder.ownerId, "FOLDER_DELETE")) {
+        if (!folder || !(await canManageItem(actor, folder, "FOLDER_DELETE"))) {
             return failure("Permission denied")
         }
 
@@ -206,18 +214,13 @@ export async function deleteFolder(id: number) {
 
 export async function fetchFoldersWithStats() {
     const actor = await getActor()
-    if (!roleHasPermission(actor.role, "FOLDER_READ")) return []
+    const context = await getWorkspaceContext(actor)
+    if (!context || !roleHasPermission(actor.role, "FOLDER_READ")) {
+        return { workspace: null, canCreate: false, folders: [] }
+    }
 
     const folders = await db.folder.findMany({
-        where: isStaffRole(actor.role) ? undefined : {
-            OR: [
-                { isPublic: true },
-                ...(actor.id ? [
-                    { ownerId: actor.id },
-                    { allowedUsers: { contains: actor.id } },
-                ] : []),
-            ],
-        },
+        where: { workspaceId: context.current.id },
         orderBy: {
             createdAt: 'desc'
         },
@@ -228,10 +231,15 @@ export async function fetchFoldersWithStats() {
         }
     });
 
-    return folders.map(folder => ({
-        ...toFolderRecord(folder),
-        videoCount: folder._count.Video
-    }));
+    return {
+        workspace: { id: context.current.id, name: context.current.name, role: context.current.role },
+        canCreate: canCreateInWorkspace(actor, context.current.role, "FOLDER_CREATE"),
+        folders: folders.map(folder => ({
+            ...toFolderRecord(folder),
+            videoCount: folder._count.Video,
+            canDelete: canManageWorkspaceItem(actor, folder, context.current.role, "FOLDER_DELETE"),
+        })),
+    };
 }
 
 export async function updateFolderPermissions(folderId: number, isPublic: boolean, allowedUsers?: string[]) {
@@ -245,7 +253,7 @@ export async function updateFolderPermissions(folderId: number, isPublic: boolea
         where: { id: folderId }
     });
 
-    if (!folder || !canManageOwned(actor, folder.ownerId, "FOLDER_UPDATE")) {
+    if (!folder || !(await canManageItem(actor, folder, "FOLDER_UPDATE"))) {
         return failure("Permission denied");
     }
 

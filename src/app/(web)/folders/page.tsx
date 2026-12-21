@@ -6,8 +6,6 @@ import { Label } from "@/components/ui/label";
 import { Plus, Folder as FolderIcon, Trash2, Loader2, Video } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createFolder, deleteFolder, fetchFoldersWithStats } from "@/app/action/folder";
-import { useSession } from "next-auth/react";
-import { isStaffRole, roleHasPermission } from "@/lib/permission-map";
 import { toast } from "sonner";
 
 interface Folder {
@@ -17,25 +15,23 @@ interface Folder {
     createdAt: string;
     videoCount: number;
     ownerId: string | null;
+    canDelete: boolean;
 }
 
 export default function Folders() {
     const [folders, setFolders] = useState<Folder[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isDialogOpen, setIsDialogOpen] = useState(false);
-    const { data: session } = useSession();
-    const canCreate = roleHasPermission(session?.user?.role, "FOLDER_CREATE");
-    const canDelete = roleHasPermission(session?.user?.role, "FOLDER_DELETE");
-    const canDeleteFolder = (folder: Folder) =>
-        canDelete && (isStaffRole(session?.user?.role) || folder.ownerId === session?.user?.id);
+    const [canCreate, setCanCreate] = useState(false);
+    const [workspaceName, setWorkspaceName] = useState<string | null>(null);
 
     useEffect(() => {
         const getFolders = async () => {
             try {
                 const folderData = await fetchFoldersWithStats();
-                if (Array.isArray(folderData)) {
-                    setFolders(folderData);
-                }
+                setFolders(folderData.folders);
+                setCanCreate(folderData.canCreate);
+                setWorkspaceName(folderData.workspace?.name ?? null);
             } catch (error) {
                 console.error('Error fetching folders:', error);
                 toast.error("Failed to fetch folders");
@@ -63,7 +59,7 @@ export default function Folders() {
                 return;
             }
 
-            setFolders([...folders, { ...res.folder, videoCount: 0 }]);
+            setFolders([...folders, { ...res.folder, videoCount: 0, canDelete: true }]);
             toast.success(res.message);
             setIsDialogOpen(false);
             e.value = '';
@@ -78,7 +74,9 @@ export default function Folders() {
                 <div className="flex justify-between items-center">
                     <div>
                         <h1 className="text-3xl font-bold">Folders</h1>
-                        <p className="text-muted-foreground">Manage your video folders</p>
+                        <p className="text-muted-foreground">
+                            {workspaceName ? `Folders in ${workspaceName}` : "Manage your video folders"}
+                        </p>
                     </div>
                     {canCreate && <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
                         <DialogTrigger asChild>
@@ -144,7 +142,7 @@ export default function Folders() {
                                             </div>
                                         </div>
                                     </div>
-                                    {canDeleteFolder(folder) && (
+                                    {folder.canDelete && (
                                         <Button
                                             variant="ghost"
                                             size="icon"

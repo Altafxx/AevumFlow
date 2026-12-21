@@ -6,12 +6,39 @@ import { Upload, Compass, FolderIcon, Shield, BarChart3 } from "lucide-react";
 import { AuthStatus } from "@/components/auth-status";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useSession } from "next-auth/react";
-import { hasOwnStatistics, isStaffRole, roleHasPermission } from "@/lib/permission-map";
+import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import { hasOwnStatistics, isStaffRole } from "@/lib/permission-map";
+import { fetchWorkspaceNav } from "@/app/action/workspace";
+import { WORKSPACE_CHANGED_EVENT, WorkspaceSwitcher } from "@/components/workspace-switcher";
+
+type WorkspaceNav = Awaited<ReturnType<typeof fetchWorkspaceNav>>
 
 /** V2 of `src/components/navbar.tsx`. The original navbar is unchanged. */
 export default function NavbarV2() {
-    const { data } = useSession()
-    const canUpload = roleHasPermission(data?.user?.role, "VIDEO_CREATE")
+    const { data, status } = useSession()
+    const pathname = usePathname()
+    const [nav, setNav] = useState<WorkspaceNav>(null)
+    const signedIn = status === "authenticated"
+    const canUpload = signedIn && (nav?.canUpload ?? false)
+
+    useEffect(() => {
+        if (!signedIn) return
+        let cancelled = false
+        const load = () => {
+            fetchWorkspaceNav()
+                .then((result) => {
+                    if (!cancelled) setNav(result)
+                })
+                .catch(() => undefined)
+        }
+        load()
+        window.addEventListener(WORKSPACE_CHANGED_EVENT, load)
+        return () => {
+            cancelled = true
+            window.removeEventListener(WORKSPACE_CHANGED_EVENT, load)
+        }
+    }, [signedIn, pathname])
     const canOpenAdmin = isStaffRole(data?.user?.role)
     const canOpenOwnStats = hasOwnStatistics(data?.user?.role) && !canOpenAdmin
 
@@ -27,6 +54,9 @@ export default function NavbarV2() {
                     </div>
 
                     <div className="flex items-center gap-4">
+                        {signedIn && nav && (
+                            <WorkspaceSwitcher current={nav.current} workspaces={nav.workspaces} />
+                        )}
                         <Button asChild variant="ghost" size="sm">
                             <Link href="/explore" className="flex items-center gap-2">
                                 <Compass size={18} />
