@@ -213,4 +213,43 @@ describe("GET/HEAD /api/auth/video-access", () => {
         })
         expect((await GET(makeRequest(privateVideo.path, { "x-api-key": created.secret }))).status).toBe(401)
     })
+
+    it("rejects dot segments so the checked video is the one nginx serves", async () => {
+        const { workspace, publicVideo } = await seedFixture()
+        const publicKey = `${workspace.id}/pub-uuid-1`
+        const privateKey = `${workspace.id}/folder-uuid-1/priv-uuid-1`
+        const traversal = `/video/${publicKey}.json/../../../${privateKey}.json/master.m3u8`
+
+        expect((await GET(makeRequest(traversal))).status).toBe(403)
+        expect((await GET(makeRequest(traversal.replace(/\.\./g, "%2e%2e")))).status).toBe(403)
+        expect((await GET(makeRequest(publicVideo.path, { "x-original-path": traversal }))).status).toBe(403)
+        expect((await GET(makeRequest(`/video/${publicKey}.json/./master.m3u8`))).status).toBe(403)
+    })
+
+    it("checks the path nginx serves, not the raw request URI", async () => {
+        const { privateVideo, publicVideo } = await seedFixture()
+        // nginx normalized a raw URI into the private video's path; the check must follow that.
+        const request = makeRequest(publicVideo.path, { "x-original-path": privateVideo.path })
+        expect((await GET(request)).status).toBe(401)
+    })
+
+    it("matches the exact stored path, not a video whose path merely ends the same way", async () => {
+        const { publicVideo } = await seedFixture()
+        expect((await GET(makeRequest("/video/other-workspace/pub-uuid-1.json/master.m3u8"))).status).toBe(404)
+        expect((await GET(makeRequest("/video/uuid-1.json/master.m3u8"))).status).toBe(404)
+        expect((await GET(makeRequest(publicVideo.path.replace("/master.m3u8", "/index-v1-a1.m3u8")))).status).toBe(200)
+    })
+
+    it("opens only the video a playback token was minted for", async () => {
+        process.env.NEXTAUTH_SECRET ||= "test-secret"
+        const { owner, privateVideo, publicVideo } = await seedFixture()
+        const { createPlaybackToken } = await import("@/lib/playback-token")
+        const token = createPlaybackToken(owner.id, publicVideo.path)
+
+        expect((await GET(makeRequest(`${publicVideo.path}?key=${token}`))).status).toBe(200)
+        expect((await GET(makeRequest(`${privateVideo.path}?key=${token}`))).status).toBe(403)
+
+        const ownToken = createPlaybackToken(owner.id, privateVideo.path)
+        expect((await GET(makeRequest(`${privateVideo.path}?key=${ownToken}`))).status).toBe(200)
+    })
 })

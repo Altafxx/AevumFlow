@@ -110,18 +110,36 @@ function denied(viewer: Viewer) {
     return NextResponse.json({ error: "Access denied" }, { status: 403 })
 }
 
+// nginx auth_request passes 401 and 403 through and turns any other status into a 500.
+function invalidPath() {
+    return NextResponse.json({ error: "Invalid video path" }, { status: 403 })
+}
+
+/** The path nginx serves. `X-Original-Path` is nginx's normalized `$uri`; the raw request URI is the fallback. */
+function requestedPath(request: NextRequest) {
+    const rawUri = request.headers.get("x-original-uri") || request.nextUrl.pathname
+    const normalized = request.headers.get("x-original-path")
+    let rawPath = rawUri.split("?")[0] ?? ""
+    try {
+        rawPath = decodeURIComponent(rawPath)
+    } catch {
+        return null
+    }
+    // nginx resolves dot segments before serving a file, so the checked video must come from the same path.
+    if (hasDotSegment(rawPath) || (normalized != null && hasDotSegment(normalized))) return null
+    return normalized || rawPath
+}
+
+function hasDotSegment(path: string) {
+    return path.split(/[/\\]/).some((segment) => segment === "." || segment === "..")
+}
+
 export async function GET(request: NextRequest) {
     try {
-        const originalUri = request.headers.get("x-original-uri") || request.nextUrl.pathname
-        const videoPathMatch = originalUri.match(/^\/video\/(.+?)\.json/)
-        if (!videoPathMatch) {
-            return NextResponse.json({ error: "Invalid video path" }, { status: 400 })
-        }
-
-        let fileName = videoPathMatch[1]
-        if (fileName.includes("/")) {
-            fileName = fileName.split("/").pop() || ""
-        }
+        const path = requestedPath(request)
+        if (!path) return invalidPath()
+        const fileKey = path.match(/^\/video\/([^?#]+?)\.json(?:\/|$)/)?.[1]
+        if (!fileKey || fileKey.includes("//")) return invalidPath()
 
         const resolved = await resolveViewer(request)
         if ("error" in resolved) return resolved.error
@@ -129,7 +147,7 @@ export async function GET(request: NextRequest) {
 
         const video = await db.video.findFirst({
             where: {
-                path: { contains: `${fileName}.json` },
+                path: `/video/${fileKey}.json/master.m3u8`,
             },
             select: {
                 id: true,
@@ -144,6 +162,11 @@ export async function GET(request: NextRequest) {
 
         if (!video) {
             return NextResponse.json({ error: "Video not found" }, { status: 404 })
+        }
+
+        // A playback token is minted for one video and opens nothing else.
+        if (resolved.via === "playback" && resolved.fileKey !== videoFileKey(video.path)) {
+            return NextResponse.json({ error: "Access denied" }, { status: 403 })
         }
 
         const viewerRole = watchRole(viewer.role)
@@ -168,14 +191,11 @@ export async function GET(request: NextRequest) {
         }
 
         if (video.visibility === "PUBLIC" && (await getSiteSettings()).requireApiKeyForPublic) {
-            if (resolved.via === "api-key") return allow(request, originalUri, video.id, resolved)
-            if (resolved.via === "playback" && resolved.fileKey === videoFileKey(video.path)) {
-                return allow(request, originalUri, video.id, resolved)
-            }
+            if (resolved.via === "api-key" || resolved.via === "playback") return allow(request, path, video.id, resolved)
             return NextResponse.json({ error: "API key required" }, { status: 401 })
         }
 
-        return allow(request, originalUri, video.id, resolved)
+        return allow(request, path, video.id, resolved)
     } catch (error) {
         console.error("Video access check error:", error)
         return NextResponse.json({ error: "Internal server error" }, { status: 500 })

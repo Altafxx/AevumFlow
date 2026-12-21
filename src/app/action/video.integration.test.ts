@@ -371,4 +371,18 @@ describe("public API", () => {
         expect((await get("/api/videos/abc")).status).toBe(404)
         expect((await get("/api/videos/0")).status).toBe(404)
     })
+
+    it("never returns the uploader's account details or the allowed list", async () => {
+        const owner = await person("owner")
+        await db.user.update({ where: { id: owner.id }, data: { hashedPassword: "secret-hash" } })
+        const pub = await video(owner, "pub", { visibility: "PUBLIC" })
+
+        const body = await (await get(`/api/videos/${pub.id}`)).json() as Record<string, unknown>
+        expect(body.owner).toEqual({ id: owner.id, name: "owner" })
+        expect(JSON.stringify(body)).not.toContain("secret-hash")
+        expect(JSON.stringify(body)).not.toContain(owner.email)
+        for (const field of ["allowedUsers", "folderID", "folder", "filename", "ownerId"]) {
+            expect(body, field).not.toHaveProperty(field)
+        }
+    })
 })

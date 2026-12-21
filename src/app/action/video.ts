@@ -127,7 +127,7 @@ export async function fetchVideoByIDWithAuth(id: number, userId?: string) {
         include: {
             folder: true,
             versions: true,
-            owner: true
+            owner: { select: { id: true, name: true } },
         }
     });
 
