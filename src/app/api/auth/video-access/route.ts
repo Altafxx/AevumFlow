@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { getToken } from "next-auth/jwt"
 import { db } from "@/lib/db-client"
 import { viewerForApiKey } from "@/lib/api-key"
-import { verifyPlaybackToken, videoFileKey } from "@/lib/playback-token"
+import { createPlaybackToken, verifyPlaybackToken, videoFileKey } from "@/lib/playback-token"
 import { isMasterPlaylist, playbackViewerKey, recordPlayback } from "@/lib/playback-stats"
 import { getSiteSettings } from "@/lib/site-settings"
 import { viewerIp } from "@/lib/viewer-ip"
@@ -74,21 +74,23 @@ async function resolveViewer(request: NextRequest): Promise<ResolvedViewer> {
     }
 }
 
-function granted() {
-    return NextResponse.json({ access: "granted" }, { status: 200 })
+function granted(playbackToken?: string) {
+    const response = NextResponse.json({ access: "granted" }, { status: 200 })
+    if (playbackToken) response.headers.set("X-Playback-Token", playbackToken)
+    return response
 }
 
 async function allow(
     request: NextRequest,
     originalUri: string,
-    videoId: number,
+    video: { id: number; path: string },
     resolved: Exclude<ResolvedViewer, { error: NextResponse }>,
 ) {
     if (isMasterPlaylist(originalUri)) {
         const ip = viewerIp(request.headers)
         try {
             await recordPlayback({
-                videoId,
+                videoId: video.id,
                 viewerKey: playbackViewerKey({
                     apiKeyId: resolved.via === "api-key" ? resolved.apiKeyId : null,
                     userId: resolved.viewer.userId,
@@ -100,7 +102,13 @@ async function allow(
             console.error("Could not record playback", error)
         }
     }
-    return granted()
+    const playbackToken =
+        resolved.via === "api-key"
+        && resolved.viewer.userId
+        && originalUri.toLowerCase().endsWith(".m3u8")
+            ? createPlaybackToken(resolved.viewer.userId, video.path)
+            : undefined
+    return granted(playbackToken)
 }
 
 function denied(viewer: Viewer) {
@@ -191,11 +199,11 @@ export async function GET(request: NextRequest) {
         }
 
         if (video.visibility === "PUBLIC" && (await getSiteSettings()).requireApiKeyForPublic) {
-            if (resolved.via === "api-key" || resolved.via === "playback") return allow(request, path, video.id, resolved)
+            if (resolved.via === "api-key" || resolved.via === "playback") return allow(request, path, video, resolved)
             return NextResponse.json({ error: "API key required" }, { status: 401 })
         }
 
-        return allow(request, path, video.id, resolved)
+        return allow(request, path, video, resolved)
     } catch (error) {
         console.error("Video access check error:", error)
         return NextResponse.json({ error: "Internal server error" }, { status: 500 })

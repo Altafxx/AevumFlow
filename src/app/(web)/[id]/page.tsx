@@ -1,4 +1,4 @@
-import { fetchVideoByIDWithAuth } from "@/app/action/video";
+import { fetchVideoByIDWithAuth } from "@/lib/video-queries";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { VideoPlayerSlot } from "@/components/video-player-slot";
@@ -62,7 +62,7 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
     const actor = await getActor();
     const userId = actor.id ?? session?.user?.id;
 
-    const video = await fetchVideoByIDWithAuth(numericId, userId);
+    const video = await fetchVideoByIDWithAuth(numericId);
 
     if (!video) notFound()
 

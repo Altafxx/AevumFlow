@@ -20,7 +20,6 @@ import { resumeVideoQueue } from "@/lib/video-queue";
 import { roleHasPermission } from "@/lib/permission-map";
 import { zodError } from "@/lib/schemas/result";
 import { ownerVideoSchema, uploadDetailsSchema, uploadFileSchema } from "@/lib/schemas/video";
-import { canWatchVideo } from "@/lib/watch-access";
 import {
     allowedUsersFor,
     DEFAULT_VIDEO_VISIBILITY,
@@ -107,35 +106,6 @@ export async function fetchHomeVideoStatuses(ids: number[]) {
         isProcessing: video.isProcessing,
         thumbnail: video.thumbnail,
     }))
-}
-
-export async function fetchVideoByID(id: number) {
-    return await db.video.findUnique({
-        where: { id },
-        include: {
-            folder: true,
-            versions: true,
-            owner: true
-        }
-    })
-}
-
-export async function fetchVideoByIDWithAuth(id: number, userId?: string) {
-    const actor = await getActor()
-    const video = await db.video.findUnique({
-        where: { id },
-        include: {
-            folder: true,
-            versions: true,
-            owner: { select: { id: true, name: true } },
-        }
-    });
-
-    if (!video) return null;
-
-    const viewer = await watchViewerFor({ ...actor, id: actor.id ?? userId ?? null })
-    if (!canWatchVideo(viewer, video)) return null
-    return video
 }
 
 export async function updateVideoDetails(videoId: number, title: string, description?: string) {

@@ -46,6 +46,7 @@ type Person = { id: string; email: string; workspaceId: string }
 let testDb: { root: string; cleanup: () => void }
 let db: Db
 let videos: typeof import("@/app/action/video")
+let videoQueries: typeof import("@/lib/video-queries")
 let workspaces: typeof import("@/lib/workspace")
 let api: typeof import("@/app/api/[...route]/route")
 let previews: typeof import("@/app/previews/[id]/route")
@@ -56,6 +57,7 @@ beforeAll(async () => {
     vi.spyOn(process, "cwd").mockReturnValue(testDb.root)
     db = (await import("@/lib/db-client")).db
     videos = await import("@/app/action/video")
+    videoQueries = await import("@/lib/video-queries")
     workspaces = await import("@/lib/workspace")
     api = await import("@/app/api/[...route]/route")
     previews = await import("@/app/previews/[id]/route")
@@ -241,13 +243,13 @@ describe("watching by scope", () => {
             signIn(viewer)
             const seen = []
             for (const target of [workspaceVideo, folderVideo, privateVideo]) {
-                if ((await videos.fetchVideoByIDWithAuth(target.id))?.id === target.id) seen.push(target.id)
+                if ((await videoQueries.fetchVideoByIDWithAuth(target.id))?.id === target.id) seen.push(target.id)
             }
             expect(seen, viewer.id).toEqual(ids)
         }
         state.session = null
-        expect(await videos.fetchVideoByIDWithAuth(workspaceVideo.id)).toBeNull()
-        expect(await videos.fetchVideoByIDWithAuth(9999)).toBeNull()
+        expect(await videoQueries.fetchVideoByIDWithAuth(workspaceVideo.id)).toBeNull()
+        expect(await videoQueries.fetchVideoByIDWithAuth(9999)).toBeNull()
     })
 })
 

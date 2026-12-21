@@ -191,9 +191,19 @@ describe("GET/HEAD /api/auth/video-access", () => {
         expect("secret" in created).toBe(true)
         if (!("secret" in created)) return
 
-        // Valid API key grants private video owned by key owner and increments useCount.
+        // Valid API key grants private video owned by key owner, increments useCount, and mints a playback token for playlists.
         const ok = await GET(makeRequest(privateVideo.path, { "x-api-key": created.secret }))
         expect(ok.status).toBe(200)
+        const minted = ok.headers.get("x-playback-token")
+        expect(minted?.startsWith("afp.")).toBe(true)
+        // The minted token opens that video's segment, not another video.
+        const seg = privateVideo.path.replace("master.m3u8", "seg-1-v1-a1.ts")
+        const segRes = await GET(makeRequest(`${seg}?key=${encodeURIComponent(minted!)}`))
+        expect(segRes.status).toBe(200)
+        expect(segRes.headers.get("x-playback-token")).toBeNull()
+        expect((await GET(makeRequest(`${publicVideo.path}?key=${encodeURIComponent(minted!)}`))).status).toBe(403)
+        // Segments requested with an API key do not mint a playlist token.
+        expect((await GET(makeRequest(seg, { "x-api-key": created.secret }))).headers.get("x-playback-token")).toBeNull()
         const keyRow = await db.apiKey.findUniqueOrThrow({ where: { id: created.apiKey.id }, select: { useCount: true } })
         expect(keyRow.useCount).toBe(1)
 

@@ -1,4 +1,4 @@
-import { fetchVideoByIDWithAuth } from "@/app/action/video"
+import { fetchVideoByIDWithAuth } from "@/lib/video-queries"
 import { readThumbnail } from "@/lib/thumbnail-storage"
 import {
     previewGifFile,
