@@ -90,14 +90,14 @@ async function createFolderAs(who: TestUser, workspaceId: string, name: string) 
 }
 
 describe("creating folders", () => {
-    it("stores folders under the workspace and folder UUIDs", async () => {
+    it("gives a folder a workspace-scoped id without creating storage for it", async () => {
         const owner = await user("owner")
         const ws = await personalWorkspace(owner)
         const folder = await createFolderAs(owner, ws, "Projects")
 
         expect(folder.path).toMatch(new RegExp(`^/${ws}/[0-9a-f-]{36}$`))
-        expect(existsSync(join(testDb.root, "data", "vod", folder.path.replace(/^\//, "")))).toBe(true)
-        expect(existsSync(join(testDb.root, "data", "json", folder.path.replace(/^\//, "")))).toBe(true)
+        expect(existsSync(join(testDb.root, "data", "vod", folder.path.replace(/^\//, "")))).toBe(false)
+        expect(existsSync(join(testDb.root, "data", "json", folder.path.replace(/^\//, "")))).toBe(false)
     })
 
     it("rejects a duplicate name in the same workspace, but allows it in another workspace", async () => {
@@ -287,41 +287,30 @@ describe("deleting and editing folders", () => {
         expect(await db.video.findUniqueOrThrow({ where: { id: pub.id } })).toMatchObject({ folderID: null, visibility: "PUBLIC" })
     })
 
-    it("moves a deleted folder's videos to the workspace root, rewriting their paths and files", async () => {
+    it("takes a deleted folder's videos out of it without moving files or changing playback paths", async () => {
         const owner = await user("owner")
         const ws = await personalWorkspace(owner)
         const folder = await createFolderAs(owner, ws, "Reels")
         const folderSlug = folder.path.replace(/^\//, "")
+        const base = { filename: "clip.mp4", workspaceId: ws, ownerId: owner.id, folderID: folder.id, isProcessing: false }
 
-        const video = await db.video.create({
-            data: {
-                title: "Clip",
-                filename: "clip.mp4",
-                path: `/video/${folderSlug}/vid-1.json/master.m3u8`,
-                workspaceId: ws,
-                ownerId: owner.id,
-                folderID: folder.id,
-                isProcessing: false,
-            },
-        })
+        // One video in the current flat layout, one uploaded under the older folder layout.
+        const flat = await db.video.create({ data: { ...base, title: "Flat", path: `/video/${ws}/vid-1.json/master.m3u8` } })
+        const legacy = await db.video.create({ data: { ...base, title: "Legacy", path: `/video/${folderSlug}/vid-2.json/master.m3u8` } })
 
-        const vodDir = join(testDb.root, "data", "vod", folderSlug, "vid-1")
-        await mkdir(vodDir, { recursive: true })
-        await writeFile(join(vodDir, "segment.ts"), "segment")
-        const jsonDir = join(testDb.root, "data", "json", folderSlug)
-        await mkdir(jsonDir, { recursive: true })
-        await writeFile(join(jsonDir, "vid-1.json"), JSON.stringify({ path: `/${folderSlug}/vid-1` }))
+        const legacyVod = join(testDb.root, "data", "vod", folderSlug, "vid-2")
+        await mkdir(legacyVod, { recursive: true })
+        await writeFile(join(legacyVod, "segment.ts"), "segment")
+        const legacyJson = join(testDb.root, "data", "json", folderSlug, "vid-2.json")
+        await mkdir(join(testDb.root, "data", "json", folderSlug), { recursive: true })
+        await writeFile(legacyJson, JSON.stringify({ path: `/${folderSlug}/vid-2` }))
 
         signIn(owner, ws)
         expect(await folders.deleteFolder(folder.id)).toMatchObject({ message: expect.any(String) })
 
-        const moved = await db.video.findUniqueOrThrow({ where: { id: video.id } })
-        expect(moved.folderID).toBeNull()
-        expect(moved.path).toBe(`/video/${ws}/vid-1.json/master.m3u8`)
-
-        expect(existsSync(join(testDb.root, "data", "vod", ws, "vid-1", "segment.ts"))).toBe(true)
-        expect(existsSync(join(testDb.root, "data", "vod", folderSlug))).toBe(false)
-        const manifest = await readFile(join(testDb.root, "data", "json", ws, "vid-1.json"), "utf8")
-        expect(manifest).toBe(JSON.stringify({ path: `/${ws}/vid-1` }))
+        expect(await db.video.findUniqueOrThrow({ where: { id: flat.id } })).toMatchObject({ folderID: null, path: flat.path })
+        expect(await db.video.findUniqueOrThrow({ where: { id: legacy.id } })).toMatchObject({ folderID: null, path: legacy.path })
+        expect(existsSync(join(legacyVod, "segment.ts"))).toBe(true)
+        expect(await readFile(legacyJson, "utf8")).toBe(JSON.stringify({ path: `/${folderSlug}/vid-2` }))
     })
 })

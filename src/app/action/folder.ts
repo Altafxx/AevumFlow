@@ -2,8 +2,6 @@
 import { db } from "@/lib/db-client";
 import { revalidatePath } from "next/cache";
 import { randomUUID } from "crypto";
-import { mkdir } from "fs/promises";
-import { join } from "path";
 import { getActor } from "@/lib/access";
 import { deleteFolderAndReleaseVideos } from "@/lib/folder-release";
 import { roleHasPermission } from "@/lib/permission-map";
@@ -70,16 +68,6 @@ export async function createFolder(name: string) {
     if (clash) return failure("A folder with that name already exists in this workspace")
 
     const path = `/${workspaceId}/${randomUUID()}`
-    const folderPath = path.replace(/^\//, "")
-    try {
-        await Promise.all([
-            mkdir(join(process.cwd(), "data/vod", folderPath), { recursive: true }),
-            mkdir(join(process.cwd(), "data/json", folderPath), { recursive: true }),
-        ])
-    } catch (error) {
-        console.error("Failed to create folder structure:", error)
-        return failure("Failed to create folder structure")
-    }
 
     const folder = await db.folder.create({
         data: {

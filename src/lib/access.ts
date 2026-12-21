@@ -20,17 +20,6 @@ export async function getActor(): Promise<Actor> {
         if (user) return { id: sessionId, role: user.role }
     }
 
-    // A session issued before the database file was recreated still carries the
-    // old user id. The signed email identifies the account that exists now.
-    const email = session?.user?.email
-    if (email) {
-        const user = await db.user.findUnique({
-            where: { email },
-            select: { id: true, role: true },
-        })
-        if (user) return { id: user.id, role: user.role }
-    }
-
     return { id: null, role: "GUEST" }
 }
 

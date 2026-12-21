@@ -91,14 +91,10 @@ Renaming a folder is done in Admin, and only the super admin can do it.
 Any signed-in account, including a guest, can open **API keys** from the account menu. A key plays videos that your account is allowed to watch, including public videos when a key is required. Put it on the playback URL:
 
 ```text
-http://localhost:3000/video/<filename>.json/master.m3u8?key=<your-key>
+http://localhost:3000/video/<workspace-id>/<video-id>.json/master.m3u8?key=<your-key>
 ```
 
-A video in a folder includes that folder. The name is lowercase, and spaces become hyphens:
-
-```text
-http://localhost:3000/video/<folder>/<filename>.json/master.m3u8?key=<your-key>
-```
+A folder never appears in the URL, so moving a video out of a folder keeps the same link. Every video uses the `<workspace-id>/<video-id>` URL, including videos uploaded before this layout. Copy the exact URL from the video page.
 
 That URL works in VLC, QuickTime, and other players.
 

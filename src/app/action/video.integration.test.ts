@@ -296,7 +296,7 @@ describe("editing and deleting videos", () => {
         expect(await videos.updateVideoDetails(v.id, "Tampered")).toEqual(Error("Permission denied"))
         expect(await videos.deleteVideo(v.id)).toEqual(Error("Permission denied"))
 
-        // Deleting a video or folder while a video is still processing is blocked.
+        // A video still processing cannot be deleted. Its folder can, because nothing on disk moves.
         const processing = await video(owner, "encoding", { folderID: f.id })
         await db.video.update({ where: { id: processing.id }, data: { isProcessing: true } })
         signIn(owner)
@@ -304,8 +304,11 @@ describe("editing and deleting videos", () => {
             Error("Wait for this video to finish processing before deleting it"),
         )
         const { deleteFolderAndReleaseVideos } = await import("@/lib/folder-release")
-        expect(await deleteFolderAndReleaseVideos(f.id)).toEqual({
-            error: "Wait for videos in this folder to finish processing before deleting it",
+        expect(await deleteFolderAndReleaseVideos(f.id)).toMatchObject({ ok: true })
+        expect(await db.video.findUniqueOrThrow({ where: { id: processing.id } })).toMatchObject({
+            folderID: null,
+            path: processing.path,
+            isProcessing: true,
         })
     })
 
@@ -355,13 +358,16 @@ describe("uploadVideo", () => {
         expect(state.queueResumed).toBe(1)
     })
 
-    it("stores an upload in a folder under <workspace>/<folder>/<video>", async () => {
+    it("stores an upload in a folder under <workspace>/<video>, keeping the folder only as an access link", async () => {
         const owner = await person("owner")
         const f = await folder(owner, "folder-uuid")
         signIn(owner)
         const result = await videos.uploadVideo("In folder", clip(), undefined, String(f.id), "FOLDER", ["someone"])
         if (isError(result)) throw result
-        expect(result.video.path).toMatch(new RegExp(`^/video/${owner.workspaceId}/folder-uuid/[0-9a-f-]{36}\\.json/master\\.m3u8$`))
+        const match = result.video.path.match(new RegExp(`^/video/${owner.workspaceId}/([0-9a-f-]{36})\\.json/master\\.m3u8$`))
+        expect(match).not.toBeNull()
+        expect(existsSync(join(testDb.root, "data/vod", owner.workspaceId, match![1], "upload.mp4"))).toBe(true)
+        expect(existsSync(join(testDb.root, "data/vod", owner.workspaceId, "folder-uuid"))).toBe(false)
         expect(result.video).toMatchObject({ folderID: f.id, visibility: "FOLDER", allowedUsers: JSON.stringify(["someone"]) })
     })
 

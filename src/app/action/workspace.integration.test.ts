@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { existsSync } from "node:fs"
+import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { clearTables, createTestDatabase } from "@/test-utils/test-db"
@@ -345,17 +345,22 @@ describe("deleting a workspace", () => {
         expect(nav?.current.name).toBe("owner's workspace")
     })
 
-    it("removes the workspace's folder files from disk", async () => {
+    it("removes the workspace's files from disk, including older folder-layout directories", async () => {
         const t = await team()
         signIn(t.owner, t.ws)
         const created = await folders.createFolder("Reels")
         if (!("folder" in created)) throw new Error("folder was not created")
 
-        const folderDir = join(testDb.root, "data", "vod", created.folder.path.replace(/^\//, ""))
-        expect(existsSync(folderDir)).toBe(true)
+        const flatDir = join(testDb.root, "data", "vod", t.ws, "vid-1")
+        const legacyDir = join(testDb.root, "data", "vod", created.folder.path.replace(/^\//, ""), "vid-2")
+        for (const dir of [flatDir, legacyDir]) {
+            mkdirSync(dir, { recursive: true })
+            writeFileSync(join(dir, "segment.ts"), "segment")
+        }
 
         expect(await invites.deleteWorkspace(await nameOf(t.ws))).toMatchObject({ ok: true })
-        expect(existsSync(folderDir)).toBe(false)
+        expect(existsSync(flatDir)).toBe(false)
+        expect(existsSync(legacyDir)).toBe(false)
     })
 
     it("is blocked while one of its videos is still processing", async () => {

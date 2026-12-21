@@ -77,14 +77,10 @@ Video files and JSON manifests live in `data/vod` and `data/json`. Hover preview
 A playback URL looks like:
 
 ```text
-http://localhost:3000/video/<filename>.json/master.m3u8
+http://localhost:3000/video/<workspace-id>/<video-id>.json/master.m3u8
 ```
 
-A video placed in a folder keeps that folder in the path. The folder name is lowercase, and spaces become hyphens:
-
-```text
-http://localhost:3000/video/<folder>/<filename>.json/master.m3u8
-```
+Folders only control who can see a video, so putting a video in a folder, or deleting the folder, never changes its URL. Every video uses the `<workspace-id>/<video-id>` URL, including videos uploaded before this layout. Copy the exact URL from the video page.
 
 ## Configuration
 

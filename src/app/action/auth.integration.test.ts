@@ -288,10 +288,10 @@ describe("getActor", () => {
         expect(await access.requirePermission("FOLDER_DELETE")).toMatchObject({ allowed: true })
     })
 
-    it("falls back to the signed email when the session id is stale", async () => {
-        const user = await db.user.create({ data: { email: "actor@example.test", role: "USER" } })
+    it("treats a session whose user no longer exists as signed out, even when the email matches", async () => {
+        await db.user.create({ data: { email: "actor@example.test", role: "USER" } })
         state.session = { user: { id: "old-id", email: "actor@example.test" } }
-        expect(await access.getActor()).toEqual({ id: user.id, role: "USER" })
+        expect(await access.getActor()).toEqual({ id: null, role: "GUEST" })
     })
 
     it("treats signed-out visitors as guests without permissions", async () => {

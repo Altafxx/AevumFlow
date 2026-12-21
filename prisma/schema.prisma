@@ -46,7 +46,8 @@ model Video {
 model Folder {
   id           Int       @id @default(autoincrement())
   name         String
-  // Storage path under data/vod and data/json: /<workspace-uuid>/<folder-uuid>.
+  // Unique id: /<workspace-uuid>/<folder-uuid>. Not a storage path: videos live under
+  // /<workspace-uuid>/<video-uuid>, whether or not they are in a folder.
   path         String    @unique
   // The creator. Only they manage the folder's member list.
   ownerId      String?

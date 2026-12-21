@@ -221,8 +221,9 @@ export async function uploadVideo(
     const ext = path.extname(file.name);
     const fileName = randomUUID();
 
-    // Store under <workspace-uuid>/<folder-uuid>/<video-uuid> or <workspace-uuid>/<video-uuid>
-    const folderPath = folder ? folder.path.replace(/^\//, '') : workspaceId;
+    // Files live under <workspace-uuid>/<video-uuid>. A folder only groups videos for access,
+    // so moving a video out of one never moves its files or changes its playback path.
+    const folderPath = workspaceId;
     const storedFolder = join(process.cwd(), "data/vod", folderPath, fileName)
     const jsonFolderPath = join(process.cwd(), "data/json", folderPath);
 

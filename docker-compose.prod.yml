@@ -56,7 +56,7 @@ services:
         
         # Security Configuration
         - ALLOWED_ORIGINS=${ALLOWED_ORIGINS}
-        - ALLOWED_REMOTE_IMAGES=${ALLOWED_REMOTE_IMAGES}
+        - ALLOWED_REMOTE_IMAGES=${ALLOWED_REMOTE_IMAGES:-}
         
         # System Configuration
         - USING_ARM=${USING_ARM:-false}

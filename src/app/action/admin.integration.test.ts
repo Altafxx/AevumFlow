@@ -334,7 +334,7 @@ describe("video and folder management", () => {
         expect(await db.folder.findUniqueOrThrow({ where: { id: trips.id } })).toMatchObject({ name: "Holidays", path: trips.path })
     })
 
-    it("lets only the super admin delete folders, moving their videos out and folder-only videos to private", async () => {
+    it("lets only the super admin delete folders, taking their videos out in place and folder-only videos to private", async () => {
         const { superAdmin, admin: staffAdmin, user } = await staff()
         const trips = await folder(user, "Trips", "trips-uuid")
         const v = await video(user, `${user.workspaceId}/trips-uuid/v1`, { folderID: trips.id })
@@ -347,7 +347,7 @@ describe("video and folder management", () => {
         expect(await db.folder.count({ where: { id: trips.id } })).toBe(0)
         expect(await db.video.findUniqueOrThrow({ where: { id: v.id } })).toMatchObject({
             folderID: null,
-            path: `/video/${user.workspaceId}/v1.json/master.m3u8`,
+            path: v.path,
             visibility: "WORKSPACE",
         })
         expect(await db.video.findUniqueOrThrow({ where: { id: folderOnly.id } })).toMatchObject({ folderID: null, visibility: "PRIVATE" })
