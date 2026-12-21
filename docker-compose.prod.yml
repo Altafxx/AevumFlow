@@ -66,7 +66,6 @@ services:
         - ./data/vod:/app/data/vod
         - ./data/previews:/app/data/previews
         - ./data/placeholder:/app/data/placeholder
-        - ./src:/app/src
         - ./prisma:/app/prisma
         - ./data/sqlite:/data/sqlite
         - ./scripts/docker-start.sh:/docker-start.sh:ro
@@ -80,7 +79,8 @@ services:
           required: false
 
     minio:
-      image: pgsty/silo:latest
+      # RELEASE.2026-12-16T00-00-00Z
+      image: pgsty/silo@sha256:e4c99e238f95c277084ff4ea3d1767cda5cd53739d1405d86f5bb6cfa5022d8f
       ports:
         - "${MINIO_BIND_HOST:-127.0.0.1}:9000:9000"
         - "${MINIO_BIND_HOST:-127.0.0.1}:${MINIO_CONSOLE_PORT:-9001}:9001"
