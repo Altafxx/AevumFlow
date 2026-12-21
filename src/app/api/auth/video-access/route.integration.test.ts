@@ -1,0 +1,198 @@
+import { NextRequest } from "next/server"
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+import { clearTables, createTestDatabase } from "@/test-utils/test-db"
+
+const state = vi.hoisted(() => ({
+    token: null as { sub: string; role: string } | null,
+}))
+
+vi.mock("next-auth/jwt", () => ({
+    getToken: vi.fn(async () => state.token),
+}))
+
+let testDb: ReturnType<typeof createTestDatabase>
+let db: typeof import("@/lib/db-client").db
+let GET: typeof import("./route").GET
+let HEAD: typeof import("./route").HEAD
+let createApiKeyForUser: typeof import("@/lib/api-key").createApiKeyForUser
+
+beforeAll(async () => {
+    testDb = createTestDatabase()
+    ;({ db } = await import("@/lib/db-client"))
+    ;({ GET, HEAD } = await import("./route"))
+    ;({ createApiKeyForUser } = await import("@/lib/api-key"))
+})
+
+afterAll(async () => {
+    await db.$disconnect()
+    testDb.cleanup()
+})
+
+beforeEach(async () => {
+    await clearTables(db)
+    state.token = null
+})
+
+function makeRequest(originalUri: string, headers: Record<string, string> = {}) {
+    return new NextRequest("http://localhost/api/auth/video-access", {
+        headers: {
+            "x-original-uri": originalUri,
+            ...headers,
+        },
+    })
+}
+
+async function seedFixture() {
+    const owner = await db.user.create({
+        data: { email: "owner@test.local", name: "Owner", hashedPassword: "hash", role: "USER" },
+    })
+    const workspace = await db.workspace.create({
+        data: {
+            name: "Owner's workspace",
+            ownerId: owner.id,
+            members: { create: { userId: owner.id, role: "OWNER" } },
+        },
+    })
+    const folder = await db.folder.create({
+        data: {
+            name: "Private Folder",
+            path: `/${workspace.id}/folder-uuid-1`,
+            isPublic: false,
+            ownerId: owner.id,
+            workspaceId: workspace.id,
+        },
+    })
+    const privateVideo = await db.video.create({
+        data: {
+            title: "Private",
+            filename: "private.mp4",
+            path: `/video/${workspace.id}/folder-uuid-1/priv-uuid-1.json/master.m3u8`,
+            isPublic: false,
+            ownerId: owner.id,
+            workspaceId: workspace.id,
+            folderID: folder.id,
+        },
+    })
+    const publicVideo = await db.video.create({
+        data: {
+            title: "Public",
+            filename: "public.mp4",
+            path: `/video/${workspace.id}/pub-uuid-1.json/master.m3u8`,
+            isPublic: true,
+            ownerId: owner.id,
+            workspaceId: workspace.id,
+        },
+    })
+    return { owner, workspace, folder, privateVideo, publicVideo }
+}
+
+describe("GET/HEAD /api/auth/video-access", () => {
+    it("allows anonymous access to public videos and counts one master.m3u8 view per 30 minutes", async () => {
+        const { publicVideo } = await seedFixture()
+
+        const r1 = await GET(makeRequest(publicVideo.path, { "x-real-ip": "10.0.0.1" }))
+        expect(r1.status).toBe(200)
+
+        // Second master.m3u8 from the same viewer within 30 minutes is deduped.
+        const r2 = await GET(makeRequest(publicVideo.path, { "x-real-ip": "10.0.0.1" }))
+        expect(r2.status).toBe(200)
+
+        // HLS segment requests must never count as views.
+        const segUri = publicVideo.path.replace("/master.m3u8", "/seg-1-v1-a1.ts")
+        const r3 = await GET(makeRequest(segUri, { "x-real-ip": "10.0.0.99" }))
+        expect(r3.status).toBe(200)
+
+        const row = await db.video.findUniqueOrThrow({ where: { id: publicVideo.id }, select: { viewCount: true } })
+        expect(row.viewCount).toBe(1)
+
+        // HEAD mirrors GET status with empty body.
+        const head = await HEAD(makeRequest(publicVideo.path, { "x-real-ip": "10.0.0.1" }))
+        expect(head.status).toBe(200)
+    })
+
+    it("enforces private video watch rules: denies anonymous, unrelated users, and staff; allows owner, allowed lists, and workspace members", async () => {
+        const { owner, workspace, folder, privateVideo } = await seedFixture()
+
+        // Anonymous -> 401
+        expect((await GET(makeRequest(privateVideo.path))).status).toBe(401)
+
+        // Unrelated regular user -> 403
+        const stranger = await db.user.create({
+            data: { email: "stranger@test.local", name: "Stranger", hashedPassword: "hash", role: "USER" },
+        })
+        state.token = { sub: stranger.id, role: "USER" }
+        expect((await GET(makeRequest(privateVideo.path))).status).toBe(403)
+
+        // Platform SUPER_ADMIN does NOT bypass private watch rules -> 403
+        const superAdmin = await db.user.create({
+            data: { email: "sa@test.local", name: "SA", hashedPassword: "hash", role: "SUPER_ADMIN" },
+        })
+        state.token = { sub: superAdmin.id, role: "SUPER_ADMIN" }
+        expect((await GET(makeRequest(privateVideo.path))).status).toBe(403)
+
+        // Owner -> 200
+        state.token = { sub: owner.id, role: "USER" }
+        expect((await GET(makeRequest(privateVideo.path))).status).toBe(200)
+
+        // Video allowedUsers -> 200
+        const videoAllowed = await db.user.create({
+            data: { email: "vallow@test.local", name: "VAllow", hashedPassword: "hash", role: "USER" },
+        })
+        await db.video.update({
+            where: { id: privateVideo.id },
+            data: { allowedUsers: JSON.stringify([videoAllowed.id]) },
+        })
+        state.token = { sub: videoAllowed.id, role: "USER" }
+        expect((await GET(makeRequest(privateVideo.path))).status).toBe(200)
+
+        // Folder allowedUsers -> 200
+        const folderAllowed = await db.user.create({
+            data: { email: "fallow@test.local", name: "FAllow", hashedPassword: "hash", role: "USER" },
+        })
+        await db.folder.update({
+            where: { id: folder.id },
+            data: { allowedUsers: JSON.stringify([folderAllowed.id]) },
+        })
+        state.token = { sub: folderAllowed.id, role: "USER" }
+        expect((await GET(makeRequest(privateVideo.path))).status).toBe(200)
+
+        // Workspace member -> 200
+        const member = await db.user.create({
+            data: { email: "member@test.local", name: "Member", hashedPassword: "hash", role: "USER" },
+        })
+        await db.workspaceMember.create({
+            data: { workspaceId: workspace.id, userId: member.id, role: "VIEWER" },
+        })
+        state.token = { sub: member.id, role: "USER" }
+        expect((await GET(makeRequest(privateVideo.path))).status).toBe(200)
+    })
+
+    it("authenticates via API key, rejects expired keys, and enforces requireApiKeyForPublic", async () => {
+        const { owner, publicVideo, privateVideo } = await seedFixture()
+        const created = await createApiKeyForUser(owner.id, "Stream key")
+        expect("secret" in created).toBe(true)
+        if (!("secret" in created)) return
+
+        // Valid API key grants private video owned by key owner and increments useCount.
+        const ok = await GET(makeRequest(privateVideo.path, { "x-api-key": created.secret }))
+        expect(ok.status).toBe(200)
+        const keyRow = await db.apiKey.findUniqueOrThrow({ where: { id: created.apiKey.id }, select: { useCount: true } })
+        expect(keyRow.useCount).toBe(1)
+
+        // requireApiKeyForPublic blocks anonymous public access, allows API key.
+        await db.siteSettings.upsert({
+            where: { id: 1 },
+            create: { id: 1, requireApiKeyForPublic: true },
+            update: { requireApiKeyForPublic: true },
+        })
+        expect((await GET(makeRequest(publicVideo.path))).status).toBe(401)
+        expect((await GET(makeRequest(publicVideo.path, { "x-api-key": created.secret }))).status).toBe(200)
+
+        // Expired API key returns 401.
+        await db.apiKey.update({
+            where: { id: created.apiKey.id },
+            data: { expiresAt: new Date(Date.now() - 1000) },
+        })
+        expect((await GET(makeRequest(privateVideo.path, { "x-api-key": created.secret }))).status).toBe(401)
+    })
+})
