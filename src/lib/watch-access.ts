@@ -1,21 +1,14 @@
 import { isRole, roleHasPermission, type Role } from "@/lib/permission-map"
+import type { VideoVisibility, VisibilityViewer } from "@/lib/video-visibility"
 
-export type WatchViewer = {
-    id: string | null
-    role: Role
-    workspaceIds?: readonly string[]
-}
+export type WatchViewer = VisibilityViewer
 
 export type WatchTarget = {
-    isPublic: boolean
+    visibility: VideoVisibility
     ownerId: string | null
     allowedUsers: string | null
     workspaceId: string
-    folder: {
-        isPublic: boolean
-        ownerId: string | null
-        allowedUsers: string | null
-    } | null
+    folderID: number | null
 }
 
 export function watchRole(role: string | null | undefined): Role {
@@ -32,18 +25,18 @@ function listed(raw: string | null, userId: string) {
     }
 }
 
+/**
+ * Public is everyone. Otherwise the uploader and the video's allowed list can watch, plus the
+ * workspace's members for WORKSPACE and the folder's members for FOLDER. Staff and workspace
+ * owners do not bypass this. `visibleVideoWhere` is the query form of this rule.
+ */
 export function canWatchVideo(viewer: WatchViewer, video: WatchTarget) {
     if (!roleHasPermission(viewer.role, "VIDEO_READ")) return false
-    if (video.isPublic && (!video.folder || video.folder.isPublic)) return true
+    if (video.visibility === "PUBLIC") return true
     if (!viewer.id) return false
-    if (viewer.workspaceIds?.includes(video.workspaceId)) return true
-
-    if (video.isPublic && video.folder) {
-        return video.folder.ownerId === viewer.id || listed(video.folder.allowedUsers, viewer.id)
-    }
-
     if (video.ownerId === viewer.id) return true
     if (listed(video.allowedUsers, viewer.id)) return true
-    if (!video.folder) return false
-    return video.folder.ownerId === viewer.id || listed(video.folder.allowedUsers, viewer.id)
+    if (video.visibility === "WORKSPACE") return viewer.workspaceIds?.includes(video.workspaceId) ?? false
+    if (video.visibility === "FOLDER") return video.folderID != null && (viewer.folderIds?.includes(video.folderID) ?? false)
+    return false
 }

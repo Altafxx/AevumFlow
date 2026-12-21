@@ -1,11 +1,13 @@
 import { cookies } from "next/headers"
 import { rm } from "fs/promises"
 import { join } from "path"
+import type { Prisma } from "@/generated/prisma/client"
 import { db } from "@/lib/db-client"
 import type { Actor } from "@/lib/access"
 import { removeStoredVideo } from "@/lib/folder-release"
 import { minioClient } from "@/lib/minio-client"
 import { isStaffRole, roleHasPermission, type Permission } from "@/lib/permission-map"
+import type { VisibilityViewer } from "@/lib/video-visibility"
 import { workspaceRoleHas, type WorkspaceRole } from "@/lib/workspace-roles"
 
 export const WORKSPACE_COOKIE = "aevumflow-workspace"
@@ -87,6 +89,47 @@ export async function memberWorkspaceIds(userId: string | null) {
     if (!userId) return []
     const memberships = await db.workspaceMember.findMany({ where: { userId }, select: { workspaceId: true } })
     return memberships.map((membership) => membership.workspaceId)
+}
+
+export async function memberFolderIds(userId: string | null) {
+    if (!userId) return []
+    const memberships = await db.folderMember.findMany({ where: { userId }, select: { folderId: true } })
+    return memberships.map((membership) => membership.folderId)
+}
+
+/** Everything `canWatchVideo` and `visibleVideoWhere` need to know about the actor. */
+export async function watchViewerFor(actor: Actor): Promise<VisibilityViewer> {
+    const [workspaceIds, folderIds] = await Promise.all([memberWorkspaceIds(actor.id), memberFolderIds(actor.id)])
+    return { id: actor.id, role: actor.role, workspaceIds, folderIds }
+}
+
+export async function isFolderMember(userId: string | null, folderId: number) {
+    if (!userId) return false
+    const membership = await db.folderMember.findUnique({
+        where: { folderId_userId: { folderId, userId } },
+        select: { userId: true },
+    })
+    return membership != null
+}
+
+/** Removes a workspace membership along with the person's memberships of that workspace's folders. */
+export async function leaveWorkspaceRows(workspaceId: string, userId: string) {
+    await db.$transaction([
+        db.folderMember.deleteMany({ where: { userId, folder: { workspaceId } } }),
+        db.workspaceMember.deleteMany({ where: { workspaceId, userId } }),
+    ])
+}
+
+/** Members open a folder. The workspace Owner also sees it in lists, locked. Nobody else sees it. */
+export function folderListWhere(workspaceId: string, userId: string, role: WorkspaceRole | null): Prisma.FolderWhereInput {
+    if (role === "OWNER") return { workspaceId }
+    return { workspaceId, members: { some: { userId } } }
+}
+
+/** The folder creator and the workspace Owner can delete a folder. Its videos move to the workspace root. */
+export function canDeleteFolder(actor: Actor, folder: { ownerId: string | null }, role: WorkspaceRole | null) {
+    if (!actor.id || !roleHasPermission(actor.role, "FOLDER_DELETE")) return false
+    return folder.ownerId === actor.id || role === "OWNER"
 }
 
 export async function workspaceRoleFor(userId: string | null, workspaceId: string): Promise<WorkspaceRole | null> {

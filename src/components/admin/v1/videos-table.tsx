@@ -58,8 +58,8 @@ export function VideosTableV1({ videos, canManage }: { videos: AdminVideo[]; can
                 {
                     id: "access",
                     header: "Access",
-                    sortValue: (video) => video.isPublic ? "Public" : "Private",
-                    cell: (video) => <AccessBadgeV1 isPublic={video.isPublic} />,
+                    sortValue: (video) => video.visibility,
+                    cell: (video) => <AccessBadgeV1 visibility={video.visibility} />,
                 },
                 {
                     id: "status",

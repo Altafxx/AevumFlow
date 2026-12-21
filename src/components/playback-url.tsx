@@ -37,7 +37,7 @@ export function PlaybackUrl({ url, requireApiKey = false }: { url: string; requi
             <p className="text-sm text-muted-foreground">
                 {requireApiKey
                     ? "This link needs an API key. Add "
-                    : "For a private video, add "}
+                    : "For a video that is not public, add "}
                 <span className="font-mono text-foreground">?key=</span>
                 {requireApiKey
                     ? " before opening it. Signing in plays the video on this page, and the link still needs the key. "

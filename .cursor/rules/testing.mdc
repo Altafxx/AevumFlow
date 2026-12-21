@@ -31,4 +31,6 @@ afterAll(async () => { await db.$disconnect(); testDb.cleanup() })
 - To read emailed codes or links, partially mock `@/lib/smtp` and replace only `sendMail`. To make mail available, save an SMTP host and From address in `siteSettings`.
 - `src/test-utils/setup.ts` replaces `nodemailer` with a fake, clears `SMTP_*`, and sets a test `NEXTAUTH_SECRET`. Keep it, so no test can send a real email.
 - Replace ffmpeg, MinIO, and `@/lib/video-queue` with fakes.
+- A migration that converts data gets a test that applies the earlier migrations to an in-memory `node:sqlite` database, seeds old rows, applies the new migration, and checks the result. See `src/lib/video-visibility.migration.test.ts`.
+- When a watch rule changes, keep `src/lib/video-visibility.integration.test.ts` passing. It checks that the `visibleVideoWhere` query and `canWatchVideo` agree for every scope.
 - If tests fail with "Could not locate the bindings file", run `npm rebuild better-sqlite3`.

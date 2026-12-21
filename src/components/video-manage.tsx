@@ -71,7 +71,7 @@ export function VideoManage({
                 return
             }
             toast.success(result.message)
-            router.push("/explore")
+            router.push("/home")
             router.refresh()
         } finally {
             setIsDeleting(false)

@@ -13,6 +13,7 @@ import { videoStorageMap } from "@/lib/storage-usage"
 import { accountProfileSchema } from "@/lib/schemas/account"
 import { zodError } from "@/lib/schemas/result"
 import { adminVideoSchema } from "@/lib/schemas/video"
+import { visibilityError, type VideoVisibility } from "@/lib/video-visibility"
 
 function ownerLabel(owner: { name: string | null; email: string | null } | null) {
     return owner?.name || owner?.email || null
@@ -24,7 +25,7 @@ async function requireStaff(from: string) {
         redirect(`/admin/login?from=${encodeURIComponent(from)}`)
     }
     if (!isStaffRole(actor.role)) {
-        redirect("/explore")
+        redirect("/home")
     }
     return { id: actor.id, role: actor.role }
 }
@@ -51,7 +52,7 @@ export async function fetchAdminDirectory(): Promise<{ directory: AdminDirectory
             include: {
                 owner: { select: { name: true, email: true } },
                 workspace: { select: { name: true } },
-                _count: { select: { Video: true } },
+                _count: { select: { Video: true, members: true } },
             },
         }),
         db.user.findMany({
@@ -75,7 +76,8 @@ export async function fetchAdminDirectory(): Promise<{ directory: AdminDirectory
             title: video.title,
             description: video.description,
             filename: video.filename,
-            isPublic: video.isPublic,
+            visibility: video.visibility,
+            inFolder: video.folderID != null,
             isProcessing: video.isProcessing,
             isReady: video.isReady,
             createdAt: video.createdAt.toISOString(),
@@ -86,7 +88,7 @@ export async function fetchAdminDirectory(): Promise<{ directory: AdminDirectory
             id: folder.id,
             name: folder.name,
             path: folder.path,
-            isPublic: folder.isPublic,
+            memberCount: folder._count.members,
             createdAt: folder.createdAt.toISOString(),
             videoCount: folder._count.Video,
             ownerName: ownerLabel(folder.owner),
@@ -264,34 +266,38 @@ export async function updateUserProfile(userId: string, name: string, email: str
     return { ok: true as const }
 }
 
-export async function updateAdminVideo(videoId: number, title: string, description: string, isPublic: boolean) {
+export async function updateAdminVideo(videoId: number, title: string, description: string, visibility: VideoVisibility) {
     const actor = await requireSuperAdmin()
     if (!actor) return { error: "Only the super admin can change videos" }
 
-    const parsed = adminVideoSchema.safeParse({ title, description, isPublic })
+    const parsed = adminVideoSchema.safeParse({ title, description, visibility })
     if (!parsed.success) return { error: zodError(parsed.error) }
     const nextTitle = parsed.data.title
     const nextDescription = parsed.data.description
 
-    const video = await db.video.findUnique({ where: { id: videoId }, select: { id: true } })
+    const video = await db.video.findUnique({ where: { id: videoId }, select: { id: true, folderID: true } })
     if (!video) return { error: "Video not found" }
+    const invalid = visibilityError(parsed.data.visibility, video.folderID)
+    if (invalid) return { error: invalid }
 
     await db.video.update({
         where: { id: videoId },
         data: {
             title: nextTitle,
             description: nextDescription ? nextDescription : null,
-            isPublic: parsed.data.isPublic,
+            visibility: parsed.data.visibility,
+            ...(parsed.data.visibility === "PUBLIC" ? { allowedUsers: null } : {}),
         },
     })
 
     revalidatePath("/admin")
     revalidatePath("/explore")
+    revalidatePath("/home")
     revalidatePath(`/${videoId}`)
     return { ok: true as const }
 }
 
-export async function updateAdminFolder(folderId: number, name: string, isPublic: boolean) {
+export async function updateAdminFolder(folderId: number, name: string) {
     const actor = await requireSuperAdmin()
     if (!actor) return { error: "Only the super admin can change folders" }
 
@@ -312,7 +318,7 @@ export async function updateAdminFolder(folderId: number, name: string, isPublic
     try {
         await db.folder.update({
             where: { id: folderId },
-            data: { name: nextName, isPublic },
+            data: { name: nextName },
         })
     } catch (error) {
         console.error("Could not update folder", error)
@@ -321,7 +327,7 @@ export async function updateAdminFolder(folderId: number, name: string, isPublic
 
     revalidatePath("/admin")
     revalidatePath("/folders")
-    revalidatePath("/explore")
+    revalidatePath("/home")
     return { ok: true as const }
 }
 
@@ -339,6 +345,7 @@ export async function deleteAdminVideo(videoId: number) {
     revalidatePath("/admin")
     revalidatePath("/admin/statistics")
     revalidatePath("/explore")
+    revalidatePath("/home")
     revalidatePath("/folders")
     revalidatePath(`/${videoId}`)
     return { ok: true as const }
@@ -355,6 +362,7 @@ export async function deleteAdminFolder(folderId: number) {
     revalidatePath("/admin/statistics")
     revalidatePath("/folders")
     revalidatePath("/explore")
+    revalidatePath("/home")
     for (const videoId of released.videoIds) revalidatePath(`/${videoId}`)
     return { ok: true as const }
 }

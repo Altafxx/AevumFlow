@@ -63,7 +63,7 @@ async function folder(owner: { id: string; workspaceId: string }, name: string, 
     return db.folder.create({ data: { name, path: `/${owner.workspaceId}/${slug}`, ownerId: owner.id, workspaceId: owner.workspaceId } })
 }
 
-async function video(owner: { id: string; workspaceId: string }, key: string, extra: { folderID?: number; viewCount?: number; isProcessing?: boolean } = {}) {
+async function video(owner: { id: string; workspaceId: string }, key: string, extra: { folderID?: number; viewCount?: number; isProcessing?: boolean; visibility?: "PUBLIC" | "WORKSPACE" | "FOLDER" | "PRIVATE" } = {}) {
     return db.video.create({
         data: {
             title: key,
@@ -102,12 +102,12 @@ async function staff() {
 }
 
 describe("admin access", () => {
-    it("sends signed-out visitors to the admin login and non-staff to explore", async () => {
+    it("sends signed-out visitors to the admin login and non-staff home", async () => {
         expect(await redirectOf(() => admin.fetchAdminDirectory())).toBe("/admin/login?from=%2Fadmin")
         expect(await redirectOf(() => admin.fetchUsageStatistics())).toBe("/admin/login?from=%2Fadmin%2Fstatistics")
         signIn(await account("user", "USER"))
-        expect(await redirectOf(() => admin.fetchAdminDirectory())).toBe("/explore")
-        expect(await redirectOf(() => admin.fetchVideoQueue())).toBe("/explore")
+        expect(await redirectOf(() => admin.fetchAdminDirectory())).toBe("/home")
+        expect(await redirectOf(() => admin.fetchVideoQueue())).toBe("/home")
     })
 
     it("lists videos, folders with their workspace, and users for staff", async () => {
@@ -118,8 +118,8 @@ describe("admin access", () => {
 
         const { directory, actorRole } = await admin.fetchAdminDirectory()
         expect(actorRole).toBe("ADMIN")
-        expect(directory.folders).toEqual([expect.objectContaining({ name: "Trips", videoCount: 1, ownerName: "user", workspaceName: "user's workspace" })])
-        expect(directory.videos).toEqual([expect.objectContaining({ folderName: "Trips", ownerName: "user" })])
+        expect(directory.folders).toEqual([expect.objectContaining({ name: "Trips", videoCount: 1, memberCount: 0, ownerName: "user", workspaceName: "user's workspace" })])
+        expect(directory.videos).toEqual([expect.objectContaining({ folderName: "Trips", ownerName: "user", visibility: "WORKSPACE", inFolder: true })])
         expect(directory.users.map((item) => item.email)).toEqual(["admin@example.test", "root@example.test", "user@example.test"])
     })
 
@@ -222,13 +222,18 @@ describe("video and folder management", () => {
         const { superAdmin, admin: staffAdmin, user } = await staff()
         const v = await video(user, "ws/edit")
         signIn(staffAdmin)
-        expect(await admin.updateAdminVideo(v.id, "New title", "", false)).toEqual({ error: expect.stringContaining("Only the super admin") })
+        expect(await admin.updateAdminVideo(v.id, "New title", "", "PRIVATE")).toEqual({ error: expect.stringContaining("Only the super admin") })
 
         signIn(superAdmin)
-        expect(await admin.updateAdminVideo(v.id, "x", "", false)).toEqual({ error: "Title must be 2 to 120 characters" })
-        expect(await admin.updateAdminVideo(9999, "New title", "", false)).toEqual({ error: "Video not found" })
-        expect(await admin.updateAdminVideo(v.id, " New title ", "  ", false)).toEqual({ ok: true })
-        expect(await db.video.findUniqueOrThrow({ where: { id: v.id } })).toMatchObject({ title: "New title", description: null, isPublic: false })
+        expect(await admin.updateAdminVideo(v.id, "x", "", "PRIVATE")).toEqual({ error: "Title must be 2 to 120 characters" })
+        expect(await admin.updateAdminVideo(9999, "New title", "", "PRIVATE")).toEqual({ error: "Video not found" })
+        expect(await admin.updateAdminVideo(v.id, "New title", "", "FOLDER")).toEqual({ error: "Folder visibility needs the video to be in a folder" })
+        expect(await admin.updateAdminVideo(v.id, " New title ", "  ", "PRIVATE")).toEqual({ ok: true })
+        expect(await db.video.findUniqueOrThrow({ where: { id: v.id } })).toMatchObject({ title: "New title", description: null, visibility: "PRIVATE" })
+
+        await db.video.update({ where: { id: v.id }, data: { allowedUsers: JSON.stringify(["friend"]) } })
+        expect(await admin.updateAdminVideo(v.id, "New title", "", "PUBLIC")).toEqual({ ok: true })
+        expect(await db.video.findUniqueOrThrow({ where: { id: v.id } })).toMatchObject({ visibility: "PUBLIC", allowedUsers: null })
     })
 
     it("lets only the super admin delete videos, and removes their files", async () => {
@@ -255,20 +260,21 @@ describe("video and folder management", () => {
         await folder(staffAdmin, "Holidays")
 
         signIn(staffAdmin)
-        expect(await admin.updateAdminFolder(trips.id, "Renamed", true)).toEqual({ error: expect.stringContaining("Only the super admin") })
+        expect(await admin.updateAdminFolder(trips.id, "Renamed")).toEqual({ error: expect.stringContaining("Only the super admin") })
 
         signIn(superAdmin)
-        expect(await admin.updateAdminFolder(trips.id, "  ", true)).toEqual({ error: expect.stringContaining("Enter a folder name") })
-        expect(await admin.updateAdminFolder(9999, "X", true)).toEqual({ error: "Folder not found" })
-        expect(await admin.updateAdminFolder(trips.id, "Work", true)).toEqual({ error: expect.stringContaining("already exists") })
-        expect(await admin.updateAdminFolder(trips.id, "Holidays", false)).toEqual({ ok: true })
-        expect(await db.folder.findUniqueOrThrow({ where: { id: trips.id } })).toMatchObject({ name: "Holidays", isPublic: false, path: trips.path })
+        expect(await admin.updateAdminFolder(trips.id, "  ")).toEqual({ error: expect.stringContaining("Enter a folder name") })
+        expect(await admin.updateAdminFolder(9999, "X")).toEqual({ error: "Folder not found" })
+        expect(await admin.updateAdminFolder(trips.id, "Work")).toEqual({ error: expect.stringContaining("already exists") })
+        expect(await admin.updateAdminFolder(trips.id, "Holidays")).toEqual({ ok: true })
+        expect(await db.folder.findUniqueOrThrow({ where: { id: trips.id } })).toMatchObject({ name: "Holidays", path: trips.path })
     })
 
-    it("lets only the super admin delete folders, moving their videos out", async () => {
+    it("lets only the super admin delete folders, moving their videos out and folder-only videos to private", async () => {
         const { superAdmin, admin: staffAdmin, user } = await staff()
         const trips = await folder(user, "Trips", "trips-uuid")
         const v = await video(user, `${user.workspaceId}/trips-uuid/v1`, { folderID: trips.id })
+        const folderOnly = await video(user, `${user.workspaceId}/trips-uuid/v2`, { folderID: trips.id, visibility: "FOLDER" })
 
         signIn(staffAdmin)
         expect(await admin.deleteAdminFolder(trips.id)).toEqual({ error: expect.stringContaining("Only the super admin") })
@@ -278,6 +284,8 @@ describe("video and folder management", () => {
         expect(await db.video.findUniqueOrThrow({ where: { id: v.id } })).toMatchObject({
             folderID: null,
             path: `/video/${user.workspaceId}/v1.json/master.m3u8`,
+            visibility: "WORKSPACE",
         })
+        expect(await db.video.findUniqueOrThrow({ where: { id: folderOnly.id } })).toMatchObject({ folderID: null, visibility: "PRIVATE" })
     })
 })

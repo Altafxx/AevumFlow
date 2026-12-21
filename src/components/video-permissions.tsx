@@ -3,23 +3,29 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { X, Plus, Lock, Globe } from "lucide-react";
 import { updateVideoPermissions } from "@/app/action/video";
+import { VisibilitySelect } from "@/components/visibility-select";
+import { formatVideoVisibility, VIDEO_VISIBILITY_OPTIONS, type VideoVisibility } from "@/lib/video-visibility";
 import { toast } from "sonner";
 
 interface VideoPermissionsProps {
     videoId: number;
-    isPublic: boolean;
+    visibility: VideoVisibility;
+    inFolder: boolean;
     allowedUsers?: string[];
     isOwner: boolean;
 }
 
-export default function VideoPermissions({ videoId, isPublic, allowedUsers = [], isOwner }: VideoPermissionsProps) {
-    const [isVideoPublic, setIsVideoPublic] = useState(isPublic);
+function describe(visibility: VideoVisibility) {
+    return VIDEO_VISIBILITY_OPTIONS.find((option) => option.value === visibility)?.description ?? ""
+}
+
+export default function VideoPermissions({ videoId, visibility, inFolder, allowedUsers = [], isOwner }: VideoPermissionsProps) {
+    const [scope, setScope] = useState<VideoVisibility>(visibility);
     const [userList, setUserList] = useState<string[]>(allowedUsers);
     const [newUser, setNewUser] = useState("");
     const [isLoading, setIsLoading] = useState(false);
@@ -29,13 +35,13 @@ export default function VideoPermissions({ videoId, isPublic, allowedUsers = [],
             <Card>
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2">
-                        {isPublic ? <Globe className="h-5 w-5" /> : <Lock className="h-5 w-5" />}
+                        {visibility === "PUBLIC" ? <Globe className="h-5 w-5" /> : <Lock className="h-5 w-5" />}
                         Video Access
                     </CardTitle>
                 </CardHeader>
                 <CardContent>
                     <p className="text-sm text-muted-foreground">
-                        This video is {isPublic ? "public" : "private"}. Only the owner can modify permissions.
+                        {formatVideoVisibility(visibility)}: {describe(visibility)} Only the owner can change this.
                     </p>
                 </CardContent>
             </Card>
@@ -56,7 +62,7 @@ export default function VideoPermissions({ videoId, isPublic, allowedUsers = [],
     const handleSave = async () => {
         setIsLoading(true);
         try {
-            const result = await updateVideoPermissions(videoId, isVideoPublic, userList);
+            const result = await updateVideoPermissions(videoId, scope, userList);
             if (result instanceof Error) {
                 toast.error(result.message);
             } else {
@@ -73,51 +79,42 @@ export default function VideoPermissions({ videoId, isPublic, allowedUsers = [],
         <Card>
             <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                    {isVideoPublic ? <Globe className="h-5 w-5" /> : <Lock className="h-5 w-5" />}
+                    {scope === "PUBLIC" ? <Globe className="h-5 w-5" /> : <Lock className="h-5 w-5" />}
                     Video Permissions
                 </CardTitle>
             </CardHeader>
             <CardContent className="space-y-6">
-                <div className="flex items-center space-x-2">
-                    <Switch
-                        id="public-video"
-                        checked={isVideoPublic}
-                        onCheckedChange={setIsVideoPublic}
-                    />
-                    <Label htmlFor="public-video">
-                        Make this video public
-                    </Label>
+                <div className="space-y-2">
+                    <Label htmlFor="video-visibility">Who can watch</Label>
+                    <VisibilitySelect id="video-visibility" value={scope} onChange={setScope} inFolder={inFolder} />
                 </div>
 
-                {!isVideoPublic && (
+                {scope !== "PUBLIC" && (
                     <div className="space-y-4">
-                        <Label>Allowed Users (User IDs or emails)</Label>
+                        <Label>Also allow these user IDs</Label>
                         <div className="flex gap-2">
                             <Input
-                                placeholder="Enter user ID or email"
+                                placeholder="Enter a user ID"
                                 value={newUser}
                                 onChange={(e) => setNewUser(e.target.value)}
-                                onKeyPress={(e) => e.key === 'Enter' && addUser()}
+                                onKeyDown={(e) => e.key === 'Enter' && addUser()}
                             />
-                            <Button onClick={addUser} size="sm">
+                            <Button onClick={addUser} size="sm" aria-label="Add user">
                                 <Plus className="h-4 w-4" />
                             </Button>
                         </div>
-                        
+
                         {userList.length > 0 && (
-                            <div className="space-y-2">
-                                <Label>Allowed Users:</Label>
-                                <div className="flex flex-wrap gap-2">
-                                    {userList.map((user) => (
-                                        <Badge key={user} variant="secondary" className="flex items-center gap-1">
-                                            {user}
-                                            <X
-                                                className="h-3 w-3 cursor-pointer"
-                                                onClick={() => removeUser(user)}
-                                            />
-                                        </Badge>
-                                    ))}
-                                </div>
+                            <div className="flex flex-wrap gap-2">
+                                {userList.map((user) => (
+                                    <Badge key={user} variant="secondary" className="flex items-center gap-1">
+                                        {user}
+                                        <X
+                                            className="h-3 w-3 cursor-pointer"
+                                            onClick={() => removeUser(user)}
+                                        />
+                                    </Badge>
+                                ))}
                             </div>
                         )}
                     </div>

@@ -3,7 +3,7 @@
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import type { HomeHoverPreview } from "@/lib/hover-preview"
 import { placeholderThumbnailUrl } from "@/lib/placeholder-thumbnail-path"
-import { Clock, FolderIcon, Loader2, PlayCircle } from "lucide-react"
+import { Building2, Clock, FolderIcon, Loader2, PlayCircle } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
 import { useState } from "react"
@@ -17,6 +17,7 @@ export function HomeVideoCard({
     isProcessing,
     isReady,
     folderName,
+    workspaceName,
     hover,
     gifSrc,
     videoSrc,
@@ -29,6 +30,7 @@ export function HomeVideoCard({
     isProcessing: boolean
     isReady: boolean
     folderName: string | null
+    workspaceName?: string | null
     hover: HomeHoverPreview
     gifSrc: string | null
     videoSrc: string | null
@@ -108,6 +110,13 @@ export function HomeVideoCard({
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
                         <Clock size={12} />
                         {createdLabel}
+                        {workspaceName ? (
+                            <>
+                                <span>•</span>
+                                <Building2 size={12} />
+                                <span className="truncate">{workspaceName}</span>
+                            </>
+                        ) : null}
                     </div>
                 </CardFooter>
             </Card>

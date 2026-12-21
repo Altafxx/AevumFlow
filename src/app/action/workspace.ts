@@ -11,6 +11,7 @@ import {
     clearCurrentWorkspaceCookie,
     deleteWorkspaceAndContent,
     getWorkspaceContext,
+    leaveWorkspaceRows,
     setCurrentWorkspaceCookie,
     workspaceRoleFor,
 } from "@/lib/workspace"
@@ -185,7 +186,7 @@ export async function removeWorkspaceMember(userId: string) {
         return failure("You can only remove members below your role")
     }
 
-    await db.workspaceMember.delete({ where: { workspaceId_userId: { workspaceId, userId } } })
+    await leaveWorkspaceRows(workspaceId, userId)
     revalidatePath("/workspace")
     return { ok: true as const, message: "Member removed" }
 }
@@ -197,9 +198,7 @@ export async function leaveWorkspace() {
         return failure("The owner cannot leave. Delete the workspace instead.")
     }
 
-    await db.workspaceMember.deleteMany({
-        where: { workspaceId: current.workspace.id, userId: current.actor.id },
-    })
+    await leaveWorkspaceRows(current.workspace.id, current.actor.id)
     await clearCurrentWorkspaceCookie()
     revalidateWorkspacePages()
     return { ok: true as const, message: `You left ${current.workspace.name}` }

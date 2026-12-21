@@ -3,70 +3,235 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { Plus, Folder as FolderIcon, Trash2, Loader2, Video } from "lucide-react";
-import { useEffect, useState } from "react";
-import { createFolder, deleteFolder, fetchFoldersWithStats } from "@/app/action/folder";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Plus, Folder as FolderIcon, Trash2, Loader2, Video, Lock, Users } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import {
+    addFolderMember,
+    createFolder,
+    deleteFolder,
+    fetchFolderMembers,
+    fetchFoldersWithStats,
+    removeFolderMember,
+} from "@/app/action/folder";
 import { toast } from "sonner";
 
-interface Folder {
-    id: number;
-    name: string;
-    path: string;
-    createdAt: string;
-    videoCount: number;
-    ownerId: string | null;
-    canDelete: boolean;
+type FolderRow = Awaited<ReturnType<typeof fetchFoldersWithStats>>["folders"][number];
+type MemberList = Exclude<Awaited<ReturnType<typeof fetchFolderMembers>>, { error: string }>;
+
+function personLabel(person: { name: string | null; email: string | null; id: string }) {
+    return person.name || person.email || person.id
+}
+
+function FolderMembersDialog({ folder, onChanged }: { folder: FolderRow; onChanged: () => void }) {
+    const [open, setOpen] = useState(false)
+    const [list, setList] = useState<MemberList | null>(null)
+    const [picked, setPicked] = useState("")
+    const [busy, setBusy] = useState(false)
+    const [confirmRemove, setConfirmRemove] = useState<MemberList["members"][number] | null>(null)
+
+    const load = useCallback(async () => {
+        const result = await fetchFolderMembers(folder.id)
+        if ("error" in result) {
+            toast.error(result.error)
+            return
+        }
+        setList(result)
+        setPicked("")
+    }, [folder.id])
+
+    const changeOpen = (next: boolean) => {
+        setOpen(next)
+        if (next) void load()
+    }
+
+    const add = async () => {
+        if (!picked) return
+        setBusy(true)
+        try {
+            const result = await addFolderMember(folder.id, picked)
+            if ("error" in result) {
+                toast.error(result.error)
+                return
+            }
+            toast.success("Member added")
+            await load()
+            onChanged()
+        } finally {
+            setBusy(false)
+        }
+    }
+
+    const remove = async () => {
+        if (!confirmRemove) return
+        setBusy(true)
+        try {
+            const result = await removeFolderMember(folder.id, confirmRemove.id)
+            if ("error" in result) {
+                toast.error(result.error)
+                return
+            }
+            toast.success("Member removed")
+            setConfirmRemove(null)
+            await load()
+            onChanged()
+        } finally {
+            setBusy(false)
+        }
+    }
+
+    return (
+        <>
+            <Dialog open={open} onOpenChange={changeOpen}>
+                <DialogTrigger asChild>
+                    <Button variant="ghost" size="icon" aria-label={`Members of ${folder.name}`}>
+                        <Users className="h-4 w-4" />
+                    </Button>
+                </DialogTrigger>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Members of {folder.name}</DialogTitle>
+                        <DialogDescription>
+                            Only members can see this folder and watch its folder-only videos.
+                            {list && !list.canManage ? " Only the folder creator can change who is in it." : ""}
+                        </DialogDescription>
+                    </DialogHeader>
+                    {!list ? (
+                        <div className="flex justify-center py-6">
+                            <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                        </div>
+                    ) : (
+                        <div className="space-y-4">
+                            <ul className="divide-y rounded-md border">
+                                {list.members.map((member) => (
+                                    <li key={member.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                                        <div className="min-w-0">
+                                            <p className="truncate text-sm font-medium">{personLabel(member)}</p>
+                                            {member.isCreator && <p className="text-xs text-muted-foreground">Creator</p>}
+                                        </div>
+                                        {list.canManage && !member.isCreator && (
+                                            <Button
+                                                variant="ghost"
+                                                size="icon"
+                                                aria-label={`Remove ${personLabel(member)}`}
+                                                onClick={() => setConfirmRemove(member)}
+                                            >
+                                                <Trash2 className="h-4 w-4 text-destructive" />
+                                            </Button>
+                                        )}
+                                    </li>
+                                ))}
+                            </ul>
+                            {list.canManage && (
+                                <div className="flex gap-2">
+                                    <Select value={picked} onValueChange={setPicked} disabled={list.candidates.length === 0}>
+                                        <SelectTrigger aria-label="Workspace member to add">
+                                            <SelectValue placeholder={list.candidates.length === 0 ? "Everyone in the workspace is a member" : "Add a workspace member"} />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {list.candidates.map((person) => (
+                                                <SelectItem key={person.id} value={person.id}>{personLabel(person)}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <Button type="button" onClick={() => void add()} disabled={!picked || busy}>
+                                        Add
+                                    </Button>
+                                </div>
+                            )}
+                        </div>
+                    )}
+                </DialogContent>
+            </Dialog>
+            <Dialog open={confirmRemove != null} onOpenChange={(next) => !next && setConfirmRemove(null)}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Remove this member?</DialogTitle>
+                        <DialogDescription>
+                            {confirmRemove ? personLabel(confirmRemove) : ""} will no longer see {folder.name} or its folder-only videos.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setConfirmRemove(null)} disabled={busy}>Cancel</Button>
+                        <Button variant="destructive" onClick={() => void remove()} disabled={busy}>
+                            {busy ? "Removing…" : "Remove member"}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+        </>
+    )
 }
 
 export default function Folders() {
-    const [folders, setFolders] = useState<Folder[]>([]);
+    const [folders, setFolders] = useState<FolderRow[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [canCreate, setCanCreate] = useState(false);
     const [workspaceName, setWorkspaceName] = useState<string | null>(null);
+    const [confirmDelete, setConfirmDelete] = useState<FolderRow | null>(null);
+    const [deleting, setDeleting] = useState(false);
+
+    const reload = useCallback(async () => {
+        try {
+            const folderData = await fetchFoldersWithStats();
+            setFolders(folderData.folders);
+            setCanCreate(folderData.canCreate);
+            setWorkspaceName(folderData.workspace?.name ?? null);
+        } catch (error) {
+            console.error('Error fetching folders:', error);
+            toast.error("Failed to fetch folders");
+        } finally {
+            setIsLoading(false);
+        }
+    }, []);
 
     useEffect(() => {
         const getFolders = async () => {
-            try {
-                const folderData = await fetchFoldersWithStats();
-                setFolders(folderData.folders);
-                setCanCreate(folderData.canCreate);
-                setWorkspaceName(folderData.workspace?.name ?? null);
-            } catch (error) {
-                console.error('Error fetching folders:', error);
-                toast.error("Failed to fetch folders");
-            } finally {
-                setIsLoading(false);
-            }
+            await reload();
         };
         getFolders();
-    }, []);
+    }, [reload]);
 
     const handleKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
         if (e.key === 'Enter') {
             e.preventDefault();
-            const input = e.currentTarget;
-            submitFolder(input);
+            submitFolder(e.currentTarget);
         }
     };
 
     const submitFolder = async (e: HTMLInputElement) => {
         try {
             const res = await createFolder(e.value);
-
             if ("error" in res) {
                 toast.error(res.error);
                 return;
             }
-
-            setFolders([...folders, { ...res.folder, videoCount: 0, canDelete: true }]);
             toast.success(res.message);
             setIsDialogOpen(false);
             e.value = '';
+            await reload();
         } catch {
             toast.error("Could not create the folder");
         }
     };
+
+    const removeFolder = async () => {
+        if (!confirmDelete) return
+        setDeleting(true)
+        try {
+            const result = await deleteFolder(confirmDelete.id)
+            if ("error" in result) {
+                toast.error(result.error)
+                return
+            }
+            setFolders(folders.filter((item) => item.id !== confirmDelete.id))
+            toast.success(result.message)
+            setConfirmDelete(null)
+        } finally {
+            setDeleting(false)
+        }
+    }
 
     return (
         <main className="flex flex-col min-h-screen py-24 px-4">
@@ -89,7 +254,7 @@ export default function Folders() {
                             <DialogHeader>
                                 <DialogTitle>Create Folder</DialogTitle>
                                 <DialogDescription>
-                                    Create a new folder to organize your videos
+                                    Only you are a member at first. Add workspace members from the folder&apos;s Members button.
                                 </DialogDescription>
                             </DialogHeader>
                             <div className="space-y-4 py-4">
@@ -125,41 +290,46 @@ export default function Folders() {
                                 key={folder.id}
                                 className="group bg-card/50 backdrop-blur-xs hover:bg-card/80 border rounded-lg p-4 transition-all duration-300"
                             >
-                                <div className="flex items-center justify-between">
-                                    <div className="flex items-center gap-3">
+                                <div className="flex items-center justify-between gap-2">
+                                    <div className="flex items-center gap-3 min-w-0">
                                         <div className="p-2 bg-primary/10 rounded-lg">
-                                            <FolderIcon className="h-5 w-5 text-primary" />
+                                            {folder.locked
+                                                ? <Lock className="h-5 w-5 text-muted-foreground" />
+                                                : <FolderIcon className="h-5 w-5 text-primary" />}
                                         </div>
-                                        <div>
-                                            <h3 className="font-medium">{folder.name}</h3>
-                                            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                                                <span>{new Date(folder.createdAt).toLocaleDateString()}</span>
-                                                <span>•</span>
-                                                <div className="flex items-center gap-1">
-                                                    <Video className="h-3 w-3" />
-                                                    <span>{folder.videoCount} {folder.videoCount === 1 ? 'video' : 'videos'}</span>
-                                                </div>
+                                        <div className="min-w-0">
+                                            <h3 className="font-medium truncate">{folder.name}</h3>
+                                            <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                                                {folder.locked ? (
+                                                    <span>You are not a member</span>
+                                                ) : (
+                                                    <>
+                                                        <span>{new Date(folder.createdAt).toLocaleDateString()}</span>
+                                                        <span>•</span>
+                                                        <div className="flex items-center gap-1">
+                                                            <Video className="h-3 w-3" />
+                                                            <span>{folder.videoCount} {folder.videoCount === 1 ? 'video' : 'videos'}</span>
+                                                        </div>
+                                                        <span>•</span>
+                                                        <span>{folder.memberCount} {folder.memberCount === 1 ? 'member' : 'members'}</span>
+                                                    </>
+                                                )}
                                             </div>
                                         </div>
                                     </div>
-                                    {folder.canDelete && (
-                                        <Button
-                                            variant="ghost"
-                                            size="icon"
-                                            className="opacity-0 group-hover:opacity-100 transition-opacity"
-                                            onClick={async () => {
-                                                const result = await deleteFolder(folder.id)
-                                                if ("error" in result) {
-                                                    toast.error(result.error)
-                                                    return
-                                                }
-                                                setFolders(folders.filter((item) => item.id !== folder.id))
-                                                toast.success(result.message)
-                                            }}
-                                        >
-                                            <Trash2 className="h-4 w-4 text-destructive" />
-                                        </Button>
-                                    )}
+                                    <div className="flex items-center">
+                                        {!folder.locked && <FolderMembersDialog folder={folder} onChanged={() => void reload()} />}
+                                        {folder.canDelete && (
+                                            <Button
+                                                variant="ghost"
+                                                size="icon"
+                                                aria-label={`Delete ${folder.name}`}
+                                                onClick={() => setConfirmDelete(folder)}
+                                            >
+                                                <Trash2 className="h-4 w-4 text-destructive" />
+                                            </Button>
+                                        )}
+                                    </div>
                                 </div>
                             </div>
                         ))}
@@ -171,6 +341,22 @@ export default function Folders() {
                     </div>
                 )}
             </div>
+            <Dialog open={confirmDelete != null} onOpenChange={(next) => !next && setConfirmDelete(null)}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Delete this folder?</DialogTitle>
+                        <DialogDescription>
+                            {confirmDelete?.name} will be removed. Its videos move outside the folder, and videos shared only with this folder become private.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setConfirmDelete(null)} disabled={deleting}>Cancel</Button>
+                        <Button variant="destructive" onClick={() => void removeFolder()} disabled={deleting}>
+                            {deleting ? "Deleting…" : "Delete folder"}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </main>
     );
 }

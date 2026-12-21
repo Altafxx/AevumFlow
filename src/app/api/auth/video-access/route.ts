@@ -134,17 +134,11 @@ export async function GET(request: NextRequest) {
             select: {
                 id: true,
                 path: true,
-                isPublic: true,
+                visibility: true,
                 ownerId: true,
                 allowedUsers: true,
                 workspaceId: true,
-                folder: {
-                    select: {
-                        isPublic: true,
-                        ownerId: true,
-                        allowedUsers: true,
-                    },
-                },
+                folderID: true,
             },
         })
 
@@ -153,18 +147,27 @@ export async function GET(request: NextRequest) {
         }
 
         const viewerRole = watchRole(viewer.role)
-        const member = viewer.userId
-            ? await db.workspaceMember.findUnique({
-                where: { workspaceId_userId: { workspaceId: video.workspaceId, userId: viewer.userId } },
-                select: { userId: true },
-            })
-            : null
-        const workspaceIds = member ? [video.workspaceId] : []
-        if (!canWatchVideo({ id: viewer.userId, role: viewerRole, workspaceIds }, video)) {
+        const [workspaceMember, folderMember] = viewer.userId
+            ? await Promise.all([
+                db.workspaceMember.findUnique({
+                    where: { workspaceId_userId: { workspaceId: video.workspaceId, userId: viewer.userId } },
+                    select: { userId: true },
+                }),
+                video.folderID == null
+                    ? null
+                    : db.folderMember.findUnique({
+                        where: { folderId_userId: { folderId: video.folderID, userId: viewer.userId } },
+                        select: { userId: true },
+                    }),
+            ])
+            : [null, null]
+        const workspaceIds = workspaceMember ? [video.workspaceId] : []
+        const folderIds = folderMember && video.folderID != null ? [video.folderID] : []
+        if (!canWatchVideo({ id: viewer.userId, role: viewerRole, workspaceIds, folderIds }, video)) {
             return denied(viewer)
         }
 
-        if (video.isPublic && (!video.folder || video.folder.isPublic) && (await getSiteSettings()).requireApiKeyForPublic) {
+        if (video.visibility === "PUBLIC" && (await getSiteSettings()).requireApiKeyForPublic) {
             if (resolved.via === "api-key") return allow(request, originalUri, video.id, resolved)
             if (resolved.via === "playback" && resolved.fileKey === videoFileKey(video.path)) {
                 return allow(request, originalUri, video.id, resolved)

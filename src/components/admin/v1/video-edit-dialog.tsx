@@ -6,7 +6,7 @@ import { Pencil, Trash2 } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Switch } from "@/components/ui/switch"
+import { VisibilitySelect } from "@/components/visibility-select"
 import { Textarea } from "@/components/ui/textarea"
 import { useState } from "react"
 import { toast } from "sonner"
@@ -18,20 +18,20 @@ export function VideoEditDialog({ video }: { video: AdminVideo }) {
     const [open, setOpen] = useState(false)
     const [title, setTitle] = useState(video.title)
     const [description, setDescription] = useState(video.description ?? "")
-    const [isPublic, setIsPublic] = useState(video.isPublic)
+    const [visibility, setVisibility] = useState(video.visibility)
     const [saving, setSaving] = useState(false)
     const [confirmDelete, setConfirmDelete] = useState(false)
     const [deleting, setDeleting] = useState(false)
 
     async function save() {
-        const parsed = adminVideoSchema.safeParse({ title, description, isPublic })
+        const parsed = adminVideoSchema.safeParse({ title, description, visibility })
         if (!parsed.success) {
             toast.error(zodError(parsed.error))
             return
         }
         try {
             setSaving(true)
-            const result = await updateAdminVideo(video.id, parsed.data.title, parsed.data.description, parsed.data.isPublic)
+            const result = await updateAdminVideo(video.id, parsed.data.title, parsed.data.description, parsed.data.visibility)
             if ("error" in result) {
                 toast.error(result.error)
                 return
@@ -73,7 +73,7 @@ export function VideoEditDialog({ video }: { video: AdminVideo }) {
                 onClick={() => {
                     setTitle(video.title)
                     setDescription(video.description ?? "")
-                    setIsPublic(video.isPublic)
+                    setVisibility(video.visibility)
                     setOpen(true)
                 }}
             >
@@ -132,9 +132,14 @@ export function VideoEditDialog({ video }: { video: AdminVideo }) {
                                 onChange={(event) => setDescription(event.target.value)}
                             />
                         </div>
-                        <div className="flex items-center justify-between gap-4">
-                            <Label htmlFor={`video-public-${video.id}`}>Public</Label>
-                            <Switch id={`video-public-${video.id}`} checked={isPublic} onCheckedChange={setIsPublic} />
+                        <div className="space-y-2">
+                            <Label htmlFor={`video-visibility-${video.id}`}>Who can watch</Label>
+                            <VisibilitySelect
+                                id={`video-visibility-${video.id}`}
+                                value={visibility}
+                                onChange={setVisibility}
+                                inFolder={video.inFolder}
+                            />
                         </div>
                         <DialogFooter>
                             <Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save"}</Button>

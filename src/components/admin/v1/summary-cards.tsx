@@ -3,17 +3,17 @@ import type { AdminDirectory } from "./types"
 
 export function SummaryCardsV1({ directory }: { directory: AdminDirectory }) {
     const processing = directory.videos.filter((video) => video.isProcessing).length
-    const privateFolders = directory.folders.filter((folder) => !folder.isPublic).length
+    const publicVideos = directory.videos.filter((video) => video.visibility === "PUBLIC").length
     const cards = [
         {
             label: "Videos",
             value: directory.videos.length.toLocaleString(),
-            detail: `${processing} processing`,
+            detail: `${publicVideos} public, ${processing} processing`,
         },
         {
             label: "Folders",
             value: directory.folders.length.toLocaleString(),
-            detail: `${privateFolders} private`,
+            detail: "Open to their members only",
         },
         {
             label: "Users",

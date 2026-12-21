@@ -98,7 +98,7 @@ export function AdminPanelV1({
                     <TableCard
                         title="Folders"
                         description={canManage
-                            ? "You can rename a folder or delete it. Videos in a deleted folder stay available outside it."
+                            ? "You can rename a folder or delete it. Videos in a deleted folder move outside it, and folder-only videos become private."
                             : "Folders used to group uploads."}
                     >
                         <FoldersTableV1 folders={directory.folders} canManage={canManage} />

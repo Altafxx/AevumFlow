@@ -1,7 +1,6 @@
 "use client"
 
 import { Folder } from "lucide-react"
-import { AccessBadgeV1 } from "./badges"
 import { displayName, formatCreatedAt } from "./format"
 import { ResourceTableV1 } from "./resource-table"
 import type { AdminFolder } from "./types"
@@ -50,10 +49,10 @@ export function FoldersTableV1({ folders, canManage }: { folders: AdminFolder[];
                     cell: (folder) => displayName(folder.ownerName),
                 },
                 {
-                    id: "access",
-                    header: "Access",
-                    sortValue: (folder) => folder.isPublic ? "Public" : "Private",
-                    cell: (folder) => <AccessBadgeV1 isPublic={folder.isPublic} />,
+                    id: "members",
+                    header: "Members",
+                    sortValue: (folder) => folder.memberCount,
+                    cell: (folder) => folder.memberCount,
                 },
                 {
                     id: "videos",

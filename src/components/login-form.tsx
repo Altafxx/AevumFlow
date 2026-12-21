@@ -17,7 +17,7 @@ type FormData = {
 
 export function LoginForm({ mailEnabled }: { mailEnabled: boolean }) {
     const searchParams = useSearchParams()
-    const from = searchParams.get("from") || "/explore"
+    const from = searchParams.get("from") || "/home"
     const [isLoading, setIsLoading] = useState(false)
     const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null)
 

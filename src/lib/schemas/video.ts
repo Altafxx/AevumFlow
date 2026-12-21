@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { VIDEO_VISIBILITIES } from "@/lib/video-visibility"
 
 const MAX_UPLOAD_BYTES = 100 * 1024 * 1024
 
@@ -35,7 +36,7 @@ export const uploadFormSchema = uploadDetailsSchema.extend({
 export const adminVideoSchema = z.object({
     title: z.string().trim().min(2, "Title must be 2 to 120 characters").max(120, "Title must be 2 to 120 characters"),
     description: z.string().trim().max(2000, "Description must be 2000 characters or fewer"),
-    isPublic: z.boolean(),
+    visibility: z.enum(VIDEO_VISIBILITIES, { message: "Choose who can watch this video" }),
 })
 
 export const ownerVideoSchema = z.object({

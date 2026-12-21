@@ -1,22 +1,12 @@
-import { HomeProcessingRefresh } from "@/components/home-processing-refresh";
-import { HomeVideoCard } from "@/components/home-video-card";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import { fetchVideos } from "../../action/video";
+import { fetchExploreVideos } from "../../action/video";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
-import { Upload } from "lucide-react";
+import { Globe, Upload } from "lucide-react";
 import { fetchWorkspaceNav } from "@/app/action/workspace";
 import { getSiteSettings } from "@/lib/site-settings";
-import { placeholderThumbnailUrl } from "@/lib/placeholder-thumbnail-path";
-import { hoverMediaAvailable } from "@/lib/video-preview-files";
-import type { HomeHoverPreview } from "@/lib/hover-preview";
-
-const THUMBNAIL_WAIT_MS = 10 * 60 * 1000
-
-function awaitingThumbnail(video: { thumbnail: string | null; createdAt: Date }) {
-  return !video.thumbnail && Date.now() - new Date(video.createdAt).getTime() < THUMBNAIL_WAIT_MS
-}
+import { VideoGrid } from "@/components/video-grid";
 
 export default async function ExplorePage() {
   const session = await getServerSession(authOptions);
@@ -24,20 +14,19 @@ export default async function ExplorePage() {
   const canUpload = nav?.canUpload ?? false;
 
   const [videos, settings] = await Promise.all([
-    fetchVideos(),
+    fetchExploreVideos(),
     getSiteSettings(),
   ]);
-  const previews = await Promise.all(videos.map((video) => hoverMediaAvailable(video.path)));
 
   return (
     <main className="flex flex-col min-h-screen py-24 space-y-16">
       <div className="text-center space-y-6 relative">
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-32 h-32 bg-primary/10 rounded-full blur-3xl" />
         <h1 className="relative text-5xl font-bold inline-flex items-center justify-center gap-3">
-          AevumFlow
+          Explore
         </h1>
         <p className="text-muted-foreground max-w-2xl mx-auto text-lg">
-          A modern video hosting platform built with Next.js and NGINX. Upload, stream, and share your videos with ease.
+          Public videos from every workspace on AevumFlow.
         </p>
         <div className="flex items-center justify-center gap-4">
           {canUpload && (
@@ -48,61 +37,30 @@ export default async function ExplorePage() {
               </Link>
             </Button>
           )}
-          <Button variant="outline" size="lg" asChild>
-            <Link href="#explore">
-              Explore Videos
-            </Link>
-          </Button>
+          {session?.user?.id && (
+            <Button variant="outline" size="lg" asChild>
+              <Link href="/home">Your workspace</Link>
+            </Button>
+          )}
         </div>
       </div>
 
-      <HomeProcessingRefresh
-        pending={videos
-          .filter((video) => video.isProcessing || awaitingThumbnail(video))
-          .map((video) => ({
-            id: video.id,
-            isProcessing: video.isProcessing,
-            thumbnail: video.thumbnail,
-          }))}
-      />
-      <div id="explore" className="max-w-7xl w-full py-8 mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {videos && videos.map((video, index) => {
-          const preview = previews[index]
-          const hover: HomeHoverPreview =
-            settings.homeHoverPreview === "gif" && !preview?.gif
-              ? "zoom"
-              : settings.homeHoverPreview === "video" && !preview?.video
-                ? "zoom"
-                : settings.homeHoverPreview
-
-          return (
-            <HomeVideoCard
-              key={video.id}
-              href={`/${video.id}`}
-              title={video.title}
-              description={video.description}
-              createdLabel={new Date(video.createdAt).toLocaleString()}
-              thumbnailSrc={video.thumbnail ? `http://${process.env.MINIO_ENDPOINT}:${process.env.MINIO_PORT}` + video.thumbnail + ".webp" : placeholderThumbnailUrl}
-              isProcessing={video.isProcessing}
-              isReady={video.isReady}
-              folderName={video.folder?.name ?? null}
-              hover={hover}
-              gifSrc={preview?.gif ? `/previews/${video.id}?kind=gif` : null}
-              videoSrc={preview?.video ? `/previews/${video.id}?kind=video` : null}
-            />
-          )
-        })}
-        {videos.length === 0 && (
-          <div className="col-span-full flex flex-col items-center justify-center py-16 space-y-4">
-            <div className="w-16 h-16 border-2 rounded-full flex items-center justify-center">
-              <Upload size={24} className="text-muted-foreground" />
+      <div id="explore" className="max-w-7xl w-full py-8 mx-auto">
+        <VideoGrid
+          videos={videos.map((video) => ({ ...video, workspaceName: video.workspace.name }))}
+          hoverPreview={settings.homeHoverPreview}
+          empty={
+            <div className="flex flex-col items-center justify-center py-16 space-y-4">
+              <div className="w-16 h-16 border-2 rounded-full flex items-center justify-center">
+                <Globe size={24} className="text-muted-foreground" />
+              </div>
+              <p className="text-lg font-medium">No public videos yet</p>
+              <p className="text-muted-foreground">
+                Videos set to Public show up here.
+              </p>
             </div>
-            <p className="text-lg font-medium">No videos found</p>
-            <p className="text-muted-foreground">
-              {canUpload ? "Be the first to upload a video!" : "Videos you can view will show up here."}
-            </p>
-          </div>
-        )}
+          }
+        />
       </div>
     </main>
   );

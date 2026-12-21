@@ -1,4 +1,4 @@
-import { fetchVideoByIDWithAuth, fetchVideos } from '@/app/action/video'
+import { fetchExploreVideos, fetchVideoByIDWithAuth } from '@/app/action/video'
 import { fetchFolders } from '@/app/action/folder'
 import { Hono } from 'hono'
 import { handle } from '@hono/vercel'
@@ -10,7 +10,7 @@ import { revalidatePath } from 'next/cache'
 const app = new Hono().basePath('/api')
 
 app.get('/videos', async (c) => {
-    const videos = await fetchVideos()
+    const videos = await fetchExploreVideos()
 
     return c.json(videos)
 })
@@ -22,7 +22,8 @@ app.get('/videos/:id', async (c) => {
     const video = await fetchVideoByIDWithAuth(id)
     if (!video) return c.json({ error: "Not found" }, 404)
 
-    return c.json(video)
+    // A folder name is only for the folder's members.
+    return c.json({ ...video, folder: undefined })
 })
 
 app.get('folder', async (c) => {

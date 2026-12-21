@@ -114,9 +114,10 @@ describe("video schemas", () => {
     })
 
     it("validates admin video edits", () => {
-        expect(adminVideoSchema.safeParse({ title: " a ", description: "", isPublic: true }).success).toBe(false)
-        expect(adminVideoSchema.safeParse({ title: "Title", description: "x".repeat(2001), isPublic: true }).success).toBe(false)
-        expect(adminVideoSchema.parse({ title: " Title ", description: " d ", isPublic: false })).toEqual({ title: "Title", description: "d", isPublic: false })
+        expect(adminVideoSchema.safeParse({ title: " a ", description: "", visibility: "PUBLIC" }).success).toBe(false)
+        expect(adminVideoSchema.safeParse({ title: "Title", description: "x".repeat(2001), visibility: "PUBLIC" }).success).toBe(false)
+        expect(adminVideoSchema.safeParse({ title: "Title", description: "", visibility: "EVERYONE" }).success).toBe(false)
+        expect(adminVideoSchema.parse({ title: " Title ", description: " d ", visibility: "FOLDER" })).toEqual({ title: "Title", description: "d", visibility: "FOLDER" })
     })
 
     it("turns a blank owner description into null", () => {

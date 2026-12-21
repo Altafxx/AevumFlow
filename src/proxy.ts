@@ -14,7 +14,7 @@ export async function proxy(request: NextRequest) {
 
     if (isAuthPage) {
         if (token) {
-            return NextResponse.redirect(new URL(isAdminLogin ? '/admin' : '/explore', request.url))
+            return NextResponse.redirect(new URL(isAdminLogin ? '/admin' : '/home', request.url))
         }
         return null
     }
@@ -31,6 +31,7 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
     matcher: [
+        '/home',
         '/upload/:path*',
         '/folders/:path*',
         '/api-keys',

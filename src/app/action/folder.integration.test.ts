@@ -154,6 +154,91 @@ describe("listing folders", () => {
         expect(result.workspace?.id).toBe(ws)
         expect(result.folders.map((folder) => folder.name)).toEqual(["Mine"])
     })
+
+    it("adds the creator as the first member", async () => {
+        const owner = await user("owner")
+        const ws = await personalWorkspace(owner)
+        const folder = await createFolderAs(owner, ws, "Mine")
+        expect(await db.folderMember.findMany({ where: { folderId: folder.id }, select: { userId: true } })).toEqual([{ userId: owner.id }])
+    })
+
+    it("hides folders from non-members and shows them locked to the workspace Owner", async () => {
+        const owner = await user("owner")
+        const ws = await personalWorkspace(owner)
+        const admin = await user("admin")
+        const member = await user("member")
+        await addMember(ws, admin, "ADMIN")
+        await addMember(ws, member, "MEMBER")
+        const adminsFolder = await createFolderAs(admin, ws, "Admin's folder")
+
+        signIn(member, ws)
+        expect((await folders.fetchFoldersWithStats()).folders).toEqual([])
+        expect(await folders.fetchFolders()).toEqual([])
+
+        signIn(owner, ws)
+        expect((await folders.fetchFoldersWithStats()).folders).toEqual([
+            expect.objectContaining({ id: adminsFolder.id, locked: true, isCreator: false, canDelete: true, videoCount: 0 }),
+        ])
+        expect(await folders.fetchFolders()).toEqual([])
+        expect(await folders.fetchFolderMembers(adminsFolder.id)).toEqual({ error: "Folder not found" })
+
+        signIn(admin, ws)
+        expect((await folders.fetchFoldersWithStats()).folders).toEqual([
+            expect.objectContaining({ id: adminsFolder.id, locked: false, isCreator: true, memberCount: 1 }),
+        ])
+        expect((await folders.fetchFolders()).map((folder) => folder.id)).toEqual([adminsFolder.id])
+    })
+})
+
+describe("folder members", () => {
+    it("lets only the creator add and remove workspace members, and keeps the creator in", async () => {
+        const owner = await user("owner")
+        const ws = await personalWorkspace(owner)
+        const creator = await user("creator")
+        const teammate = await user("teammate")
+        const outsider = await user("outsider")
+        await addMember(ws, creator, "MEMBER")
+        await addMember(ws, teammate, "MEMBER")
+        const folder = await createFolderAs(creator, ws, "Team")
+
+        signIn(owner, ws)
+        expect(await folders.addFolderMember(folder.id, owner.id)).toEqual({ error: "Folder not found" })
+
+        signIn(creator, ws)
+        expect(await folders.fetchFolderMembers(folder.id)).toMatchObject({
+            canManage: true,
+            members: [expect.objectContaining({ id: creator.id, isCreator: true })],
+            candidates: expect.arrayContaining([expect.objectContaining({ id: owner.id }), expect.objectContaining({ id: teammate.id })]),
+        })
+        expect(await folders.addFolderMember(folder.id, outsider.id)).toEqual({ error: "Only members of this workspace can join its folders" })
+        expect(await folders.addFolderMember(folder.id, teammate.id)).toEqual({ ok: true })
+        expect(await folders.addFolderMember(folder.id, teammate.id)).toEqual({ ok: true })
+        expect(await folders.removeFolderMember(folder.id, creator.id)).toEqual({ error: "The folder creator stays a member" })
+
+        signIn(teammate, ws)
+        const seen = await folders.fetchFolderMembers(folder.id)
+        expect(seen).toMatchObject({ canManage: false, candidates: [] })
+        expect(await folders.removeFolderMember(folder.id, creator.id)).toEqual({ error: "Only the folder creator can change its members" })
+        expect(await folders.addFolderMember(folder.id, owner.id)).toEqual({ error: "Only the folder creator can change its members" })
+
+        signIn(creator, ws)
+        expect(await folders.removeFolderMember(folder.id, teammate.id)).toEqual({ ok: true })
+        expect(await db.folderMember.count({ where: { folderId: folder.id } })).toBe(1)
+    })
+
+    it("drops a person's folder memberships when they leave or are removed from the workspace", async () => {
+        const owner = await user("owner")
+        const ws = await personalWorkspace(owner)
+        const leaver = await user("leaver")
+        await addMember(ws, leaver, "MEMBER")
+        const folder = await createFolderAs(owner, ws, "Shared")
+        signIn(owner, ws)
+        expect(await folders.addFolderMember(folder.id, leaver.id)).toEqual({ ok: true })
+
+        await lib.leaveWorkspaceRows(ws, leaver.id)
+        expect(await db.folderMember.count({ where: { userId: leaver.id } })).toBe(0)
+        expect(await db.workspaceMember.count({ where: { workspaceId: ws, userId: leaver.id } })).toBe(0)
+    })
 })
 
 describe("deleting and editing folders", () => {
@@ -173,7 +258,7 @@ describe("deleting and editing folders", () => {
         expect(await folders.deleteFolder(folder.id)).toMatchObject({ message: "Folder deleted successfully" })
     })
 
-    it("lets admins delete any folder in their workspace", async () => {
+    it("lets the workspace Owner delete any folder, but not workspace admins", async () => {
         const owner = await user("owner")
         const ws = await personalWorkspace(owner)
         const member = await user("member")
@@ -183,7 +268,23 @@ describe("deleting and editing folders", () => {
 
         const folder = await createFolderAs(member, ws, "Member's folder")
         signIn(admin, ws)
+        expect(await folders.deleteFolder(folder.id)).toEqual({ error: "Permission denied" })
+        signIn(owner, ws)
         expect(await folders.deleteFolder(folder.id)).toMatchObject({ message: "Folder deleted successfully" })
+    })
+
+    it("makes folder-only videos private when their folder is deleted", async () => {
+        const owner = await user("owner")
+        const ws = await personalWorkspace(owner)
+        const folder = await createFolderAs(owner, ws, "Scoped")
+        const base = { filename: "c.mp4", workspaceId: ws, ownerId: owner.id, folderID: folder.id, isProcessing: false }
+        const folderOnly = await db.video.create({ data: { ...base, title: "f", path: `/video${folder.path}/f.json/master.m3u8`, visibility: "FOLDER" } })
+        const pub = await db.video.create({ data: { ...base, title: "p", path: `/video${folder.path}/p.json/master.m3u8`, visibility: "PUBLIC" } })
+
+        signIn(owner, ws)
+        expect(await folders.deleteFolder(folder.id)).toMatchObject({ message: expect.stringContaining("now private") })
+        expect(await db.video.findUniqueOrThrow({ where: { id: folderOnly.id } })).toMatchObject({ folderID: null, visibility: "PRIVATE" })
+        expect(await db.video.findUniqueOrThrow({ where: { id: pub.id } })).toMatchObject({ folderID: null, visibility: "PUBLIC" })
     })
 
     it("moves a deleted folder's videos to the workspace root, rewriting their paths and files", async () => {

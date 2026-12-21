@@ -18,8 +18,9 @@ import { uploadVideo } from "@/app/action/video";
 import { createFolder, fetchFolders } from "@/app/action/folder";
 import { useRouter } from 'next/navigation'
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
+import { VisibilitySelect } from "@/components/visibility-select";
+import { DEFAULT_VIDEO_VISIBILITY, type VideoVisibility } from "@/lib/video-visibility";
 import { ensurePlaceholderThumbnail } from "@/lib/draw-placeholder-thumbnail";
 import { beginActiveUpload, hasActiveUpload, subscribeActiveUploads } from "@/lib/active-upload";
 import { fetchWorkspaceNav } from "@/app/action/workspace";
@@ -37,7 +38,7 @@ export default function Upload() {
     const [isDialogOpen, setIsDialogOpen] = useState<boolean>(false);
     const [selectedFolder, setSelectedFolder] = useState<string>(""); // Add this state
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
-    const [isPublic, setIsPublic] = useState<boolean>(true);
+    const [visibility, setVisibility] = useState<VideoVisibility>(DEFAULT_VIDEO_VISIBILITY);
     const [allowedUsers, setAllowedUsers] = useState<string[]>([]);
     const [newUser, setNewUser] = useState<string>("");
     const router = useRouter();
@@ -143,7 +144,7 @@ export default function Upload() {
             }
 
             await toast.promise(
-                uploadVideo(title, video[0], description, folder, isPublic, allowedUsers).then((result) => {
+                uploadVideo(title, video[0], description, folder || undefined, visibility, allowedUsers).then((result) => {
                     if (result instanceof Error) throw result
                     return router.refresh()
                 }),
@@ -388,35 +389,33 @@ export default function Upload() {
                                 <div className="space-y-4 p-4 border rounded-lg bg-card/50">
                                     <h3 className="text-lg font-medium">Privacy Settings</h3>
 
-                                    <div className="flex items-center space-x-2">
-                                        <Switch
-                                            id="public-video"
-                                            checked={isPublic}
-                                            onCheckedChange={setIsPublic}
+                                    <div className="space-y-2">
+                                        <Label htmlFor="upload-visibility">Who can watch</Label>
+                                        <VisibilitySelect
+                                            id="upload-visibility"
+                                            value={visibility}
+                                            onChange={setVisibility}
+                                            inFolder={Boolean(selectedFolder)}
                                         />
-                                        <Label htmlFor="public-video">
-                                            Make this video public
-                                        </Label>
                                     </div>
 
-                                    {!isPublic && (
+                                    {visibility !== "PUBLIC" && (
                                         <div className="space-y-4">
-                                            <Label>Allowed Users (User IDs or emails)</Label>
+                                            <Label>Also allow these user IDs</Label>
                                             <div className="flex gap-2">
                                                 <Input
-                                                    placeholder="Enter user ID or email"
+                                                    placeholder="Enter a user ID"
                                                     value={newUser}
                                                     onChange={(e) => setNewUser(e.target.value)}
-                                                    onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), addUser())}
+                                                    onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addUser())}
                                                 />
-                                                <Button type="button" onClick={addUser} size="sm">
+                                                <Button type="button" onClick={addUser} size="sm" aria-label="Add user">
                                                     <Plus className="h-4 w-4" />
                                                 </Button>
                                             </div>
 
                                             {allowedUsers.length > 0 && (
                                                 <div className="space-y-2">
-                                                    <Label>Allowed Users:</Label>
                                                     <div className="flex flex-wrap gap-2">
                                                         {allowedUsers.map((user) => (
                                                             <Badge key={user} variant="secondary" className="flex items-center gap-1">

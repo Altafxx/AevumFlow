@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Upload, Compass, FolderIcon, Shield, BarChart3 } from "lucide-react";
+import { Upload, Compass, FolderIcon, Home, Shield, BarChart3 } from "lucide-react";
 import { AuthStatus } from "@/components/auth-status";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useSession } from "next-auth/react";
@@ -56,6 +56,14 @@ export default function NavbarV2() {
                     <div className="flex items-center gap-4">
                         {signedIn && nav && (
                             <WorkspaceSwitcher current={nav.current} workspaces={nav.workspaces} />
+                        )}
+                        {signedIn && (
+                            <Button asChild variant="ghost" size="sm">
+                                <Link href="/home" className="flex items-center gap-2">
+                                    <Home size={18} />
+                                    <span className="hidden sm:inline">Home</span>
+                                </Link>
+                            </Button>
                         )}
                         <Button asChild variant="ghost" size="sm">
                             <Link href="/explore" className="flex items-center gap-2">

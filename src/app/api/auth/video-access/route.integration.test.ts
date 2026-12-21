@@ -57,9 +57,9 @@ async function seedFixture() {
         data: {
             name: "Private Folder",
             path: `/${workspace.id}/folder-uuid-1`,
-            isPublic: false,
             ownerId: owner.id,
             workspaceId: workspace.id,
+            members: { create: { userId: owner.id } },
         },
     })
     const privateVideo = await db.video.create({
@@ -67,7 +67,7 @@ async function seedFixture() {
             title: "Private",
             filename: "private.mp4",
             path: `/video/${workspace.id}/folder-uuid-1/priv-uuid-1.json/master.m3u8`,
-            isPublic: false,
+            visibility: "PRIVATE",
             ownerId: owner.id,
             workspaceId: workspace.id,
             folderID: folder.id,
@@ -78,7 +78,7 @@ async function seedFixture() {
             title: "Public",
             filename: "public.mp4",
             path: `/video/${workspace.id}/pub-uuid-1.json/master.m3u8`,
-            isPublic: true,
+            visibility: "PUBLIC",
             ownerId: owner.id,
             workspaceId: workspace.id,
         },
@@ -110,7 +110,7 @@ describe("GET/HEAD /api/auth/video-access", () => {
         expect(head.status).toBe(200)
     })
 
-    it("enforces private video watch rules: denies anonymous, unrelated users, and staff; allows owner, allowed lists, and workspace members", async () => {
+    it("enforces private video watch rules: only the owner and the allowed list, never staff or workspace and folder members", async () => {
         const { owner, workspace, folder, privateVideo } = await seedFixture()
 
         // Anonymous -> 401
@@ -145,25 +145,43 @@ describe("GET/HEAD /api/auth/video-access", () => {
         state.token = { sub: videoAllowed.id, role: "USER" }
         expect((await GET(makeRequest(privateVideo.path))).status).toBe(200)
 
-        // Folder allowedUsers -> 200
-        const folderAllowed = await db.user.create({
-            data: { email: "fallow@test.local", name: "FAllow", hashedPassword: "hash", role: "USER" },
-        })
-        await db.folder.update({
-            where: { id: folder.id },
-            data: { allowedUsers: JSON.stringify([folderAllowed.id]) },
-        })
-        state.token = { sub: folderAllowed.id, role: "USER" }
-        expect((await GET(makeRequest(privateVideo.path))).status).toBe(200)
-
-        // Workspace member -> 200
+        // A member of both the workspace and the folder still cannot open a PRIVATE video -> 403
         const member = await db.user.create({
             data: { email: "member@test.local", name: "Member", hashedPassword: "hash", role: "USER" },
         })
         await db.workspaceMember.create({
             data: { workspaceId: workspace.id, userId: member.id, role: "VIEWER" },
         })
+        await db.folderMember.create({ data: { folderId: folder.id, userId: member.id } })
         state.token = { sub: member.id, role: "USER" }
+        expect((await GET(makeRequest(privateVideo.path))).status).toBe(403)
+
+        // FOLDER scope opens it for folder members, WORKSPACE scope for workspace members.
+        const wsOnly = await db.user.create({
+            data: { email: "wsonly@test.local", name: "WsOnly", hashedPassword: "hash", role: "USER" },
+        })
+        await db.workspaceMember.create({ data: { workspaceId: workspace.id, userId: wsOnly.id, role: "VIEWER" } })
+
+        await db.video.update({ where: { id: privateVideo.id }, data: { visibility: "FOLDER" } })
+        expect((await GET(makeRequest(privateVideo.path))).status).toBe(200)
+        state.token = { sub: wsOnly.id, role: "USER" }
+        expect((await GET(makeRequest(privateVideo.path))).status).toBe(403)
+
+        await db.video.update({ where: { id: privateVideo.id }, data: { visibility: "WORKSPACE" } })
+        expect((await GET(makeRequest(privateVideo.path))).status).toBe(200)
+        state.token = { sub: stranger.id, role: "USER" }
+        expect((await GET(makeRequest(privateVideo.path))).status).toBe(403)
+    })
+
+    it("applies requireApiKeyForPublic only to PUBLIC videos", async () => {
+        const { owner, privateVideo } = await seedFixture()
+        await db.video.update({ where: { id: privateVideo.id }, data: { visibility: "WORKSPACE" } })
+        await db.siteSettings.upsert({
+            where: { id: 1 },
+            create: { id: 1, requireApiKeyForPublic: true },
+            update: { requireApiKeyForPublic: true },
+        })
+        state.token = { sub: owner.id, role: "USER" }
         expect((await GET(makeRequest(privateVideo.path))).status).toBe(200)
     })
 

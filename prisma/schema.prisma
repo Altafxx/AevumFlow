@@ -28,8 +28,8 @@ model Video {
   folderID     Int?
   isProcessing Boolean        @default(true)
   isReady      Boolean        @default(false)
-  isPublic     Boolean        @default(true) // Public by default
-  allowedUsers String? // JSON array of user IDs who can access this video
+  visibility   VideoVisibility @default(WORKSPACE)
+  allowedUsers String? // JSON array of user IDs who can also watch, on any scope except PUBLIC
   ownerId      String? // User who uploaded/owns the video
   workspaceId  String
   viewCount    Int            @default(0)
@@ -48,17 +48,36 @@ model Folder {
   name         String
   // Storage path under data/vod and data/json: /<workspace-uuid>/<folder-uuid>.
   path         String    @unique
-  isPublic     Boolean   @default(true) // Public by default
-  allowedUsers String? // JSON array of user IDs who can access this folder
-  ownerId      String? // User who created/owns the folder
+  // The creator. Only they manage the folder's member list.
+  ownerId      String?
   workspaceId  String
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
   owner        User?     @relation(fields: [ownerId], references: [id])
   workspace    Workspace @relation(fields: [workspaceId], references: [id])
   Video        Video[]
+  members      FolderMember[]
 
   @@unique([workspaceId, name])
+}
+
+enum VideoVisibility {
+  PUBLIC
+  WORKSPACE
+  FOLDER
+  PRIVATE
+}
+
+// Only members open a folder and watch its FOLDER videos. Members must belong to the folder's workspace.
+model FolderMember {
+  folderId  Int
+  userId    String
+  createdAt DateTime @default(now())
+  folder    Folder   @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([folderId, userId])
+  @@index([userId])
 }
 
 enum WorkspaceRole {
@@ -176,6 +195,7 @@ model User {
   sessions       Session[]
   videos         Video[] // Videos owned by this user
   folders        Folder[] // Folders owned by this user
+  folderMemberships FolderMember[]
   apiKeys        ApiKey[]
   accountChangeChallenges AccountChangeChallenge[]
   ownedWorkspaces Workspace[]      @relation("WorkspaceOwner")

@@ -114,6 +114,11 @@ export async function deleteFolderAndReleaseVideos(folderId: number): Promise<{ 
                     data: { folderID: null, path: update.path },
                 })
             }
+            // A folder-wide video has no folder audience left, so it falls back to its uploader.
+            await tx.video.updateMany({
+                where: { id: { in: updates.map((update) => update.id) }, visibility: "FOLDER" },
+                data: { visibility: "PRIVATE" },
+            })
             await tx.folder.delete({ where: { id: folderId } })
         })
     } catch (error) {

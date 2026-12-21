@@ -12,7 +12,7 @@ import { Clock, FolderIcon, Loader2 } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import { getActor } from "@/lib/access";
-import { canManageWorkspaceItem, workspaceRoleFor } from "@/lib/workspace";
+import { canManageWorkspaceItem, isFolderMember, workspaceRoleFor } from "@/lib/workspace";
 import { VideoManage } from "@/components/video-manage";
 import { PlaybackUrl } from "@/components/playback-url";
 import { createPlaybackToken } from "@/lib/playback-token";
@@ -80,9 +80,8 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
 
     const streamUrl = video.path ? await playbackUrl(video.path) : null
     const settings = await getSiteSettings()
-    const publicPlaybackNeedsKey = settings.requireApiKeyForPublic
-        && video.isPublic
-        && (!video.folder || video.folder.isPublic)
+    const publicPlaybackNeedsKey = settings.requireApiKeyForPublic && video.visibility === "PUBLIC"
+    const folderName = video.folder && (await isFolderMember(userId ?? null, video.folder.id)) ? video.folder.name : null
     const guestNeedsKey = publicPlaybackNeedsKey && !userId
     const playerSrc = video.path && publicPlaybackNeedsKey && userId
         ? `${video.path}?key=${encodeURIComponent(createPlaybackToken(userId, video.path))}`
@@ -131,10 +130,10 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
                         <CardHeader className="space-y-4">
                             <div className="flex items-center justify-between">
                                 <h1 className="text-2xl font-bold">{video?.title}</h1>
-                                {video?.folder?.name && (
+                                {folderName && (
                                     <Link href="/folders" className="flex items-center gap-2 text-sm bg-primary/10 text-primary rounded-full px-4 py-2 hover:bg-primary/20 transition-colors">
                                         <FolderIcon size={16} />
-                                        {video?.folder?.name}
+                                        {folderName}
                                     </Link>
                                 )}
                             </div>
@@ -206,7 +205,8 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
 
                     <VideoPermissions
                         videoId={video.id}
-                        isPublic={video.isPublic}
+                        visibility={video.visibility}
+                        inFolder={video.folderID != null}
                         allowedUsers={video.allowedUsers ? JSON.parse(video.allowedUsers) : []}
                         isOwner={video.ownerId === userId}
                     />

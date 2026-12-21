@@ -15,7 +15,7 @@ const features = [
     {
         icon: FolderClosed,
         title: "Keep a library",
-        description: "Group videos into folders. A public video is listed for everyone who can browse. A private video stays with the people you allow.",
+        description: "A video can be public, shared with your workspace, shared with one folder's members, or kept to yourself. New uploads are shared with the workspace.",
     },
     {
         icon: KeyRound,
@@ -53,7 +53,12 @@ export default async function LandingPage() {
                     A modern video hosting platform built with Next.js and NGINX. Upload, stream, and share your videos with ease.
                 </p>
                 <div className="relative flex flex-wrap items-center justify-center gap-3">
-                    <Button asChild size="lg">
+                    {session?.user ? (
+                        <Button asChild size="lg">
+                            <Link href="/home">Go to your workspace</Link>
+                        </Button>
+                    ) : null}
+                    <Button asChild size="lg" variant={session?.user ? "outline" : "default"}>
                         <Link href="/explore">Explore videos</Link>
                     </Button>
                     {canUpload ? (

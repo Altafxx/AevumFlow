@@ -1,11 +1,13 @@
 import type { Role } from "@/lib/permission-map"
+import type { VideoVisibility } from "@/lib/video-visibility"
 
 export type AdminVideo = {
     id: number
     title: string
     description: string | null
     filename: string
-    isPublic: boolean
+    visibility: VideoVisibility
+    inFolder: boolean
     isProcessing: boolean
     isReady: boolean
     createdAt: string
@@ -17,7 +19,7 @@ export type AdminFolder = {
     id: number
     name: string
     path: string
-    isPublic: boolean
+    memberCount: number
     createdAt: string
     videoCount: number
     ownerName: string | null

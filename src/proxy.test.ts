@@ -38,8 +38,8 @@ describe("proxy", () => {
 
     it("moves signed-in users off the auth pages", async () => {
         state.token = { sub: "user-1" }
-        expect(await location("/login")).toBe("http://localhost:3000/explore")
-        expect(await location("/forgot-password")).toBe("http://localhost:3000/explore")
+        expect(await location("/login")).toBe("http://localhost:3000/home")
+        expect(await location("/forgot-password")).toBe("http://localhost:3000/home")
         expect(await location("/admin/login")).toBe("http://localhost:3000/admin")
     })
 
@@ -49,8 +49,8 @@ describe("proxy", () => {
         expect(await visit("/admin")).toBeUndefined()
     })
 
-    it("protects the workspace, statistics and settings pages", () => {
-        for (const path of ["/workspace", "/statistics", "/settings", "/api-keys", "/upload/:path*", "/folders/:path*"]) {
+    it("protects the home, workspace, statistics and settings pages", () => {
+        for (const path of ["/home", "/workspace", "/statistics", "/settings", "/api-keys", "/upload/:path*", "/folders/:path*"]) {
             expect(config.matcher).toContain(path)
         }
     })

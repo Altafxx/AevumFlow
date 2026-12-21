@@ -6,7 +6,6 @@ import { Pencil, Trash2 } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Switch } from "@/components/ui/switch"
 import { useState } from "react"
 import { toast } from "sonner"
 import type { AdminFolder } from "./types"
@@ -14,7 +13,6 @@ import type { AdminFolder } from "./types"
 export function FolderEditDialog({ folder }: { folder: AdminFolder }) {
     const [open, setOpen] = useState(false)
     const [name, setName] = useState(folder.name)
-    const [isPublic, setIsPublic] = useState(folder.isPublic)
     const [saving, setSaving] = useState(false)
     const [confirmDelete, setConfirmDelete] = useState(false)
     const [deleting, setDeleting] = useState(false)
@@ -22,7 +20,7 @@ export function FolderEditDialog({ folder }: { folder: AdminFolder }) {
     async function save() {
         try {
             setSaving(true)
-            const result = await updateAdminFolder(folder.id, name, isPublic)
+            const result = await updateAdminFolder(folder.id, name)
             if ("error" in result) {
                 toast.error(result.error)
                 return
@@ -45,7 +43,7 @@ export function FolderEditDialog({ folder }: { folder: AdminFolder }) {
                 return
             }
             toast.success(folder.videoCount > 0
-                ? "Folder deleted. Its videos are now outside a folder."
+                ? "Folder deleted. Its videos are now outside a folder, and folder-only videos are now private."
                 : "Folder deleted")
             setConfirmDelete(false)
         } catch {
@@ -65,7 +63,6 @@ export function FolderEditDialog({ folder }: { folder: AdminFolder }) {
                 aria-label={`Edit ${folder.name}`}
                 onClick={() => {
                     setName(folder.name)
-                    setIsPublic(folder.isPublic)
                     setOpen(true)
                 }}
             >
@@ -87,7 +84,7 @@ export function FolderEditDialog({ folder }: { folder: AdminFolder }) {
                         <DialogTitle>Delete this folder?</DialogTitle>
                         <DialogDescription>
                             {folder.videoCount > 0
-                                ? `${folder.name} will be removed. Its ${folder.videoCount === 1 ? "video stays available and moves" : `${folder.videoCount} videos stay available and move`} outside the folder.`
+                                ? `${folder.name} will be removed. Its ${folder.videoCount === 1 ? "video stays available and moves" : `${folder.videoCount} videos stay available and move`} outside the folder. Folder-only videos become private.`
                                 : `${folder.name} will be removed.`}
                         </DialogDescription>
                     </DialogHeader>
@@ -106,7 +103,7 @@ export function FolderEditDialog({ folder }: { folder: AdminFolder }) {
                     <DialogHeader>
                         <DialogTitle>Edit folder</DialogTitle>
                         <DialogDescription>
-                            Renaming a folder also updates its playback path.
+                            Renaming a folder does not change its playback path.
                         </DialogDescription>
                     </DialogHeader>
                     <form
@@ -119,10 +116,6 @@ export function FolderEditDialog({ folder }: { folder: AdminFolder }) {
                         <div className="space-y-2">
                             <Label htmlFor={`folder-name-${folder.id}`}>Name</Label>
                             <Input id={`folder-name-${folder.id}`} value={name} onChange={(event) => setName(event.target.value)} />
-                        </div>
-                        <div className="flex items-center justify-between gap-4">
-                            <Label htmlFor={`folder-public-${folder.id}`}>Public</Label>
-                            <Switch id={`folder-public-${folder.id}`} checked={isPublic} onCheckedChange={setIsPublic} />
                         </div>
                         <DialogFooter>
                             <Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save"}</Button>
