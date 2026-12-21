@@ -7,6 +7,8 @@
     "build": "ts-node scripts/generate-auth-secret.ts && next build",
     "start": "ts-node scripts/generate-auth-secret.ts && next start",
     "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
     "migrate": "npx prisma migrate dev",
     "generate-secret": "ts-node scripts/generate-auth-secret.ts"
   },
@@ -62,7 +64,8 @@
     "postcss": "^8.5.35",
     "prisma": "^7.10.1",
     "tailwindcss": "^4.3.5",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "next-auth": {
