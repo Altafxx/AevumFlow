@@ -145,7 +145,7 @@ export default function Upload() {
 
             await toast.promise(
                 uploadVideo(title, video[0], description, folder || undefined, visibility, allowedUsers).then((result) => {
-                    if (result instanceof Error) throw result
+                    if ("error" in result) throw new Error(result.error)
                     return router.refresh()
                 }),
                 {

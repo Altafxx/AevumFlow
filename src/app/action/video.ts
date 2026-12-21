@@ -32,6 +32,10 @@ import {
     type VideoVisibility,
 } from "@/lib/video-visibility";
 
+function failure(error: string) {
+    return { error }
+}
+
 function revalidateVideoLists() {
     revalidatePath('/explore')
     revalidatePath('/home')
@@ -114,14 +118,14 @@ export async function fetchHomeVideoStatuses(ids: number[]) {
 
 export async function updateVideoDetails(videoId: number, title: string, description?: string) {
     const parsed = ownerVideoSchema.safeParse({ title, description })
-    if (!parsed.success) return Error(zodError(parsed.error))
+    if (!parsed.success) return failure(zodError(parsed.error))
     const trimmedTitle = parsed.data.title
     const nextDescription = parsed.data.description
 
     const actor = await getActor()
     const video = await db.video.findUnique({ where: { id: videoId } })
     if (!video || !(await canManageItem(actor, video, "VIDEO_UPDATE"))) {
-        return Error('Permission denied')
+        return failure('Permission denied')
     }
 
     const updated = await db.video.update({
@@ -141,10 +145,10 @@ export async function deleteVideo(videoId: number) {
     const actor = await getActor()
     const video = await db.video.findUnique({ where: { id: videoId } })
     if (!video || !(await canManageItem(actor, video, "VIDEO_DELETE"))) {
-        return Error('Permission denied')
+        return failure('Permission denied')
     }
     if (video.isProcessing) {
-        return Error('Wait for this video to finish processing before deleting it')
+        return failure('Wait for this video to finish processing before deleting it')
     }
 
     await db.videoVersion.deleteMany({ where: { videoId } })
@@ -160,7 +164,7 @@ export async function updateVideoPermissions(videoId: number, visibility: VideoV
     const actor = await getActor()
 
     if (!actor.id) {
-        return Error('Authentication required');
+        return failure('Authentication required');
     }
 
     const video = await db.video.findUnique({
@@ -168,11 +172,11 @@ export async function updateVideoPermissions(videoId: number, visibility: VideoV
     });
 
     if (!video || video.ownerId !== actor.id || !roleHasPermission(actor.role, "VIDEO_UPDATE")) {
-        return Error('Permission denied');
+        return failure('Permission denied');
     }
 
     const invalid = visibilityError(visibility, video.folderID)
-    if (invalid) return Error(invalid)
+    if (invalid) return failure(invalid)
 
     const updatedVideo = await db.video.update({
         where: { id: videoId },
@@ -193,16 +197,16 @@ export async function uploadVideo(
     allowedUsers?: string[],
 ) {
     const details = uploadDetailsSchema.safeParse({ title, description, folder: folderID })
-    if (!details.success) return Error(zodError(details.error))
+    if (!details.success) return failure(zodError(details.error))
     const uploaded = uploadFileSchema.safeParse(file)
-    if (!uploaded.success) return Error(zodError(uploaded.error))
+    if (!uploaded.success) return failure(zodError(uploaded.error))
     title = details.data.title
     description = details.data.description
 
     const actor = await getActor()
     const context = await getWorkspaceContext(actor)
     if (!context || !canCreateInWorkspace(actor, context.current.role, "VIDEO_CREATE")) {
-        return Error('You do not have permission to upload videos in this workspace')
+        return failure('You do not have permission to upload videos in this workspace')
     }
     const ownerId = actor.id;
     const workspaceId = context.current.id;
@@ -210,11 +214,11 @@ export async function uploadVideo(
     const folder = folderID
         ? await db.folder.findFirst({ where: { id: +folderID, workspaceId } })
         : null;
-    if (folderID && !folder) return Error('That folder is not in this workspace')
-    if (folder && !(await isFolderMember(ownerId, folder.id))) return Error('You are not a member of that folder')
+    if (folderID && !folder) return failure('That folder is not in this workspace')
+    if (folder && !(await isFolderMember(ownerId, folder.id))) return failure('You are not a member of that folder')
 
     const invalid = visibilityError(visibility, folder?.id)
-    if (invalid) return Error(invalid)
+    if (invalid) return failure(invalid)
 
     await initializeMinio();
 
@@ -267,7 +271,7 @@ export async function uploadVideo(
         await rm(storedFolder, { recursive: true, force: true }).catch(() => undefined)
         await rm(jsonpath, { force: true }).catch(() => undefined)
         console.error("Could not store the upload", error)
-        return Error("Could not store the upload")
+        return failure("Could not store the upload")
     }
 
     resumeVideoQueue()

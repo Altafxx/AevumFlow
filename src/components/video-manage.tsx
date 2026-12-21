@@ -51,8 +51,8 @@ export function VideoManage({
         try {
             setIsSaving(true)
             const result = await updateVideoDetails(videoId, parsed.data.title, parsed.data.description ?? undefined)
-            if (result instanceof Error) {
-                toast.error(result.message)
+            if ("error" in result) {
+                toast.error(result.error)
                 return
             }
             toast.success(result.message)
@@ -66,8 +66,8 @@ export function VideoManage({
         try {
             setIsDeleting(true)
             const result = await deleteVideo(videoId)
-            if (result instanceof Error) {
-                toast.error(result.message)
+            if ("error" in result) {
+                toast.error(result.error)
                 return
             }
             toast.success(result.message)

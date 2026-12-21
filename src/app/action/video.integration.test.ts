@@ -131,8 +131,8 @@ function clip(name = "clip.mp4", type = "video/mp4", bytes = 16) {
     return new File([new Uint8Array(bytes)], name, { type })
 }
 
-function isError(value: unknown): value is Error {
-    return value instanceof Error
+function failed(error: string) {
+    return { error }
 }
 
 describe("explore", () => {
@@ -262,18 +262,18 @@ describe("editing and deleting videos", () => {
         const inFolder = await video(owner, "in-folder", { folderID: f.id })
 
         signIn(stranger)
-        expect(await videos.updateVideoDetails(v.id, "Hijack")).toEqual(Error("Permission denied"))
-        expect(await videos.updateVideoPermissions(v.id, "PRIVATE")).toEqual(Error("Permission denied"))
+        expect(await videos.updateVideoDetails(v.id, "Hijack")).toEqual(failed("Permission denied"))
+        expect(await videos.updateVideoPermissions(v.id, "PRIVATE")).toEqual(failed("Permission denied"))
         state.session = null
-        expect(await videos.updateVideoPermissions(v.id, "PRIVATE")).toEqual(Error("Authentication required"))
+        expect(await videos.updateVideoPermissions(v.id, "PRIVATE")).toEqual(failed("Authentication required"))
 
         signIn(owner)
-        expect(await videos.updateVideoDetails(v.id, "x")).toEqual(Error("Title must be at least 2 characters"))
+        expect(await videos.updateVideoDetails(v.id, "x")).toEqual(failed("Title must be at least 2 characters"))
         expect(await videos.updateVideoDetails(v.id, " Better ", "  ")).toMatchObject({ video: { title: "Better", description: null } })
         expect(await videos.updateVideoPermissions(v.id, "PRIVATE", [stranger.id, stranger.id])).toMatchObject({ video: { visibility: "PRIVATE", allowedUsers: JSON.stringify([stranger.id]) } })
         expect(await videos.updateVideoPermissions(v.id, "PUBLIC", [stranger.id])).toMatchObject({ video: { visibility: "PUBLIC", allowedUsers: null } })
-        expect(await videos.updateVideoPermissions(v.id, "FOLDER")).toEqual(Error("Folder visibility needs the video to be in a folder"))
-        expect(await videos.updateVideoPermissions(v.id, "EVERYONE" as never)).toEqual(Error("Choose who can watch this video"))
+        expect(await videos.updateVideoPermissions(v.id, "FOLDER")).toEqual(failed("Folder visibility needs the video to be in a folder"))
+        expect(await videos.updateVideoPermissions(v.id, "EVERYONE" as never)).toEqual(failed("Choose who can watch this video"))
         expect(await videos.updateVideoPermissions(inFolder.id, "FOLDER")).toMatchObject({ video: { visibility: "FOLDER" } })
 
         // Workspace owners and admins cannot flip another member's private video to watch it.
@@ -286,22 +286,22 @@ describe("editing and deleting videos", () => {
             workspaceId: owner.workspaceId,
         })
         signIn(owner)
-        expect(await videos.updateVideoPermissions(memberPrivate.id, "WORKSPACE")).toEqual(Error("Permission denied"))
+        expect(await videos.updateVideoPermissions(memberPrivate.id, "WORKSPACE")).toEqual(failed("Permission denied"))
         signIn(wsAdmin, owner.workspaceId)
-        expect(await videos.updateVideoPermissions(memberPrivate.id, "WORKSPACE")).toEqual(Error("Permission denied"))
+        expect(await videos.updateVideoPermissions(memberPrivate.id, "WORKSPACE")).toEqual(failed("Permission denied"))
 
         // Platform staff outside /admin do not bypass workspace roles.
         const siteAdmin = await person("siteAdmin", "ADMIN")
         signIn(siteAdmin)
-        expect(await videos.updateVideoDetails(v.id, "Tampered")).toEqual(Error("Permission denied"))
-        expect(await videos.deleteVideo(v.id)).toEqual(Error("Permission denied"))
+        expect(await videos.updateVideoDetails(v.id, "Tampered")).toEqual(failed("Permission denied"))
+        expect(await videos.deleteVideo(v.id)).toEqual(failed("Permission denied"))
 
         // A video still processing cannot be deleted. Its folder can, because nothing on disk moves.
         const processing = await video(owner, "encoding", { folderID: f.id })
         await db.video.update({ where: { id: processing.id }, data: { isProcessing: true } })
         signIn(owner)
         expect(await videos.deleteVideo(processing.id)).toEqual(
-            Error("Wait for this video to finish processing before deleting it"),
+            failed("Wait for this video to finish processing before deleting it"),
         )
         const { deleteFolderAndReleaseVideos } = await import("@/lib/folder-release")
         expect(await deleteFolderAndReleaseVideos(f.id)).toMatchObject({ ok: true })
@@ -324,9 +324,9 @@ describe("editing and deleting videos", () => {
         const membersVideo = await video({ ...member, workspaceId: owner.workspaceId }, "members")
 
         signIn(viewer, owner.workspaceId)
-        expect(await videos.deleteVideo(ownersVideo.id)).toEqual(Error("Permission denied"))
+        expect(await videos.deleteVideo(ownersVideo.id)).toEqual(failed("Permission denied"))
         signIn(member, owner.workspaceId)
-        expect(await videos.deleteVideo(ownersVideo.id)).toEqual(Error("Permission denied"))
+        expect(await videos.deleteVideo(ownersVideo.id)).toEqual(failed("Permission denied"))
         expect(await videos.deleteVideo(membersVideo.id)).toEqual({ message: "Video deleted" })
         signIn(admin, owner.workspaceId)
         expect(await videos.deleteVideo(ownersVideo.id)).toEqual({ message: "Video deleted" })
@@ -339,7 +339,7 @@ describe("uploadVideo", () => {
         const owner = await person("owner")
         signIn(owner)
         const result = await videos.uploadVideo("My clip", clip(), "About it")
-        if (isError(result)) throw result
+        if ("error" in result) throw new Error(result.error)
 
         const match = result.video.path.match(new RegExp(`^/video/${owner.workspaceId}/([0-9a-f-]{36})\\.json/master\\.m3u8$`))
         expect(match).not.toBeNull()
@@ -363,7 +363,7 @@ describe("uploadVideo", () => {
         const f = await folder(owner, "folder-uuid")
         signIn(owner)
         const result = await videos.uploadVideo("In folder", clip(), undefined, String(f.id), "FOLDER", ["someone"])
-        if (isError(result)) throw result
+        if ("error" in result) throw new Error(result.error)
         const match = result.video.path.match(new RegExp(`^/video/${owner.workspaceId}/([0-9a-f-]{36})\\.json/master\\.m3u8$`))
         expect(match).not.toBeNull()
         expect(existsSync(join(testDb.root, "data/vod", owner.workspaceId, match![1], "upload.mp4"))).toBe(true)
@@ -382,20 +382,20 @@ describe("uploadVideo", () => {
         const ownersOnly = await folder(owner, "owners-only")
 
         signIn(owner)
-        expect(await videos.uploadVideo("x", clip())).toEqual(Error("Title must be 2 to 50 characters"))
-        expect(await videos.uploadVideo("Picture", clip("a.png", "image/png"))).toEqual(Error("Please upload a valid video file."))
-        expect(await videos.uploadVideo("Wrong folder", clip(), undefined, String(foreign.id))).toEqual(Error("That folder is not in this workspace"))
-        expect(await videos.uploadVideo("No folder", clip(), undefined, undefined, "FOLDER")).toEqual(Error("Folder visibility needs the video to be in a folder"))
+        expect(await videos.uploadVideo("x", clip())).toEqual(failed("Title must be 2 to 50 characters"))
+        expect(await videos.uploadVideo("Picture", clip("a.png", "image/png"))).toEqual(failed("Please upload a valid video file."))
+        expect(await videos.uploadVideo("Wrong folder", clip(), undefined, String(foreign.id))).toEqual(failed("That folder is not in this workspace"))
+        expect(await videos.uploadVideo("No folder", clip(), undefined, undefined, "FOLDER")).toEqual(failed("Folder visibility needs the video to be in a folder"))
 
         signIn(member, owner.workspaceId)
-        expect(await videos.uploadVideo("Not mine", clip(), undefined, String(ownersOnly.id))).toEqual(Error("You are not a member of that folder"))
+        expect(await videos.uploadVideo("Not mine", clip(), undefined, String(ownersOnly.id))).toEqual(failed("You are not a member of that folder"))
 
         signIn(viewer, owner.workspaceId)
-        expect(await videos.uploadVideo("Viewer clip", clip())).toEqual(Error("You do not have permission to upload videos in this workspace"))
+        expect(await videos.uploadVideo("Viewer clip", clip())).toEqual(failed("You do not have permission to upload videos in this workspace"))
 
         const guest = await person("guest", "GUEST")
         signIn(guest)
-        expect(await videos.uploadVideo("Guest clip", clip())).toEqual(Error("You do not have permission to upload videos in this workspace"))
+        expect(await videos.uploadVideo("Guest clip", clip())).toEqual(failed("You do not have permission to upload videos in this workspace"))
         expect(await db.video.count()).toBe(0)
         expect(state.queueResumed).toBe(0)
     })

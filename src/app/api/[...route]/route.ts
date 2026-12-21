@@ -3,11 +3,8 @@ import { fetchVideoByIDWithAuth } from '@/lib/video-queries'
 import { fetchFolders } from '@/app/action/folder'
 import { Hono } from 'hono'
 import { handle } from '@hono/vercel'
-import { ApiError } from 'next/dist/server/api-utils'
 import { revalidatePath } from 'next/cache'
 import { INTERNAL_TOKEN_HEADER, isInternalRequest } from '@/lib/internal-request'
-
-// export const runtime = 'edge'
 
 const app = new Hono().basePath('/api')
 
@@ -42,7 +39,7 @@ app.get('/videos/:id', async (c) => {
     })
 })
 
-app.get('folder', async (c) => {
+app.get('/folder', async (c) => {
     const folder = await fetchFolders()
 
     return c.json(folder)
@@ -55,7 +52,7 @@ app.get('/revalidate', async (c) => {
 
     const params = c.req.query()
 
-    if (!params.path?.startsWith('/')) throw new ApiError(400, 'Path is required')
+    if (!params.path?.startsWith('/')) return c.json({ error: 'Path is required' }, 400)
 
     revalidatePath(params.path)
 
@@ -63,4 +60,3 @@ app.get('/revalidate', async (c) => {
 })
 
 export const GET = handle(app)
-// export const POST = handle(app)

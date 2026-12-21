@@ -63,8 +63,8 @@ export default function VideoPermissions({ videoId, visibility, inFolder, allowe
         setIsLoading(true);
         try {
             const result = await updateVideoPermissions(videoId, scope, userList);
-            if (result instanceof Error) {
-                toast.error(result.message);
+            if ("error" in result) {
+                toast.error(result.error);
             } else {
                 toast.success("Video permissions updated successfully");
             }

@@ -2,11 +2,8 @@ import { fetchVideoByIDWithAuth } from "@/lib/video-queries";
 import { VideoPlayerSlot } from "@/components/video-player-slot";
 import VideoPermissions from "@/components/video-permissions";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-// import { CardFooter } from "@/components/ui/card";
 import { notFound } from "next/navigation";
 import { Clock, FolderIcon, Loader2 } from "lucide-react";
-// import { Share2, Heart, MessageSquare } from "lucide-react";
-// import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import Image from "next/image";
 import { getActor } from "@/lib/access";
@@ -153,20 +150,6 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
                                 {video?.description || "No description provided."}
                             </p>
                             {streamUrl && <PlaybackUrl url={streamUrl} requireApiKey={publicPlaybackNeedsKey} />}
-                            {/* <div className="flex items-center gap-3">
-                                <Button variant="secondary" size="sm" className="gap-2">
-                                    <Heart size={16} />
-                                    Like
-                                </Button>
-                                <Button variant="secondary" size="sm" className="gap-2">
-                                    <Share2 size={16} />
-                                    Share
-                                </Button>
-                                <Button variant="secondary" size="sm" className="gap-2">
-                                    <MessageSquare size={16} />
-                                    Comment
-                                </Button>
-                            </div> */}
                         </CardContent>
                     </Card>
 
@@ -189,7 +172,7 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
                         </CardContent>
                     </Card>
 
-                    {/* Video Permissions Card */}
+                    {/* Video details and delete */}
                     {(canUpdate || canDelete) && (
                         <VideoManage
                             videoId={video.id}
@@ -208,18 +191,6 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
                         isOwner={video.ownerId === userId}
                     />
                 </div>
-
-                {/* Sidebar */}
-                {/* <div className="space-y-6">
-                    <div className="sticky top-24">
-                        <h3 className="text-lg font-medium mb-4">Related Videos</h3>
-                        <div className="space-y-4">
-                            <div className="text-sm text-muted-foreground text-center py-8">
-                                Coming soon...
-                            </div>
-                        </div>
-                    </div>
-                </div> */}
             </div>
         </main>
     );
