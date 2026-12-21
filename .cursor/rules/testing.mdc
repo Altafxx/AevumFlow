@@ -13,7 +13,7 @@ alwaysApply: false
 
 ## Database tests
 
-Call `createTestDatabase()` before importing anything that loads `@/lib/db-client`. The client reads `DATABASE_URL` once at import time. Never point a test at `prisma/data.db`.
+Call `createTestDatabase()` before importing anything that loads `@/lib/db-client`. The client reads `DATABASE_URL` once at import time. Never point a test at the live `data/sqlite/data.db`.
 
 ```ts
 beforeAll(async () => {
