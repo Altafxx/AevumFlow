@@ -2,6 +2,7 @@
 import { db } from "@/lib/db-client";
 import { Prisma } from "@/generated/prisma/client";
 import { revalidatePath } from "next/cache";
+import { randomUUID } from "crypto";
 import { mkdir } from "fs/promises";
 import { join } from "path";
 import { getActor } from "@/lib/access";
@@ -12,7 +13,6 @@ import {
     canManageItem,
     canManageWorkspaceItem,
     getWorkspaceContext,
-    uniqueFolderPath,
 } from "@/lib/workspace";
 
 function failure(error: string) {
@@ -139,8 +139,7 @@ export async function createFolder(name: string, isPublic: boolean = true, allow
     const clash = await db.folder.findFirst({ where: { workspaceId, name: trimmed }, select: { id: true } })
     if (clash) return failure("A folder with that name already exists in this workspace");
 
-    const path = await uniqueFolderPath(trimmed)
-    if (!path) return failure("Use a folder name without slashes or dots");
+    const path = `/${workspaceId}/${randomUUID()}`
 
     // Create the physical folder structure
     const folderPath = path.replace(/^\//, ''); // Remove leading slash

@@ -128,25 +128,6 @@ export async function canManageItem(
     return canManageWorkspaceItem(actor, item, role, permission)
 }
 
-function slugBase(name: string) {
-    return name.trim().replaceAll(" ", "-").toLowerCase()
-}
-
-/** Folder storage slugs share data/vod and data/json, so they stay unique across workspaces. */
-export async function uniqueFolderPath(name: string, excludeFolderId?: number) {
-    const base = slugBase(name)
-    if (!base || base.includes("/") || base.includes("..")) return null
-    for (let attempt = 1; attempt < 1000; attempt += 1) {
-        const path = `/${attempt === 1 ? base : `${base}-${attempt}`}`
-        const taken = await db.folder.findFirst({
-            where: { path, ...(excludeFolderId ? { id: { not: excludeFolderId } } : {}) },
-            select: { id: true },
-        })
-        if (!taken) return path
-    }
-    return null
-}
-
 export async function deleteWorkspaceAndContent(workspaceId: string): Promise<{ error: string } | { ok: true; videoIds: number[] }> {
     const workspace = await db.workspace.findUnique({
         where: { id: workspaceId },
@@ -182,9 +163,13 @@ export async function deleteWorkspaceAndContent(workspaceId: string): Promise<{ 
     }
     for (const folder of workspace.folders) {
         const slug = folder.path.replace(/^\//, "")
-        if (!slug || slug.includes("/") || slug.includes("..")) continue
+        if (!slug || slug.includes("..")) continue
         await rm(join(process.cwd(), "data", "vod", slug), { recursive: true, force: true }).catch(() => undefined)
         await rm(join(process.cwd(), "data", "json", slug), { recursive: true, force: true }).catch(() => undefined)
+    }
+    if (workspaceId && !workspaceId.includes("/") && !workspaceId.includes("..")) {
+        await rm(join(process.cwd(), "data", "vod", workspaceId), { recursive: true, force: true }).catch(() => undefined)
+        await rm(join(process.cwd(), "data", "json", workspaceId), { recursive: true, force: true }).catch(() => undefined)
     }
     return { ok: true, videoIds }
 }

@@ -46,7 +46,7 @@ model Video {
 model Folder {
   id           Int       @id @default(autoincrement())
   name         String
-  // Storage slug under data/vod and data/json, so it stays unique across workspaces.
+  // Storage path under data/vod and data/json: /<workspace-uuid>/<folder-uuid>.
   path         String    @unique
   isPublic     Boolean   @default(true) // Public by default
   allowedUsers String? // JSON array of user IDs who can access this folder
@@ -69,7 +69,7 @@ enum WorkspaceRole {
 }
 
 model Workspace {
-  id        String            @id @default(cuid())
+  id        String            @id @default(uuid())
   name      String
   // The workspace's single super user. Their membership row has role OWNER.
   ownerId   String

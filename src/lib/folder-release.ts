@@ -32,7 +32,7 @@ async function undoAll(undos: Undo[]) {
     }
 }
 
-async function moveVideoToRoot(path: string, slug: string, undos: Undo[]): Promise<{ error: string } | { path: string }> {
+async function moveVideoToWorkspaceRoot(path: string, slug: string, workspaceId: string, undos: Undo[]): Promise<{ error: string } | { path: string }> {
     const storageKey = videoStorageKey(path)
     if (!storageKey || storageKey.includes("..") || storageKey.startsWith("/")) {
         return { error: "A video in this folder has a path that cannot be moved" }
@@ -43,12 +43,13 @@ async function moveVideoToRoot(path: string, slug: string, undos: Undo[]): Promi
         return { error: "A video in this folder has a path that cannot be moved" }
     }
 
-    const nextPath = `/video/${mediaId}.json/master.m3u8`
+    const nextKey = `${workspaceId}/${mediaId}`
+    const nextPath = `/video/${nextKey}.json/master.m3u8`
     if (!storageKey.startsWith(`${slug}/`)) return { path: nextPath }
 
     const vod = await relocate(
         join(process.cwd(), "data", "vod", storageKey),
-        join(process.cwd(), "data", "vod", mediaId),
+        join(process.cwd(), "data", "vod", nextKey),
         undos,
     )
     if (vod === "taken") {
@@ -56,7 +57,7 @@ async function moveVideoToRoot(path: string, slug: string, undos: Undo[]): Promi
     }
 
     const jsonFrom = join(process.cwd(), "data", "json", `${storageKey}.json`)
-    const jsonTo = join(process.cwd(), "data", "json", `${mediaId}.json`)
+    const jsonTo = join(process.cwd(), "data", "json", `${nextKey}.json`)
     const json = await relocate(jsonFrom, jsonTo, undos)
     if (json === "taken") {
         return { error: "A video manifest with the same name already exists outside the folder" }
@@ -64,7 +65,7 @@ async function moveVideoToRoot(path: string, slug: string, undos: Undo[]): Promi
 
     if (json === "moved") {
         const original = await readFile(jsonTo, "utf8")
-        const rewritten = original.split(`/${slug}/`).join("/")
+        const rewritten = original.split(`/${slug}/`).join(`/${workspaceId}/`)
         if (rewritten !== original) {
             await writeFile(jsonTo, rewritten)
             undos.push(async () => {
@@ -76,6 +77,11 @@ async function moveVideoToRoot(path: string, slug: string, undos: Undo[]): Promi
     return { path: nextPath }
 }
 
+function isSafeRelativePath(value: string) {
+    const segments = value.split("/")
+    return segments.length > 0 && segments.every((segment) => segment.length > 0 && segment !== "." && segment !== "..")
+}
+
 export async function deleteFolderAndReleaseVideos(folderId: number): Promise<{ error: string } | { ok: true; videoIds: number[] }> {
     const folder = await db.folder.findUnique({
         where: { id: folderId },
@@ -84,7 +90,7 @@ export async function deleteFolderAndReleaseVideos(folderId: number): Promise<{ 
     if (!folder) return { error: "Folder not found" as const }
 
     const slug = folder.path.replace(/^\//, "")
-    if (!slug || slug.includes("/") || slug.includes("..")) {
+    if (!isSafeRelativePath(slug)) {
         return { error: "This folder cannot be deleted safely" as const }
     }
 
@@ -93,7 +99,7 @@ export async function deleteFolderAndReleaseVideos(folderId: number): Promise<{ 
 
     try {
         for (const video of folder.Video) {
-            const moved = await moveVideoToRoot(video.path, slug, undos)
+            const moved = await moveVideoToWorkspaceRoot(video.path, slug, folder.workspaceId, undos)
             if ("error" in moved) {
                 await undoAll(undos)
                 return { error: moved.error }

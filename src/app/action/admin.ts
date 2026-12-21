@@ -1,7 +1,5 @@
 "use server"
 
-import { readdir, readFile, rename, stat, writeFile } from "fs/promises"
-import { join } from "path"
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import type { AdminDirectory, UsageStatistics, VideoQueueJob } from "@/components/admin/v1/types"
@@ -11,7 +9,6 @@ import { db } from "@/lib/db-client"
 import { isStaffRole, isSuperAdminRole, type Role } from "@/lib/permission-map"
 import { deleteFolderAndReleaseVideos, removeStoredVideo } from "@/lib/folder-release"
 import { changeUserRole, parseRole } from "@/lib/role-change"
-import { uniqueFolderPath } from "@/lib/workspace"
 import { videoStorageMap } from "@/lib/storage-usage"
 import { accountProfileSchema } from "@/lib/schemas/account"
 import { zodError } from "@/lib/schemas/result"
@@ -232,46 +229,6 @@ export async function fetchUsageStatistics(): Promise<{ stats: UsageStatistics; 
     return { actorRole: actor.role, stats }
 }
 
-function folderSlug(name: string) {
-    const slug = name.trim().replaceAll(" ", "-").toLowerCase()
-    if (!slug || slug.length > 80 || /[^a-z0-9-]/.test(slug) || slug.startsWith("-") || slug.endsWith("-")) {
-        return null
-    }
-    return slug
-}
-
-async function pathExists(path: string) {
-    try {
-        await stat(path)
-        return true
-    } catch {
-        return false
-    }
-}
-
-async function moveFolderDir(from: string, to: string) {
-    if (!(await pathExists(from))) return "missing" as const
-    if (await pathExists(to)) return "taken" as const
-    await rename(from, to)
-    return "moved" as const
-}
-
-async function rewriteManifests(directory: string, oldSlug: string, newSlug: string) {
-    let names: string[]
-    try {
-        names = await readdir(directory)
-    } catch {
-        return
-    }
-    for (const name of names) {
-        if (!name.endsWith(".json")) continue
-        const file = join(directory, name)
-        const text = await readFile(file, "utf8")
-        const next = text.split(`/${oldSlug}/`).join(`/${newSlug}/`)
-        if (next !== text) await writeFile(file, next)
-    }
-}
-
 export async function updateUserRole(userId: string, role: string) {
     const actor = await getActor()
     if (!actor.id || !isStaffRole(actor.role)) return { error: "Permission denied" }
@@ -339,9 +296,8 @@ export async function updateAdminFolder(folderId: number, name: string, isPublic
     if (!actor) return { error: "Only the super admin can change folders" }
 
     const nextName = name.trim()
-    const nextSlug = folderSlug(nextName)
-    if (!nextName || !nextSlug) {
-        return { error: "Use a folder name of letters, numbers, and spaces" }
+    if (!nextName || nextName.length > 80) {
+        return { error: "Enter a folder name (80 characters or fewer)" }
     }
 
     const folder = await db.folder.findUnique({ where: { id: folderId } })
@@ -353,68 +309,12 @@ export async function updateAdminFolder(folderId: number, name: string, isPublic
     })
     if (clash) return { error: "A folder with that name already exists in its workspace" }
 
-    const nextPath = await uniqueFolderPath(nextSlug, folderId)
-    if (!nextPath) return { error: "Could not find a free folder path" }
-    const storageSlug = nextPath.replace(/^\//, "")
-    const oldSlug = folder.path.replace(/^\//, "")
-    const pathChanged = nextPath !== folder.path
-    if (pathChanged && (oldSlug.length === 0 || oldSlug.includes("/") || oldSlug.includes(".."))) {
-        return { error: "This folder path cannot be renamed" }
-    }
-
-    const vodFrom = join(process.cwd(), "data", "vod", oldSlug)
-    const vodTo = join(process.cwd(), "data", "vod", storageSlug)
-    const jsonFrom = join(process.cwd(), "data", "json", oldSlug)
-    const jsonTo = join(process.cwd(), "data", "json", storageSlug)
-    let movedVod = false
-    let movedJson = false
-
-    if (pathChanged) {
-        const vod = await moveFolderDir(vodFrom, vodTo)
-        if (vod === "taken") return { error: "A folder path already exists on disk" }
-        movedVod = vod === "moved"
-        const json = await moveFolderDir(jsonFrom, jsonTo).catch(async (error) => {
-            if (movedVod) await rename(vodTo, vodFrom).catch(() => undefined)
-            throw error
-        })
-        if (json === "taken") {
-            if (movedVod) await rename(vodTo, vodFrom).catch(() => undefined)
-            return { error: "A folder path already exists on disk" }
-        }
-        movedJson = json === "moved"
-        try {
-            await rewriteManifests(movedJson ? jsonTo : jsonFrom, oldSlug, storageSlug)
-        } catch (error) {
-            if (movedVod) await rename(vodTo, vodFrom).catch(() => undefined)
-            if (movedJson) await rename(jsonTo, jsonFrom).catch(() => undefined)
-            console.error("Could not rewrite folder manifests", error)
-            return { error: "Could not update the folder files" }
-        }
-    }
-
     try {
-        await db.$transaction(async (tx) => {
-            if (pathChanged) {
-                const videos = await tx.video.findMany({
-                    where: { folderID: folderId },
-                    select: { id: true, path: true },
-                })
-                for (const video of videos) {
-                    await tx.video.update({
-                        where: { id: video.id },
-                        data: { path: video.path.split(`/video/${oldSlug}/`).join(`/video/${storageSlug}/`) },
-                    })
-                }
-            }
-            await tx.folder.update({
-                where: { id: folderId },
-                data: { name: nextName, path: nextPath, isPublic },
-            })
+        await db.folder.update({
+            where: { id: folderId },
+            data: { name: nextName, isPublic },
         })
     } catch (error) {
-        if (movedVod) await rename(vodTo, vodFrom).catch(() => undefined)
-        if (movedJson) await rename(jsonTo, jsonFrom).catch(() => undefined)
-        if (movedJson) await rewriteManifests(jsonFrom, storageSlug, oldSlug).catch(() => undefined)
         console.error("Could not update folder", error)
         return { error: "Could not update the folder" }
     }

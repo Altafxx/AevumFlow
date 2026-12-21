@@ -238,8 +238,8 @@ export async function uploadVideo(title: string, file: File, description?: strin
         : null;
     if (folderID && !folder) return Error('That folder is not in this workspace')
 
-    // Get folder path
-    const folderPath = folder ? folder.path.replace(/^\//, '') : ''; // Remove leading slash
+    // Store under <workspace-uuid>/<folder-uuid>/<video-uuid> or <workspace-uuid>/<video-uuid>
+    const folderPath = folder ? folder.path.replace(/^\//, '') : workspaceId;
     const storedFolder = join(process.cwd(), "data/vod", folderPath, fileName)
     const jsonFolderPath = join(process.cwd(), "data/json", folderPath);
 
