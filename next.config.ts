@@ -16,8 +16,6 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["fluent-ffmpeg", "nodemailer"],
   images: {
     remotePatterns: allowedRemotePattern() as RemotePattern[],
-    // Thumbnails come from MinIO on the private Docker network; remotePatterns limits which URLs are fetched.
-    dangerouslyAllowLocalIP: true,
   },
   env: {
     LOCALHOST: process.env.LOCALHOST || 'false',

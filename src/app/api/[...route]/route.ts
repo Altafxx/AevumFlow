@@ -4,6 +4,7 @@ import { Hono } from 'hono'
 import { handle } from '@hono/vercel'
 import { ApiError } from 'next/dist/server/api-utils'
 import { revalidatePath } from 'next/cache'
+import { INTERNAL_TOKEN_HEADER, isInternalRequest } from '@/lib/internal-request'
 
 // export const runtime = 'edge'
 
@@ -47,9 +48,13 @@ app.get('folder', async (c) => {
 })
 
 app.get('/revalidate', async (c) => {
+    if (!isInternalRequest(c.req.header(INTERNAL_TOKEN_HEADER))) {
+        return c.json({ error: 'Forbidden' }, 403)
+    }
+
     const params = c.req.query()
 
-    if (!params.path) throw new ApiError(400, 'Path is required')
+    if (!params.path?.startsWith('/')) throw new ApiError(400, 'Path is required')
 
     revalidatePath(params.path)
 

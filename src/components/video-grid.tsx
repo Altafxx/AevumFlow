@@ -2,6 +2,7 @@ import { HomeProcessingRefresh } from "@/components/home-processing-refresh"
 import { HomeVideoCard } from "@/components/home-video-card"
 import type { HomeHoverPreview } from "@/lib/hover-preview"
 import { placeholderThumbnailUrl } from "@/lib/placeholder-thumbnail-path"
+import { videoThumbnailUrl } from "@/lib/thumbnail-storage"
 import { hoverMediaAvailable } from "@/lib/video-preview-files"
 
 const THUMBNAIL_WAIT_MS = 10 * 60 * 1000
@@ -58,7 +59,7 @@ export async function VideoGrid({
                             title={video.title}
                             description={video.description}
                             createdLabel={new Date(video.createdAt).toLocaleString()}
-                            thumbnailSrc={video.thumbnail ? `http://${process.env.MINIO_ENDPOINT}:${process.env.MINIO_PORT}` + video.thumbnail + ".webp" : placeholderThumbnailUrl}
+                            thumbnailSrc={videoThumbnailUrl(video) ?? placeholderThumbnailUrl}
                             isProcessing={video.isProcessing}
                             isReady={video.isReady}
                             folderName={video.folderName ?? null}

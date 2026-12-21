@@ -5,7 +5,7 @@ import { randomUUID } from "crypto";
 import { mkdir, writeFile } from "fs/promises";
 import { revalidatePath } from "next/cache";
 import path, { join } from "path";
-import { initializeMinio } from "./minio";
+import { initializeMinio } from "@/lib/thumbnail-storage";
 import { getActor } from "@/lib/access";
 import { removeStoredVideo } from "@/lib/folder-release";
 import {

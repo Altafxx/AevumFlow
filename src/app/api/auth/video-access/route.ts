@@ -5,6 +5,7 @@ import { viewerForApiKey } from "@/lib/api-key"
 import { verifyPlaybackToken, videoFileKey } from "@/lib/playback-token"
 import { isMasterPlaylist, playbackViewerKey, recordPlayback } from "@/lib/playback-stats"
 import { getSiteSettings } from "@/lib/site-settings"
+import { viewerIp } from "@/lib/viewer-ip"
 import { canWatchVideo, watchRole } from "@/lib/watch-access"
 
 type Viewer = {
@@ -84,8 +85,7 @@ async function allow(
     resolved: Exclude<ResolvedViewer, { error: NextResponse }>,
 ) {
     if (isMasterPlaylist(originalUri)) {
-        const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
-            || request.headers.get("x-real-ip")
+        const ip = viewerIp(request.headers)
         try {
             await recordPlayback({
                 videoId,

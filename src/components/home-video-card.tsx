@@ -2,7 +2,6 @@
 
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import type { HomeHoverPreview } from "@/lib/hover-preview"
-import { placeholderThumbnailUrl } from "@/lib/placeholder-thumbnail-path"
 import { Building2, Clock, FolderIcon, Loader2, PlayCircle } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
@@ -55,7 +54,7 @@ export function HomeVideoCard({
                             src={thumbnailSrc}
                             alt={title}
                             fill
-                            unoptimized={thumbnailSrc === placeholderThumbnailUrl}
+                            unoptimized
                             className={`object-cover transition-transform duration-300 ${hover === "zoom" ? "group-hover:scale-105" : ""}`}
                         />
                         {showGif ? (

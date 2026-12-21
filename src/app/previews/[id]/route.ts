@@ -1,4 +1,5 @@
 import { fetchVideoByIDWithAuth } from "@/app/action/video"
+import { readThumbnail } from "@/lib/thumbnail-storage"
 import {
     previewGifFile,
     previewVideoFile,
@@ -57,6 +58,17 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
     }
 
     try {
+        if (kind === "thumbnail") {
+            const thumbnail = await readThumbnail(video.thumbnail)
+            if (!thumbnail) return new NextResponse(null, { status: 404 })
+            return new NextResponse(Readable.toWeb(thumbnail) as ReadableStream, {
+                headers: {
+                    "Content-Type": "image/webp",
+                    "Cache-Control": "private, max-age=3600",
+                },
+            })
+        }
+
         if (kind === "gif") {
             const gifFile = previewGifFile(storageKey)
             if (!gifFile) return new NextResponse(null, { status: 404 })

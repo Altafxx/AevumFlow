@@ -65,8 +65,10 @@ Docker builds for the machine it is running on. The first start creates `data/` 
 | Service | Address | Purpose |
 | --- | --- | --- |
 | Site | `http://localhost:3000` | NGINX on port 3000, proxying to the Next.js app and serving video |
-| MinIO | `http://localhost:9000` | Thumbnail storage |
-| MinIO console | `http://localhost:9001` | MinIO admin UI. The port comes from `MINIO_CONSOLE_PORT`. |
+| MinIO | `http://localhost:9000` | Thumbnail storage. Bound to localhost only, and the bucket is private. |
+| MinIO console | `http://localhost:9001` | MinIO admin UI, bound to localhost only. The port comes from `MINIO_CONSOLE_PORT`. |
+
+Thumbnails reach the browser through `/previews/<id>?kind=thumbnail`, which applies the same access check as the video. Starting the app removes any public read policy left on the `thumbnails` bucket by an older install.
 
 Video files and JSON manifests live in `data/vod` and `data/json`. Hover previews live in `data/previews`. The SQLite database lives in `data/sqlite`.
 

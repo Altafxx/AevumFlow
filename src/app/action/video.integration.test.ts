@@ -24,7 +24,16 @@ vi.mock("next/headers", () => ({
         },
     }),
 }))
-vi.mock("@/app/action/minio", () => ({ initializeMinio: async () => undefined }))
+vi.mock("@/lib/thumbnail-storage", async (importOriginal) => {
+    const actual = await importOriginal<typeof import("@/lib/thumbnail-storage")>()
+    const { Readable } = await import("node:stream")
+    return {
+        ...actual,
+        initializeMinio: async () => undefined,
+        readThumbnail: async (thumbnail: string | null) =>
+            actual.thumbnailObjectName(thumbnail) ? Readable.from([Buffer.from("webp-bytes")]) : null,
+    }
+})
 vi.mock("@/lib/video-queue", () => ({
     resumeVideoQueue: () => {
         state.queueResumed += 1
@@ -39,14 +48,17 @@ let db: Db
 let videos: typeof import("@/app/action/video")
 let workspaces: typeof import("@/lib/workspace")
 let api: typeof import("@/app/api/[...route]/route")
+let previews: typeof import("@/app/previews/[id]/route")
 
 beforeAll(async () => {
+    process.env.NEXTAUTH_SECRET ||= "test-secret"
     testDb = createTestDatabase()
     vi.spyOn(process, "cwd").mockReturnValue(testDb.root)
     db = (await import("@/lib/db-client")).db
     videos = await import("@/app/action/video")
     workspaces = await import("@/lib/workspace")
     api = await import("@/app/api/[...route]/route")
+    previews = await import("@/app/previews/[id]/route")
 }, 120_000)
 
 afterAll(async () => {
@@ -384,5 +396,50 @@ describe("public API", () => {
         for (const field of ["allowedUsers", "folderID", "folder", "filename", "ownerId"]) {
             expect(body, field).not.toHaveProperty(field)
         }
+    })
+
+    it("revalidates only for the app's own calls", async () => {
+        const { INTERNAL_TOKEN_HEADER, internalRequestToken } = await import("@/lib/internal-request")
+        const call = (headers: Record<string, string> = {}, path = "/home") =>
+            api.GET(new Request(`http://localhost/api/revalidate?path=${encodeURIComponent(path)}`, { headers }) as never)
+
+        expect((await call()).status).toBe(403)
+        expect((await call({ [INTERNAL_TOKEN_HEADER]: "wrong" })).status).toBe(403)
+        expect((await call({ [INTERNAL_TOKEN_HEADER]: internalRequestToken() })).status).toBe(200)
+    })
+})
+
+describe("thumbnails", () => {
+    async function thumbnail(id: number) {
+        const { NextRequest } = await import("next/server")
+        return previews.GET(new NextRequest(`http://localhost/previews/${id}?kind=thumbnail`), {
+            params: Promise.resolve({ id: String(id) }),
+        })
+    }
+
+    it("serves a thumbnail only to people who can watch the video", async () => {
+        const owner = await person("owner")
+        const stranger = await person("stranger")
+        const priv = await video(owner, "priv", { visibility: "PRIVATE" })
+        const pub = await video(owner, "pub", { visibility: "PUBLIC" })
+        await db.video.updateMany({ data: { thumbnail: "/thumbnails/abc-123" } })
+
+        const anonymous = await thumbnail(pub.id)
+        expect(anonymous.status).toBe(200)
+        expect(anonymous.headers.get("content-type")).toBe("image/webp")
+        expect(anonymous.headers.get("cache-control")).toContain("private")
+
+        expect((await thumbnail(priv.id)).status).toBe(404)
+        signIn(stranger)
+        expect((await thumbnail(priv.id)).status).toBe(404)
+        signIn(owner)
+        expect((await thumbnail(priv.id)).status).toBe(200)
+    })
+
+    it("refuses a stored thumbnail value that is not a plain key", async () => {
+        const owner = await person("owner")
+        const pub = await video(owner, "pub", { visibility: "PUBLIC" })
+        await db.video.update({ where: { id: pub.id }, data: { thumbnail: "/thumbnails/../secret" } })
+        expect((await thumbnail(pub.id)).status).toBe(404)
     })
 })
