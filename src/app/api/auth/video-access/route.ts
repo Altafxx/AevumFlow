@@ -86,7 +86,8 @@ async function allow(
     video: { id: number; path: string },
     resolved: Exclude<ResolvedViewer, { error: NextResponse }>,
 ) {
-    if (isMasterPlaylist(originalUri)) {
+    const method = (request.headers.get("x-original-method") || request.method).toUpperCase()
+    if (method === "GET" && isMasterPlaylist(originalUri)) {
         const ip = viewerIp(request.headers)
         try {
             await recordPlayback({

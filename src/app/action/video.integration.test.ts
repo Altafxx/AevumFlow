@@ -295,6 +295,18 @@ describe("editing and deleting videos", () => {
         signIn(siteAdmin)
         expect(await videos.updateVideoDetails(v.id, "Tampered")).toEqual(Error("Permission denied"))
         expect(await videos.deleteVideo(v.id)).toEqual(Error("Permission denied"))
+
+        // Deleting a video or folder while a video is still processing is blocked.
+        const processing = await video(owner, "encoding", { folderID: f.id })
+        await db.video.update({ where: { id: processing.id }, data: { isProcessing: true } })
+        signIn(owner)
+        expect(await videos.deleteVideo(processing.id)).toEqual(
+            Error("Wait for this video to finish processing before deleting it"),
+        )
+        const { deleteFolderAndReleaseVideos } = await import("@/lib/folder-release")
+        expect(await deleteFolderAndReleaseVideos(f.id)).toEqual({
+            error: "Wait for videos in this folder to finish processing before deleting it",
+        })
     })
 
     it("lets members delete their own videos and workspace admins delete any, but not viewers", async () => {

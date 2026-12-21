@@ -50,7 +50,11 @@ fi
 
 if [ -f /app/server.js ]; then
     if [ -z "${NEXTAUTH_SECRET:-}" ]; then
-        export NEXTAUTH_SECRET="$(openssl rand -base64 32)"
+        secret_file="/data/sqlite/.nextauth-secret"
+        if [ ! -s "$secret_file" ]; then
+            (umask 077 && openssl rand -base64 32 > "$secret_file")
+        fi
+        export NEXTAUTH_SECRET="$(cat "$secret_file")"
     fi
     exec node /app/server.js
 fi

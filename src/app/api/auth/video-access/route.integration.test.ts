@@ -105,9 +105,11 @@ describe("GET/HEAD /api/auth/video-access", () => {
         const row = await db.video.findUniqueOrThrow({ where: { id: publicVideo.id }, select: { viewCount: true } })
         expect(row.viewCount).toBe(1)
 
-        // HEAD mirrors GET status with empty body.
-        const head = await HEAD(makeRequest(publicVideo.path, { "x-real-ip": "10.0.0.1" }))
+        // HEAD mirrors GET status with empty body and does not count as a view.
+        const head = await HEAD(makeRequest(publicVideo.path, { "x-real-ip": "10.0.0.55", "x-original-method": "HEAD" }))
         expect(head.status).toBe(200)
+        const afterHead = await db.video.findUniqueOrThrow({ where: { id: publicVideo.id }, select: { viewCount: true } })
+        expect(afterHead.viewCount).toBe(1)
     })
 
     it("enforces private video watch rules: only the owner and the allowed list, never staff or workspace and folder members", async () => {

@@ -85,9 +85,12 @@ function isSafeRelativePath(value: string) {
 export async function deleteFolderAndReleaseVideos(folderId: number): Promise<{ error: string } | { ok: true; videoIds: number[] }> {
     const folder = await db.folder.findUnique({
         where: { id: folderId },
-        include: { Video: { select: { id: true, path: true } } },
+        include: { Video: { select: { id: true, path: true, isProcessing: true } } },
     })
     if (!folder) return { error: "Folder not found" as const }
+    if (folder.Video.some((video) => video.isProcessing)) {
+        return { error: "Wait for videos in this folder to finish processing before deleting it" as const }
+    }
 
     const slug = folder.path.replace(/^\//, "")
     if (!isSafeRelativePath(slug)) {

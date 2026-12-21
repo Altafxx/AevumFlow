@@ -363,6 +363,7 @@ export async function deleteAdminVideo(videoId: number) {
 
     const video = await db.video.findUnique({ where: { id: videoId } })
     if (!video) return { error: "Video not found" }
+    if (video.isProcessing) return { error: "Wait for this video to finish processing before deleting it" }
 
     await db.videoVersion.deleteMany({ where: { videoId } })
     await db.video.delete({ where: { id: videoId } })

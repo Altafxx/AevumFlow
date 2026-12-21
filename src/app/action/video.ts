@@ -2,7 +2,11 @@
 
 import { db } from "@/lib/db-client";
 import { randomUUID } from "crypto";
-import { mkdir, writeFile } from "fs/promises";
+import { createWriteStream } from "fs";
+import { mkdir, rm, writeFile } from "fs/promises";
+import { Readable } from "stream";
+import { pipeline } from "stream/promises";
+import type { ReadableStream as NodeReadableStream } from "stream/web";
 import { revalidatePath } from "next/cache";
 import path, { join } from "path";
 import { initializeMinio } from "@/lib/thumbnail-storage";
@@ -139,6 +143,9 @@ export async function deleteVideo(videoId: number) {
     if (!video || !(await canManageItem(actor, video, "VIDEO_DELETE"))) {
         return Error('Permission denied')
     }
+    if (video.isProcessing) {
+        return Error('Wait for this video to finish processing before deleting it')
+    }
 
     await db.videoVersion.deleteMany({ where: { videoId } })
     await db.video.delete({ where: { id: videoId } })
@@ -233,7 +240,6 @@ export async function uploadVideo(
         ]
     };
 
-    const buffer = Buffer.from(await file.arrayBuffer());
     const jsonbuffer = Buffer.from(JSON.stringify(source));
     await writeFile(jsonpath, jsonbuffer);
 
@@ -253,9 +259,12 @@ export async function uploadVideo(
     });
 
     try {
-        await writeFile(join(storedFolder, `upload${ext}`), buffer)
+        const sourceStream = Readable.fromWeb(file.stream() as unknown as NodeReadableStream)
+        await pipeline(sourceStream, createWriteStream(join(storedFolder, `upload${ext}`)))
     } catch (error) {
         await db.video.delete({ where: { id: video.id } }).catch(() => undefined)
+        await rm(storedFolder, { recursive: true, force: true }).catch(() => undefined)
+        await rm(jsonpath, { force: true }).catch(() => undefined)
         console.error("Could not store the upload", error)
         return Error("Could not store the upload")
     }
