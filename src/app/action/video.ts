@@ -22,7 +22,7 @@ import {
     watchViewerFor,
     workspaceRoleFor,
 } from "@/lib/workspace";
-import { resumeVideoQueue } from "@/lib/video-queue";
+import { enqueueVideoJobs } from "@/lib/video-queue";
 import { Permission, roleHasPermission } from "@/lib/permission-map";
 import { zodError } from "@/lib/schemas/result";
 import { ownerVideoSchema, uploadDetailsSchema, uploadFileSchema } from "@/lib/schemas/video";
@@ -364,7 +364,7 @@ export async function uploadVideo(
         return failure("Could not store the upload")
     }
 
-    resumeVideoQueue()
+    await enqueueVideoJobs(video.id)
 
     revalidateVideoLists()
 

@@ -40,8 +40,39 @@ model Video {
   versions     VideoVersion[]
   playbackDedupes PlaybackDedupe[]
   allowedUsers VideoAllowedUser[]
+  processingJobs ProcessingJob[]
 
   @@index([workspaceId])
+}
+
+enum ProcessingJobType {
+  THUMBNAIL
+  ENCODE
+}
+
+enum ProcessingJobStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+model ProcessingJob {
+  id          Int                 @id @default(autoincrement())
+  videoId     Int
+  type        ProcessingJobType
+  status      ProcessingJobStatus @default(PENDING)
+  stage       String?
+  error       String?
+  attempts    Int                 @default(0)
+  startedAt   DateTime?
+  completedAt DateTime?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  video       Video               @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@unique([videoId, type])
+  @@index([type, status, createdAt])
 }
 
 // People who can also watch a video, on any scope except PUBLIC.

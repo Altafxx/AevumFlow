@@ -10,7 +10,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "migrate": "npx prisma migrate dev",
-    "generate-secret": "ts-node scripts/generate-auth-secret.ts"
+    "generate-secret": "ts-node scripts/generate-auth-secret.ts",
+    "worker:encode": "node --import ./scripts/register-alias.mjs src/workers/run-encode.ts",
+    "worker:thumbnail": "node --import ./scripts/register-alias.mjs src/workers/run-thumbnail.ts"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.3",

@@ -43,7 +43,7 @@ vi.mock("@/lib/thumbnail-storage", async (importOriginal) => {
     }
 })
 vi.mock("@/lib/video-queue", () => ({
-    resumeVideoQueue: () => {
+    enqueueVideoJobs: async () => {
         state.queueResumed += 1
     },
 }))

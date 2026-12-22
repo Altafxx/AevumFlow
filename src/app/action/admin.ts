@@ -113,7 +113,8 @@ export async function fetchAdminDirectory(): Promise<{ directory: AdminDirectory
 
 export async function fetchVideoQueue(): Promise<VideoQueueJob[]> {
     await requireStaff(ROUTES.admin)
-    const { currentId, stage } = readVideoQueueActivity()
+    const activity = await readVideoQueueActivity()
+    const { currentId, stage, activeByVideoId } = activity
     const videos = await db.video.findMany({
         where: { isProcessing: true },
         orderBy: { createdAt: "asc" },
@@ -127,17 +128,21 @@ export async function fetchVideoQueue(): Promise<VideoQueueJob[]> {
         },
     })
 
-    return videos.map((video, index) => ({
-        id: video.id,
-        publicId: video.publicId,
-        title: video.title,
-        filename: video.filename,
-        ownerName: ownerLabel(video.owner),
-        createdAt: video.createdAt.toISOString(),
-        state: video.id === currentId ? "running" : "waiting",
-        position: index + 1,
-        resolution: video.id === currentId ? stage : null,
-    }))
+    return videos.map((video, index) => {
+        const active = activeByVideoId ? activeByVideoId.has(video.id) : video.id === currentId
+        const activeStage = activeByVideoId ? (activeByVideoId.get(video.id) ?? null) : (video.id === currentId ? stage : null)
+        return {
+            id: video.id,
+            publicId: video.publicId,
+            title: video.title,
+            filename: video.filename,
+            ownerName: ownerLabel(video.owner),
+            createdAt: video.createdAt.toISOString(),
+            state: active ? "running" : "waiting",
+            position: index + 1,
+            resolution: active ? activeStage : null,
+        }
+    })
 }
 
 export async function fetchUsageStatistics(): Promise<{ stats: UsageStatistics; actorRole: Role }> {
