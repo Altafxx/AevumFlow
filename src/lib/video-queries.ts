@@ -11,6 +11,7 @@ export async function fetchVideoByIDWithAuth(publicId: string) {
             folder: true,
             versions: true,
             owner: { select: { id: true, name: true } },
+            allowedUsers: { select: { userId: true } },
         },
     })
 

@@ -27,7 +27,7 @@ import { Permission, roleHasPermission } from "@/lib/permission-map";
 import { zodError } from "@/lib/schemas/result";
 import { ownerVideoSchema, uploadDetailsSchema, uploadFileSchema } from "@/lib/schemas/video";
 import { isPrismaError } from "@/lib/prisma-errors";
-import { allowedUsersFor, DEFAULT_VIDEO_VISIBILITY, visibilityError, visibleVideoWhere, VideoVisibility } from "@/lib/video-visibility";
+import { allowedUserIdsFor, DEFAULT_VIDEO_VISIBILITY, visibilityError, visibleVideoWhere, VideoVisibility } from "@/lib/video-visibility";
 
 function failure(error: string) {
     return { error }
@@ -36,6 +36,17 @@ function failure(error: string) {
 function revalidateVideoLists() {
     revalidatePath(ROUTES.explore)
     revalidatePath(ROUTES.home)
+}
+
+const UNKNOWN_ALLOWED_USER = "One of those users no longer exists"
+
+/** Returns an error naming any ID that is not an account, or null when all exist. */
+async function allowedUsersError(userIds: readonly string[]) {
+    if (userIds.length === 0) return null
+    const found = await db.user.findMany({ where: { id: { in: [...userIds] } }, select: { id: true } })
+    const known = new Set(found.map((user) => user.id))
+    const missing = userIds.filter((id) => !known.has(id))
+    return missing.length > 0 ? `No account has the user ID ${missing.join(", ")}` : null
 }
 
 /** Public videos from every workspace. */
@@ -230,15 +241,23 @@ export async function updateVideoPermissions(videoId: number, visibility: VideoV
 
     const invalid = visibilityError(visibility, video.folderID)
     if (invalid) return failure(invalid)
+    const userIds = allowedUserIdsFor(visibility, allowedUsers)
+    const unknown = await allowedUsersError(userIds)
+    if (unknown) return failure(unknown)
 
     let updatedVideo
     try {
         updatedVideo = await db.video.update({
             where: { id: videoId },
-            data: { visibility, allowedUsers: allowedUsersFor(visibility, allowedUsers) },
+            data: {
+                visibility,
+                allowedUsers: { deleteMany: {}, create: userIds.map((userId) => ({ userId })) },
+            },
+            include: { allowedUsers: { select: { userId: true } } },
         });
     } catch (error) {
         if (isPrismaError(error, "P2025")) return failure("Video not found")
+        if (isPrismaError(error, "P2003")) return failure(UNKNOWN_ALLOWED_USER)
         throw error
     }
 
@@ -278,6 +297,9 @@ export async function uploadVideo(
 
     const invalid = visibilityError(visibility, folder?.id)
     if (invalid) return failure(invalid)
+    const userIds = allowedUserIdsFor(visibility, allowedUsers)
+    const unknown = await allowedUsersError(userIds)
+    if (unknown) return failure(unknown)
 
     await initializeMinio();
 
@@ -307,20 +329,29 @@ export async function uploadVideo(
     const jsonbuffer = Buffer.from(JSON.stringify(source));
     await writeFile(jsonpath, jsonbuffer);
 
-    const video = await db.video.create({
-        data: {
-            title,
-            filename: file.name,
-            path: `/video/${storageDir ? storageDir + '/' : ''}${fileName}.json/master.m3u8`,
-            thumbnail: null,
-            workspaceId,
-            folderID: folder?.id,
-            description: description || undefined,
-            ownerId: ownerId ?? undefined,
-            visibility,
-            allowedUsers: allowedUsersFor(visibility, allowedUsers),
-        }
-    });
+    let video
+    try {
+        video = await db.video.create({
+            data: {
+                title,
+                filename: file.name,
+                path: `/video/${storageDir ? storageDir + '/' : ''}${fileName}.json/master.m3u8`,
+                thumbnail: null,
+                workspaceId,
+                folderID: folder?.id,
+                description: description || undefined,
+                ownerId: ownerId ?? undefined,
+                visibility,
+                allowedUsers: { create: userIds.map((userId) => ({ userId })) },
+            },
+            include: { allowedUsers: { select: { userId: true } } },
+        });
+    } catch (error) {
+        await rm(storedFolder, { recursive: true, force: true }).catch(() => undefined)
+        await rm(jsonpath, { force: true }).catch(() => undefined)
+        if (isPrismaError(error, "P2003")) return failure(UNKNOWN_ALLOWED_USER)
+        throw error
+    }
 
     try {
         const sourceStream = Readable.fromWeb(file.stream() as unknown as NodeReadableStream)

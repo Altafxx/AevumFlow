@@ -321,7 +321,7 @@ export async function updateAdminVideo(videoId: number, title: string, descripti
                 title: nextTitle,
                 description: nextDescription ? nextDescription : null,
                 visibility: parsed.data.visibility,
-                ...(parsed.data.visibility === VideoVisibility.PUBLIC ? { allowedUsers: null } : {}),
+                ...(parsed.data.visibility === VideoVisibility.PUBLIC ? { allowedUsers: { deleteMany: {} } } : {}),
             },
         })
     } catch (error) {

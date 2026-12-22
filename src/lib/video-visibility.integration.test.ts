@@ -23,26 +23,27 @@ describe("visibleVideoWhere", () => {
         for (const id of ["owner", "member", "listed", "other"]) {
             await db.user.create({ data: { id, email: `${id}@example.test` } })
         }
-        // An ID that is a prefix of another must not match through the JSON list.
+        // An ID that is a prefix of another must not match.
         await db.user.create({ data: { id: "list", email: "list@example.test" } })
         const ws = await db.workspace.create({ data: { name: "WS", ownerId: "owner" } })
         const otherWs = await db.workspace.create({ data: { name: "Other", ownerId: "other" } })
         const folder = await db.folder.create({ data: { name: "F", path: `/${ws.id}/f`, workspaceId: ws.id, ownerId: "owner" } })
 
-        const lists = [null, JSON.stringify(["listed"]), "not-json"]
+        const lists: string[][] = [[], ["listed"], ["listed", "member"]]
         for (const visibility of VIDEO_VISIBILITIES) {
             for (const folderID of [null, folder.id]) {
                 for (const allowedUsers of lists) {
+                    const label = `${visibility}-${folderID}-${allowedUsers.join("+")}`
                     await db.video.create({
                         data: {
-                            title: `${visibility}-${folderID}-${allowedUsers}`,
+                            title: label,
                             filename: "f.mp4",
-                            path: `/video/${visibility}-${folderID}-${allowedUsers}`,
+                            path: `/video/${label}`,
                             ownerId: "owner",
                             workspaceId: ws.id,
                             folderID,
                             visibility,
-                            allowedUsers,
+                            allowedUsers: { create: allowedUsers.map((userId) => ({ userId })) },
                         },
                     })
                 }
@@ -50,10 +51,11 @@ describe("visibleVideoWhere", () => {
         }
         await db.video.create({ data: { title: "elsewhere", filename: "f.mp4", path: "/video/elsewhere", ownerId: "other", workspaceId: otherWs.id, visibility: VideoVisibility.WORKSPACE } })
 
-        const all = await db.video.findMany()
+        const all = await db.video.findMany({ include: { allowedUsers: { select: { userId: true } } } })
         const viewers: VisibilityViewer[] = [
             { id: null, role: null },
             { id: "owner", role: Role.USER, workspaceIds: [ws.id], folderIds: [folder.id] },
+            { id: "member", role: Role.USER },
             { id: "member", role: Role.USER, workspaceIds: [ws.id] },
             { id: "member", role: Role.USER, workspaceIds: [ws.id], folderIds: [folder.id] },
             { id: "listed", role: Role.USER },

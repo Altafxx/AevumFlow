@@ -32,11 +32,10 @@ export function visibilityError(visibility: unknown, folderId: number | null | u
     return null
 }
 
-/** Public videos have no extra people. The list stays for every other scope. */
-export function allowedUsersFor(visibility: VideoVisibility, allowedUsers: readonly string[] | undefined) {
-    if (visibility === VideoVisibility.PUBLIC) return null
-    const unique = [...new Set((allowedUsers ?? []).map((user) => user.trim()).filter(Boolean))]
-    return unique.length > 0 ? JSON.stringify(unique) : null
+/** Public videos have no extra people. The list stays for every other scope. Returns unique, trimmed user IDs. */
+export function allowedUserIdsFor(visibility: VideoVisibility, allowedUsers: readonly string[] | undefined) {
+    if (visibility === VideoVisibility.PUBLIC) return []
+    return [...new Set((allowedUsers ?? []).map((user) => user.trim()).filter(Boolean))]
 }
 
 export type VisibilityViewer = {
@@ -54,7 +53,7 @@ export function visibleVideoWhere(viewer: VisibilityViewer): Prisma.VideoWhereIn
         OR: [
             { visibility: VideoVisibility.PUBLIC },
             { ownerId: viewer.id },
-            { allowedUsers: { contains: JSON.stringify(viewer.id) } },
+            { allowedUsers: { some: { userId: viewer.id } } },
             { visibility: VideoVisibility.WORKSPACE, workspaceId: { in: [...(viewer.workspaceIds ?? [])] } },
             { visibility: VideoVisibility.FOLDER, folderID: { in: [...(viewer.folderIds ?? [])] } },
         ],

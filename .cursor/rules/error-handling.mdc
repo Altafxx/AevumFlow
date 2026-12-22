@@ -10,6 +10,6 @@ alwaysApply: false
 - **Use `try / catch` at failure-prone boundaries:**
   - External I/O: filesystem, FFmpeg, MinIO, SMTP/email.
   - Untrusted parsing and token/crypto verification (`JSON.parse`, JWT/HMAC checks).
-  - Known database constraint races (such as Prisma `P2002` unique conflicts or `P2025` missing-record races).
+  - Known database constraint races (such as Prisma `P2002` unique conflicts, `P2025` missing-record races, or `P2003` foreign-key failures when a referenced row was deleted after it was checked). Check the code with `isPrismaError(error, code)` and rethrow anything else.
 - **Avoid blanket `try / catch` around ordinary Prisma queries** that swallow unexpected bugs or leak raw database error messages and stack traces to the client.
 - **API routes return structured JSON `{ error: string }`** (for example via `app.onError(...)` in Hono) and log the underlying error server-side without exposing internal details.

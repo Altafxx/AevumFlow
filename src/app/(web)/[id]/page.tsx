@@ -189,7 +189,7 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
                         videoId={video.id}
                         visibility={video.visibility}
                         inFolder={video.folderID != null}
-                        allowedUsers={video.allowedUsers ? JSON.parse(video.allowedUsers) : []}
+                        allowedUsers={video.ownerId === userId ? video.allowedUsers.map((allowed) => allowed.userId) : []}
                         isOwner={video.ownerId === userId}
                     />
                 </div>

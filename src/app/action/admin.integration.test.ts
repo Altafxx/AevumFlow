@@ -298,9 +298,10 @@ describe("video and folder management", () => {
         expect(await admin.updateAdminVideo(v.id, " New title ", "  ", VideoVisibility.PRIVATE)).toEqual({ ok: true })
         expect(await db.video.findUniqueOrThrow({ where: { id: v.id } })).toMatchObject({ title: "New title", description: null, visibility: VideoVisibility.PRIVATE })
 
-        await db.video.update({ where: { id: v.id }, data: { allowedUsers: JSON.stringify(["friend"]) } })
+        const friend = await db.user.create({ data: { email: "friend@example.test" } })
+        await db.video.update({ where: { id: v.id }, data: { allowedUsers: { create: { userId: friend.id } } } })
         expect(await admin.updateAdminVideo(v.id, "New title", "", VideoVisibility.PUBLIC)).toEqual({ ok: true })
-        expect(await db.video.findUniqueOrThrow({ where: { id: v.id } })).toMatchObject({ visibility: VideoVisibility.PUBLIC, allowedUsers: null })
+        expect(await db.video.findUniqueOrThrow({ where: { id: v.id }, include: { allowedUsers: true } })).toMatchObject({ visibility: VideoVisibility.PUBLIC, allowedUsers: [] })
     })
 
     it("lets only the super admin delete videos, and removes their files", async () => {

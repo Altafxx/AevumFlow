@@ -145,7 +145,7 @@ describe("GET/HEAD /api/auth/video-access", () => {
         })
         await db.video.update({
             where: { id: privateVideo.id },
-            data: { allowedUsers: JSON.stringify([videoAllowed.id]) },
+            data: { allowedUsers: { create: { userId: videoAllowed.id } } },
         })
         state.token = { sub: videoAllowed.id, role: Role.USER }
         expect((await GET(makeRequest(privateVideo.path))).status).toBe(200)

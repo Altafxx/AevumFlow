@@ -30,7 +30,6 @@ model Video {
   isProcessing Boolean        @default(true)
   isReady      Boolean        @default(false)
   visibility   VideoVisibility @default(WORKSPACE)
-  allowedUsers String? // JSON array of user IDs who can also watch, on any scope except PUBLIC
   ownerId      String? // User who uploaded/owns the video
   workspaceId  String
   viewCount    Int            @default(0)
@@ -40,8 +39,21 @@ model Video {
   workspace    Workspace      @relation(fields: [workspaceId], references: [id])
   versions     VideoVersion[]
   playbackDedupes PlaybackDedupe[]
+  allowedUsers VideoAllowedUser[]
 
   @@index([workspaceId])
+}
+
+// People who can also watch a video, on any scope except PUBLIC.
+model VideoAllowedUser {
+  videoId   Int
+  userId    String
+  createdAt DateTime @default(now())
+  video     Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([videoId, userId])
+  @@index([userId])
 }
 
 model Folder {
@@ -199,6 +211,7 @@ model User {
   videos         Video[] // Videos owned by this user
   folders        Folder[] // Folders owned by this user
   folderMemberships FolderMember[]
+  videoAccess    VideoAllowedUser[]
   apiKeys        ApiKey[]
   accountChangeChallenges AccountChangeChallenge[]
   ownedWorkspaces Workspace[]      @relation("WorkspaceOwner")

@@ -11,7 +11,7 @@ function video(overrides: Partial<WatchTarget> = {}): WatchTarget {
     return {
         visibility: VideoVisibility.PUBLIC,
         ownerId: "owner",
-        allowedUsers: null,
+        allowedUsers: [],
         workspaceId: WORKSPACE,
         folderID: null,
         ...overrides,
@@ -94,13 +94,13 @@ describe("canWatchVideo: private", () => {
 describe("canWatchVideo: allowed list", () => {
     it("adds listed people on every non-public scope", () => {
         for (const visibility of [VideoVisibility.WORKSPACE, VideoVisibility.FOLDER, VideoVisibility.PRIVATE] as const) {
-            const target = video({ visibility, folderID: FOLDER, allowedUsers: JSON.stringify(["friend"]) })
+            const target = video({ visibility, folderID: FOLDER, allowedUsers: [{ userId: "friend" }] })
             expect(canWatchVideo(user("friend"), target)).toBe(true)
             expect(canWatchVideo(user("stranger"), target)).toBe(false)
         }
     })
 
-    it("treats malformed JSON as an empty list", () => {
-        expect(canWatchVideo(user("friend"), video({ visibility: VideoVisibility.PRIVATE, allowedUsers: "not-json" }))).toBe(false)
+    it("matches whole user IDs only", () => {
+        expect(canWatchVideo(user("friend"), video({ visibility: VideoVisibility.PRIVATE, allowedUsers: [{ userId: "friendly" }] }))).toBe(false)
     })
 })

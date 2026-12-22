@@ -164,7 +164,7 @@ export async function GET(request: NextRequest) {
                 path: true,
                 visibility: true,
                 ownerId: true,
-                allowedUsers: true,
+                allowedUsers: { select: { userId: true } },
                 workspaceId: true,
                 folderID: true,
             },
