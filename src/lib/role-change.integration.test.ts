@@ -20,7 +20,7 @@ beforeEach(async () => {
     await clearTables(db)
 })
 
-async function seedUser(email: string, role: "SUPER_ADMIN" | "ADMIN" | "USER" | "GUEST") {
+async function seedUser(email: string, role: "SUPER_ADMIN" | "ADMIN" | "USER" | "VIEWER") {
     return db.user.create({
         data: { email, name: email.split("@")[0], hashedPassword: "hash", role },
     })
@@ -49,7 +49,7 @@ describe("changeUserRole", () => {
         })
         expect(promoted).toEqual({ ok: true, transferred: false })
 
-        const guest = await seedUser("guest@test.local", "GUEST")
+        const guest = await seedUser("guest@test.local", "VIEWER")
         const blocked = await changeUserRole({
             actorId: admin.id,
             userId: guest.id,
@@ -106,7 +106,7 @@ describe("changeUserRole", () => {
         const res = await changeUserRole({
             actorId: admin.id,
             userId: user.id,
-            nextRole: "GUEST",
+            nextRole: "VIEWER",
         })
         expect(res).toEqual({
             error: "There must be exactly one super admin before this change",

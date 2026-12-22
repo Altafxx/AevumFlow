@@ -25,7 +25,7 @@ export function StatisticsPanelV1({
     scope,
     scopes = [],
     workspaceName,
-    actorRole = "GUEST",
+    actorRole = "VIEWER",
 }: {
     stats: UsageStatistics
     scope: StatisticsScope

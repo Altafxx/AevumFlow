@@ -28,7 +28,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/video-queue", () => ({ readVideoQueueActivity: () => state.queue }))
 
 type Db = typeof import("@/lib/db-client")["db"]
-type Role = "SUPER_ADMIN" | "ADMIN" | "USER" | "GUEST"
+type Role = "SUPER_ADMIN" | "ADMIN" | "USER" | "VIEWER"
 
 let testDb: { root: string; cleanup: () => void }
 let db: Db
@@ -230,7 +230,7 @@ describe("usage statistics", () => {
         await db.apiKey.create({ data: { userId: other.id, name: "theirs", prefix: "af_t", keyHash: "ht" } })
 
         expect(await ownUsage.fetchOwnUsageStatistics()).toBeNull()
-        signIn(await account("guest", "GUEST"))
+        signIn(await account("guest", "VIEWER"))
         expect(await ownUsage.fetchOwnUsageStatistics()).toBeNull()
 
         signIn(user)
@@ -247,7 +247,7 @@ describe("account management", () => {
     it("lets staff change roles within their ceiling", async () => {
         const { admin: staffAdmin, user } = await staff()
         signIn(user)
-        expect(await admin.updateUserRole(staffAdmin.id, "GUEST")).toEqual({ error: "Permission denied" })
+        expect(await admin.updateUserRole(staffAdmin.id, "VIEWER")).toEqual({ error: "Permission denied" })
 
         signIn(staffAdmin)
         expect(await admin.updateUserRole(user.id, "OWNER")).toEqual({ error: "Unknown role" })

@@ -63,7 +63,7 @@ beforeEach(async () => {
     state.cookie = undefined
 })
 
-async function user(id: string, options: { email?: string; role?: "USER" | "GUEST" } = {}): Promise<TestUser> {
+async function user(id: string, options: { email?: string; role?: "USER" | "VIEWER" } = {}): Promise<TestUser> {
     const email = options.email ?? `${id}@example.test`
     await db.user.create({ data: { id, email, name: id, role: options.role ?? "USER" } })
     return { id, email }

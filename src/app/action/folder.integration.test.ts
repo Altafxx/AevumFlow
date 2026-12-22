@@ -61,7 +61,7 @@ beforeEach(async () => {
     state.cookie = undefined
 })
 
-async function user(id: string, options: { role?: "USER" | "GUEST" } = {}): Promise<TestUser> {
+async function user(id: string, options: { role?: "USER" | "VIEWER" } = {}): Promise<TestUser> {
     const email = `${id}@example.test`
     await db.user.create({ data: { id, email, name: id, role: options.role ?? "USER" } })
     return { id, email }
@@ -129,7 +129,7 @@ describe("creating folders", () => {
     })
 
     it("does not let a guest platform role create folders, even in their own workspace", async () => {
-        const guest = await user("guest", { role: "GUEST" })
+        const guest = await user("guest", { role: "VIEWER" })
         const ws = await personalWorkspace(guest)
 
         signIn(guest, ws)

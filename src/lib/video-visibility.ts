@@ -37,7 +37,7 @@ export function allowedUsersFor(visibility: VideoVisibility, allowedUsers: reado
 
 export type VisibilityViewer = {
     id: string | null
-    role: Role
+    role: Role | null
     workspaceIds?: readonly string[]
     folderIds?: readonly number[]
 }

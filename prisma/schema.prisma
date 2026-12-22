@@ -163,7 +163,7 @@ enum Role {
   SUPER_ADMIN
   ADMIN
   USER
-  GUEST
+  VIEWER
 }
 
 enum Permission {
@@ -191,7 +191,7 @@ model User {
   hashedPassword String? // Make sure this line exists
   emailVerified  DateTime?
   image          String?
-  role           Role      @default(GUEST)
+  role           Role      @default(VIEWER)
   accounts       Account[]
   sessions       Session[]
   videos         Video[] // Videos owned by this user

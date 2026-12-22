@@ -49,7 +49,7 @@ export function UsersTableV1({ users, actorRole }: { users: AdminUser[]; actorRo
                 {
                     id: "role",
                     header: "Role",
-                    sortValue: (user) => ({ GUEST: 0, USER: 1, ADMIN: 2, SUPER_ADMIN: 3 }[user.role]),
+                    sortValue: (user) => ({ VIEWER: 0, USER: 1, ADMIN: 2, SUPER_ADMIN: 3 }[user.role]),
                     cell: (user) => <UserRoleControl user={user} actorRole={actorRole} />,
                 },
                 {

@@ -17,7 +17,7 @@ function video(overrides: Partial<WatchTarget> = {}): WatchTarget {
 }
 
 function viewer(overrides: Partial<WatchViewer> = {}): WatchViewer {
-    return { id: null, role: "GUEST", workspaceIds: [], folderIds: [], ...overrides }
+    return { id: null, role: null, workspaceIds: [], folderIds: [], ...overrides }
 }
 
 const user = (id: string, extra: Partial<WatchViewer> = {}) => viewer({ id, role: "USER", ...extra })
@@ -33,7 +33,7 @@ describe("canWatchVideo: public", () => {
     })
 
     it("lets every site role reach it, including guests", () => {
-        for (const role of ["SUPER_ADMIN", "ADMIN", "USER", "GUEST"] as const) {
+        for (const role of ["SUPER_ADMIN", "ADMIN", "USER", "VIEWER", null] as const) {
             expect(canWatchVideo(viewer({ role }), video())).toBe(true)
         }
     })

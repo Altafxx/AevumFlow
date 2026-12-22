@@ -3,10 +3,9 @@ import { db } from "@/lib/db-client"
 import { roleHasPermission, type Permission, type Role } from "@/lib/permission-map"
 import { getServerSession } from "next-auth"
 
-export type Actor = {
-    id: string | null
-    role: Role
-}
+export type Actor =
+    | { id: string; role: Role }
+    | { id: null; role: null }
 
 export async function getActor(): Promise<Actor> {
     const session = await getServerSession(authOptions)
@@ -20,7 +19,7 @@ export async function getActor(): Promise<Actor> {
         if (user) return { id: sessionId, role: user.role }
     }
 
-    return { id: null, role: "GUEST" }
+    return { id: null, role: null }
 }
 
 export async function requirePermission(permission: Permission) {

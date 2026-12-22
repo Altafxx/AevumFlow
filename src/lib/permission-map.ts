@@ -1,4 +1,4 @@
-export const ROLES = ["SUPER_ADMIN", "ADMIN", "USER", "GUEST"] as const
+export const ROLES = ["SUPER_ADMIN", "ADMIN", "USER", "VIEWER"] as const
 export type Role = (typeof ROLES)[number]
 
 export const PERMISSIONS = [
@@ -28,16 +28,18 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
         "FOLDER_UPDATE",
         "FOLDER_DELETE",
     ],
-    GUEST: ["VIDEO_READ", "FOLDER_READ"],
+    VIEWER: ["VIDEO_READ", "FOLDER_READ"],
 }
 
+const ANONYMOUS_PERMISSIONS: readonly Permission[] = ["VIDEO_READ", "FOLDER_READ"]
+
 export function roleHasPermission(role: Role | null | undefined, permission: Permission) {
-    const effective = role && ROLE_PERMISSIONS[role] ? role : "GUEST"
-    return ROLE_PERMISSIONS[effective].includes(permission)
+    const permissions = role && ROLE_PERMISSIONS[role] ? ROLE_PERMISSIONS[role] : ANONYMOUS_PERMISSIONS
+    return permissions.includes(permission)
 }
 
 const ROLE_RANK: Record<Role, number> = {
-    GUEST: 0,
+    VIEWER: 0,
     USER: 1,
     ADMIN: 2,
     SUPER_ADMIN: 3,
@@ -79,6 +81,8 @@ export function formatRole(role: Role | null | undefined) {
             return "Admin"
         case "USER":
             return "User"
+        case "VIEWER":
+            return "Viewer"
         default:
             return "Guest"
     }

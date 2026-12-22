@@ -76,7 +76,7 @@ beforeEach(async () => {
     state.queueResumed = 0
 })
 
-async function person(id: string, role: "SUPER_ADMIN" | "ADMIN" | "USER" | "GUEST" = "USER"): Promise<Person> {
+async function person(id: string, role: "SUPER_ADMIN" | "ADMIN" | "USER" | "VIEWER" = "USER"): Promise<Person> {
     const email = `${id}@example.test`
     await db.user.create({ data: { id, email, name: id, role } })
     const workspaceId = await workspaces.createPersonalWorkspace(id)
@@ -393,7 +393,7 @@ describe("uploadVideo", () => {
         signIn(viewer, owner.workspaceId)
         expect(await videos.uploadVideo("Viewer clip", clip())).toEqual(failed("You do not have permission to upload videos in this workspace"))
 
-        const guest = await person("guest", "GUEST")
+        const guest = await person("guest", "VIEWER")
         signIn(guest)
         expect(await videos.uploadVideo("Guest clip", clip())).toEqual(failed("You do not have permission to upload videos in this workspace"))
         expect(await db.video.count()).toBe(0)

@@ -11,8 +11,8 @@ export type WatchTarget = {
     folderID: number | null
 }
 
-export function watchRole(role: string | null | undefined): Role {
-    return role && isRole(role) ? role : "GUEST"
+export function watchRole(role: string | null | undefined): Role | null {
+    return role && isRole(role) ? role : null
 }
 
 function listed(raw: string | null, userId: string) {

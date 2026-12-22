@@ -276,7 +276,7 @@ describe("credentials sign-in", () => {
         await db.user.update({ where: { id: user.id }, data: { role: "ADMIN", name: "New" } })
         const jwt = authOptions.callbacks!.jwt! as unknown as (input: { token: Record<string, unknown>; user?: unknown }) => Promise<Record<string, unknown>>
         expect(await jwt({ token: { sub: user.id } })).toMatchObject({ role: "ADMIN", name: "New", email: "jwt@example.test" })
-        expect(await jwt({ token: { sub: "deleted" } })).toMatchObject({ role: "GUEST", name: null, email: null })
+        expect(await jwt({ token: { sub: "deleted" } })).toMatchObject({ role: undefined, name: null, email: null })
     })
 })
 
@@ -291,13 +291,13 @@ describe("getActor", () => {
     it("treats a session whose user no longer exists as signed out, even when the email matches", async () => {
         await db.user.create({ data: { email: "actor@example.test", role: "USER" } })
         state.session = { user: { id: "old-id", email: "actor@example.test" } }
-        expect(await access.getActor()).toEqual({ id: null, role: "GUEST" })
+        expect(await access.getActor()).toEqual({ id: null, role: null })
     })
 
     it("treats signed-out visitors as guests without permissions", async () => {
-        expect(await access.getActor()).toEqual({ id: null, role: "GUEST" })
+        expect(await access.getActor()).toEqual({ id: null, role: null })
         expect(await access.requirePermission("VIDEO_READ")).toMatchObject({ allowed: false })
         state.session = { user: { id: "ghost", email: "ghost@example.test" } }
-        expect(await access.getActor()).toEqual({ id: null, role: "GUEST" })
+        expect(await access.getActor()).toEqual({ id: null, role: null })
     })
 })

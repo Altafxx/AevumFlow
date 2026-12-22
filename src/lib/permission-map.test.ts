@@ -20,10 +20,10 @@ describe("roleHasPermission", () => {
     })
 
     it("limits guests to reading", () => {
-        expect(roleHasPermission("GUEST", "VIDEO_READ")).toBe(true)
-        expect(roleHasPermission("GUEST", "FOLDER_READ")).toBe(true)
-        expect(roleHasPermission("GUEST", "VIDEO_CREATE")).toBe(false)
-        expect(roleHasPermission("GUEST", "FOLDER_DELETE")).toBe(false)
+        expect(roleHasPermission("VIEWER", "VIDEO_READ")).toBe(true)
+        expect(roleHasPermission("VIEWER", "FOLDER_READ")).toBe(true)
+        expect(roleHasPermission("VIEWER", "VIDEO_CREATE")).toBe(false)
+        expect(roleHasPermission("VIEWER", "FOLDER_DELETE")).toBe(false)
     })
 
     it("treats a missing role as a guest", () => {
@@ -47,29 +47,29 @@ describe("role helpers", () => {
         expect(isSuperAdminRole("SUPER_ADMIN")).toBe(true)
         expect(hasOwnStatistics("USER")).toBe(true)
         expect(hasOwnStatistics("ADMIN")).toBe(true)
-        expect(hasOwnStatistics("GUEST")).toBe(false)
+        expect(hasOwnStatistics("VIEWER")).toBe(false)
         expect(hasOwnStatistics(null)).toBe(false)
     })
 
     it("lists roles up to and including the ceiling, lowest first", () => {
-        expect(rolesUpTo("GUEST")).toEqual(["GUEST"])
-        expect(rolesUpTo("ADMIN")).toEqual(["GUEST", "USER", "ADMIN"])
-        expect(rolesUpTo("SUPER_ADMIN")).toEqual(["GUEST", "USER", "ADMIN", "SUPER_ADMIN"])
+        expect(rolesUpTo("VIEWER")).toEqual(["VIEWER"])
+        expect(rolesUpTo("ADMIN")).toEqual(["VIEWER", "USER", "ADMIN"])
+        expect(rolesUpTo("SUPER_ADMIN")).toEqual(["VIEWER", "USER", "ADMIN", "SUPER_ADMIN"])
     })
 
     it("formats roles for display", () => {
         expect(formatRole("SUPER_ADMIN")).toBe("Super admin")
         expect(formatRole("ADMIN")).toBe("Admin")
         expect(formatRole("USER")).toBe("User")
-        expect(formatRole("GUEST")).toBe("Guest")
+        expect(formatRole("VIEWER")).toBe("Viewer")
         expect(formatRole(null)).toBe("Guest")
     })
 })
 
 describe("canChangeUserRole", () => {
     it("blocks non-staff", () => {
-        expect(canChangeUserRole("USER", "GUEST", "USER")).toBe(false)
-        expect(canChangeUserRole("GUEST", "GUEST", "GUEST")).toBe(false)
+        expect(canChangeUserRole("USER", "VIEWER", "USER")).toBe(false)
+        expect(canChangeUserRole("VIEWER", "VIEWER", "VIEWER")).toBe(false)
     })
 
     it("blocks changing an equal or higher role", () => {
@@ -82,6 +82,6 @@ describe("canChangeUserRole", () => {
         expect(canChangeUserRole("ADMIN", "USER", "ADMIN")).toBe(true)
         expect(canChangeUserRole("ADMIN", "USER", "SUPER_ADMIN")).toBe(false)
         expect(canChangeUserRole("SUPER_ADMIN", "ADMIN", "SUPER_ADMIN")).toBe(true)
-        expect(canChangeUserRole("SUPER_ADMIN", "USER", "GUEST")).toBe(true)
+        expect(canChangeUserRole("SUPER_ADMIN", "USER", "VIEWER")).toBe(true)
     })
 })

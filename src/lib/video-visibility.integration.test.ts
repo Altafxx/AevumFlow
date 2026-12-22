@@ -51,7 +51,7 @@ describe("visibleVideoWhere", () => {
 
         const all = await db.video.findMany()
         const viewers: VisibilityViewer[] = [
-            { id: null, role: "GUEST" },
+            { id: null, role: null },
             { id: "owner", role: "USER", workspaceIds: [ws.id], folderIds: [folder.id] },
             { id: "member", role: "USER", workspaceIds: [ws.id] },
             { id: "member", role: "USER", workspaceIds: [ws.id], folderIds: [folder.id] },

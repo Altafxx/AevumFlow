@@ -67,7 +67,7 @@ export const authOptions: NextAuthOptions = {
         where: { id: token.sub },
         select: { role: true, name: true, email: true },
       })
-      token.role = row?.role ?? "GUEST"
+      token.role = row?.role ?? undefined
       token.name = row?.name ?? null
       token.email = row?.email ?? null
       return token

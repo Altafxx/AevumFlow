@@ -64,7 +64,7 @@ afterEach(() => {
     vi.unstubAllEnvs()
 })
 
-async function signInAs(role: "SUPER_ADMIN" | "ADMIN" | "USER" | "GUEST") {
+async function signInAs(role: "SUPER_ADMIN" | "ADMIN" | "USER" | "VIEWER") {
     const user = await db.user.create({ data: { email: `${role.toLowerCase()}@example.test`, role } })
     state.session = { user: { id: user.id, email: user.email! } }
     return user
@@ -257,7 +257,7 @@ describe("savePlaceholderThumbnail", () => {
         await setup.createInitialAdmin(adminInput())
         state.session = null
         expect(await placeholder.savePlaceholderThumbnail(thumbnailForm())).toEqual({ error: expect.stringContaining("permission") })
-        await signInAs("GUEST")
+        await signInAs("VIEWER")
         expect(await placeholder.savePlaceholderThumbnail(thumbnailForm())).toEqual({ error: expect.stringContaining("permission") })
         await signInAs("USER")
         expect(await placeholder.savePlaceholderThumbnail(thumbnailForm())).toEqual({ ok: true })
