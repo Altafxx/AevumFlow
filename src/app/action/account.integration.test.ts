@@ -1,3 +1,4 @@
+import { Role } from "@/lib/permission-map"
 import { compare, hash } from "bcrypt"
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { clearTables, createTestDatabase } from "@/test-utils/test-db"
@@ -57,7 +58,7 @@ async function mailSettings(input: { smtpEnabled?: boolean; emailCode?: boolean;
 }
 
 async function signedIn(email = "me@example.test") {
-    const user = await db.user.create({ data: { email, name: "Me", role: "USER", hashedPassword: passwordHash } })
+    const user = await db.user.create({ data: { email, name: "Me", role: Role.USER, hashedPassword: passwordHash } })
     state.session = { user: { id: user.id, email } }
     return user
 }

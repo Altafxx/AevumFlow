@@ -1,3 +1,4 @@
+import { Role } from "@/lib/permission-map"
 import { compare } from "bcrypt"
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { clearTables, createTestDatabase } from "@/test-utils/test-db"
@@ -170,7 +171,7 @@ describe("registerUser with email verification", () => {
 
 describe("password reset", () => {
     async function account() {
-        return db.user.create({ data: { email: "reset@example.test", name: "R", role: "USER", hashedPassword: "old" } })
+        return db.user.create({ data: { email: "reset@example.test", name: "R", role: Role.USER, hashedPassword: "old" } })
     }
 
     it("is unavailable when SMTP is off or not configured", async () => {
@@ -272,24 +273,24 @@ describe("credentials sign-in", () => {
     })
 
     it("refreshes the role, name and email in the JWT from the database", async () => {
-        const user = await db.user.create({ data: { email: "jwt@example.test", name: "Old", role: "USER" } })
-        await db.user.update({ where: { id: user.id }, data: { role: "ADMIN", name: "New" } })
+        const user = await db.user.create({ data: { email: "jwt@example.test", name: "Old", role: Role.USER } })
+        await db.user.update({ where: { id: user.id }, data: { role: Role.ADMIN, name: "New" } })
         const jwt = authOptions.callbacks!.jwt! as unknown as (input: { token: Record<string, unknown>; user?: unknown }) => Promise<Record<string, unknown>>
-        expect(await jwt({ token: { sub: user.id } })).toMatchObject({ role: "ADMIN", name: "New", email: "jwt@example.test" })
+        expect(await jwt({ token: { sub: user.id } })).toMatchObject({ role: Role.ADMIN, name: "New", email: "jwt@example.test" })
         expect(await jwt({ token: { sub: "deleted" } })).toMatchObject({ role: undefined, name: null, email: null })
     })
 })
 
 describe("getActor", () => {
     it("resolves the session user and their current role", async () => {
-        const user = await db.user.create({ data: { email: "actor@example.test", role: "ADMIN" } })
+        const user = await db.user.create({ data: { email: "actor@example.test", role: Role.ADMIN } })
         state.session = { user: { id: user.id, email: "actor@example.test" } }
-        expect(await access.getActor()).toEqual({ id: user.id, role: "ADMIN" })
+        expect(await access.getActor()).toEqual({ id: user.id, role: Role.ADMIN })
         expect(await access.requirePermission("FOLDER_DELETE")).toMatchObject({ allowed: true })
     })
 
     it("treats a session whose user no longer exists as signed out, even when the email matches", async () => {
-        await db.user.create({ data: { email: "actor@example.test", role: "USER" } })
+        await db.user.create({ data: { email: "actor@example.test", role: Role.USER } })
         state.session = { user: { id: "old-id", email: "actor@example.test" } }
         expect(await access.getActor()).toEqual({ id: null, role: null })
     })

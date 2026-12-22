@@ -1,3 +1,4 @@
+import { Role } from "@/lib/permission-map"
 import { describe, expect, it } from "vitest"
 import { canWatchVideo, type WatchTarget, type WatchViewer } from "@/lib/watch-access"
 
@@ -20,7 +21,7 @@ function viewer(overrides: Partial<WatchViewer> = {}): WatchViewer {
     return { id: null, role: null, workspaceIds: [], folderIds: [], ...overrides }
 }
 
-const user = (id: string, extra: Partial<WatchViewer> = {}) => viewer({ id, role: "USER", ...extra })
+const user = (id: string, extra: Partial<WatchViewer> = {}) => viewer({ id, role: Role.USER, ...extra })
 
 describe("canWatchVideo: public", () => {
     it("lets anyone watch, including anonymous viewers and strangers", () => {
@@ -33,7 +34,7 @@ describe("canWatchVideo: public", () => {
     })
 
     it("lets every site role reach it, including guests", () => {
-        for (const role of ["SUPER_ADMIN", "ADMIN", "USER", "VIEWER", null] as const) {
+        for (const role of [Role.SUPER_ADMIN, Role.ADMIN, Role.USER, Role.VIEWER, null] as const) {
             expect(canWatchVideo(viewer({ role }), video())).toBe(true)
         }
     })
@@ -84,8 +85,8 @@ describe("canWatchVideo: private", () => {
     })
 
     it("does not let staff watch videos they neither own nor are listed on", () => {
-        expect(canWatchVideo(viewer({ id: "staff", role: "SUPER_ADMIN" }), target)).toBe(false)
-        expect(canWatchVideo(viewer({ id: "admin", role: "ADMIN" }), target)).toBe(false)
+        expect(canWatchVideo(viewer({ id: "staff", role: Role.SUPER_ADMIN }), target)).toBe(false)
+        expect(canWatchVideo(viewer({ id: "admin", role: Role.ADMIN }), target)).toBe(false)
     })
 })
 

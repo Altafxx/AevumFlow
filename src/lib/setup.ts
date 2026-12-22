@@ -1,3 +1,4 @@
+import { Role } from "@/lib/permission-map"
 import { connection } from "next/server"
 import { db } from "@/lib/db-client"
 
@@ -8,7 +9,7 @@ export async function hasSuperAdmin() {
     await connection()
 
     const admin = await db.user.findFirst({
-        where: { role: "SUPER_ADMIN" },
+        where: { role: Role.SUPER_ADMIN },
         select: { id: true },
     })
 

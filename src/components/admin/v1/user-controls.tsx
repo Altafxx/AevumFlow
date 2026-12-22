@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { canChangeUserRole, formatRole, isSuperAdminRole, rolesUpTo, type Role } from "@/lib/permission-map"
+import { Role, canChangeUserRole, formatRole, isSuperAdminRole, rolesUpTo } from "@/lib/permission-map"
 import { Pencil } from "lucide-react"
 import { useSession } from "next-auth/react"
 import { useState } from "react"
@@ -57,7 +57,7 @@ export function UserRoleControl({ user, actorRole }: { user: AdminUser; actorRol
                 onValueChange={(value) => {
                     const nextRole = rolesUpTo(actorRole).find((role) => role === value)
                     if (!nextRole || nextRole === user.role) return
-                    if (nextRole === "SUPER_ADMIN") {
+                    if (nextRole === Role.SUPER_ADMIN) {
                         setPendingRole(nextRole)
                         return
                     }
@@ -75,7 +75,7 @@ export function UserRoleControl({ user, actorRole }: { user: AdminUser; actorRol
                     ))}
                 </SelectContent>
             </Select>
-            <Dialog open={pendingRole === "SUPER_ADMIN"} onOpenChange={(open) => { if (!open) setPendingRole(null) }}>
+            <Dialog open={pendingRole === Role.SUPER_ADMIN} onOpenChange={(open) => { if (!open) setPendingRole(null) }}>
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>Hand over super admin?</DialogTitle>
@@ -88,7 +88,7 @@ export function UserRoleControl({ user, actorRole }: { user: AdminUser; actorRol
                         <Button type="button" variant="outline" onClick={() => setPendingRole(null)} disabled={saving}>
                             Cancel
                         </Button>
-                        <Button type="button" variant="destructive" onClick={() => void save("SUPER_ADMIN")} disabled={saving}>
+                        <Button type="button" variant="destructive" onClick={() => void save(Role.SUPER_ADMIN)} disabled={saving}>
                             {saving ? "Saving…" : "Make super admin"}
                         </Button>
                     </DialogFooter>

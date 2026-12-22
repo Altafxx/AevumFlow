@@ -11,7 +11,7 @@ import { formatWorkspaceRole } from "@/lib/workspace-roles"
 import { ApiKeysTableV1 } from "./api-keys-table"
 import { displayName, formatBytes } from "./format"
 import { ResourceTableV1, TableCard, type ResourceColumn } from "./resource-table"
-import { isSuperAdminRole, type Role } from "@/lib/permission-map"
+import { Role, isSuperAdminRole } from "@/lib/permission-map"
 import type { StatisticsScope, UsageAccount, UsageFolder, UsageStatistics, UsageVideo } from "./types"
 
 const SCOPE_LINKS: Record<StatisticsScope, { label: string; href: string }> = {
@@ -25,7 +25,7 @@ export function StatisticsPanelV1({
     scope,
     scopes = [],
     workspaceName,
-    actorRole = "VIEWER",
+    actorRole = Role.VIEWER,
 }: {
     stats: UsageStatistics
     scope: StatisticsScope

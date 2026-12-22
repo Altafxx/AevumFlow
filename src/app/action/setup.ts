@@ -1,4 +1,5 @@
 "use server"
+import { Role } from "@/lib/permission-map"
 
 import { db } from "@/lib/db-client"
 import { normalizeEmail } from "@/lib/email-verification"
@@ -130,7 +131,7 @@ export async function createInitialAdmin(input: {
     try {
         await db.$transaction(async (tx) => {
             const admin = await tx.user.findFirst({
-                where: { role: "SUPER_ADMIN" },
+                where: { role: Role.SUPER_ADMIN },
                 select: { id: true },
             })
 
@@ -143,7 +144,7 @@ export async function createInitialAdmin(input: {
                     email: normalizedEmail,
                     name,
                     hashedPassword,
-                    role: "SUPER_ADMIN",
+                    role: Role.SUPER_ADMIN,
                     emailVerified: new Date(),
                 },
             })

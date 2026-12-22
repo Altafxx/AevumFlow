@@ -1,3 +1,4 @@
+import { Role } from "@/lib/permission-map"
 import { createHash } from "node:crypto"
 import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
@@ -63,9 +64,9 @@ beforeEach(async () => {
     state.cookie = undefined
 })
 
-async function user(id: string, options: { email?: string; role?: "USER" | "VIEWER" } = {}): Promise<TestUser> {
+async function user(id: string, options: { email?: string; role?: Role } = {}): Promise<TestUser> {
     const email = options.email ?? `${id}@example.test`
-    await db.user.create({ data: { id, email, name: id, role: options.role ?? "USER" } })
+    await db.user.create({ data: { id, email, name: id, role: options.role ?? Role.USER } })
     return { id, email }
 }
 

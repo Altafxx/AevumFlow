@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
     PERMISSIONS,
+    Role,
     ROLES,
     canChangeUserRole,
     formatRole,
@@ -14,16 +15,16 @@ import {
 
 describe("roleHasPermission", () => {
     it("gives staff and users every permission", () => {
-        for (const role of ["SUPER_ADMIN", "ADMIN", "USER"] as const) {
+        for (const role of [Role.SUPER_ADMIN, Role.ADMIN, Role.USER] as const) {
             for (const permission of PERMISSIONS) expect(roleHasPermission(role, permission)).toBe(true)
         }
     })
 
     it("limits guests to reading", () => {
-        expect(roleHasPermission("VIEWER", "VIDEO_READ")).toBe(true)
-        expect(roleHasPermission("VIEWER", "FOLDER_READ")).toBe(true)
-        expect(roleHasPermission("VIEWER", "VIDEO_CREATE")).toBe(false)
-        expect(roleHasPermission("VIEWER", "FOLDER_DELETE")).toBe(false)
+        expect(roleHasPermission(Role.VIEWER, "VIDEO_READ")).toBe(true)
+        expect(roleHasPermission(Role.VIEWER, "FOLDER_READ")).toBe(true)
+        expect(roleHasPermission(Role.VIEWER, "VIDEO_CREATE")).toBe(false)
+        expect(roleHasPermission(Role.VIEWER, "FOLDER_DELETE")).toBe(false)
     })
 
     it("treats a missing role as a guest", () => {
@@ -40,48 +41,48 @@ describe("role helpers", () => {
     })
 
     it("classifies staff, super admin and own statistics", () => {
-        expect(isStaffRole("SUPER_ADMIN")).toBe(true)
-        expect(isStaffRole("ADMIN")).toBe(true)
-        expect(isStaffRole("USER")).toBe(false)
-        expect(isSuperAdminRole("ADMIN")).toBe(false)
-        expect(isSuperAdminRole("SUPER_ADMIN")).toBe(true)
-        expect(hasOwnStatistics("USER")).toBe(true)
-        expect(hasOwnStatistics("ADMIN")).toBe(true)
-        expect(hasOwnStatistics("VIEWER")).toBe(false)
+        expect(isStaffRole(Role.SUPER_ADMIN)).toBe(true)
+        expect(isStaffRole(Role.ADMIN)).toBe(true)
+        expect(isStaffRole(Role.USER)).toBe(false)
+        expect(isSuperAdminRole(Role.ADMIN)).toBe(false)
+        expect(isSuperAdminRole(Role.SUPER_ADMIN)).toBe(true)
+        expect(hasOwnStatistics(Role.USER)).toBe(true)
+        expect(hasOwnStatistics(Role.ADMIN)).toBe(true)
+        expect(hasOwnStatistics(Role.VIEWER)).toBe(false)
         expect(hasOwnStatistics(null)).toBe(false)
     })
 
     it("lists roles up to and including the ceiling, lowest first", () => {
-        expect(rolesUpTo("VIEWER")).toEqual(["VIEWER"])
-        expect(rolesUpTo("ADMIN")).toEqual(["VIEWER", "USER", "ADMIN"])
-        expect(rolesUpTo("SUPER_ADMIN")).toEqual(["VIEWER", "USER", "ADMIN", "SUPER_ADMIN"])
+        expect(rolesUpTo(Role.VIEWER)).toEqual([Role.VIEWER])
+        expect(rolesUpTo(Role.ADMIN)).toEqual([Role.VIEWER, Role.USER, Role.ADMIN])
+        expect(rolesUpTo(Role.SUPER_ADMIN)).toEqual([Role.VIEWER, Role.USER, Role.ADMIN, Role.SUPER_ADMIN])
     })
 
     it("formats roles for display", () => {
-        expect(formatRole("SUPER_ADMIN")).toBe("Super admin")
-        expect(formatRole("ADMIN")).toBe("Admin")
-        expect(formatRole("USER")).toBe("User")
-        expect(formatRole("VIEWER")).toBe("Viewer")
+        expect(formatRole(Role.SUPER_ADMIN)).toBe("Super admin")
+        expect(formatRole(Role.ADMIN)).toBe("Admin")
+        expect(formatRole(Role.USER)).toBe("User")
+        expect(formatRole(Role.VIEWER)).toBe("Viewer")
         expect(formatRole(null)).toBe("Guest")
     })
 })
 
 describe("canChangeUserRole", () => {
     it("blocks non-staff", () => {
-        expect(canChangeUserRole("USER", "VIEWER", "USER")).toBe(false)
-        expect(canChangeUserRole("VIEWER", "VIEWER", "VIEWER")).toBe(false)
+        expect(canChangeUserRole(Role.USER, Role.VIEWER, Role.USER)).toBe(false)
+        expect(canChangeUserRole(Role.VIEWER, Role.VIEWER, Role.VIEWER)).toBe(false)
     })
 
     it("blocks changing an equal or higher role", () => {
-        expect(canChangeUserRole("ADMIN", "ADMIN", "USER")).toBe(false)
-        expect(canChangeUserRole("ADMIN", "SUPER_ADMIN", "USER")).toBe(false)
-        expect(canChangeUserRole("SUPER_ADMIN", "SUPER_ADMIN", "ADMIN")).toBe(false)
+        expect(canChangeUserRole(Role.ADMIN, Role.ADMIN, Role.USER)).toBe(false)
+        expect(canChangeUserRole(Role.ADMIN, Role.SUPER_ADMIN, Role.USER)).toBe(false)
+        expect(canChangeUserRole(Role.SUPER_ADMIN, Role.SUPER_ADMIN, Role.ADMIN)).toBe(false)
     })
 
     it("lets staff set a lower account up to their own role", () => {
-        expect(canChangeUserRole("ADMIN", "USER", "ADMIN")).toBe(true)
-        expect(canChangeUserRole("ADMIN", "USER", "SUPER_ADMIN")).toBe(false)
-        expect(canChangeUserRole("SUPER_ADMIN", "ADMIN", "SUPER_ADMIN")).toBe(true)
-        expect(canChangeUserRole("SUPER_ADMIN", "USER", "VIEWER")).toBe(true)
+        expect(canChangeUserRole(Role.ADMIN, Role.USER, Role.ADMIN)).toBe(true)
+        expect(canChangeUserRole(Role.ADMIN, Role.USER, Role.SUPER_ADMIN)).toBe(false)
+        expect(canChangeUserRole(Role.SUPER_ADMIN, Role.ADMIN, Role.SUPER_ADMIN)).toBe(true)
+        expect(canChangeUserRole(Role.SUPER_ADMIN, Role.USER, Role.VIEWER)).toBe(true)
     })
 })

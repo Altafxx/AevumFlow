@@ -1,3 +1,4 @@
+import { Role } from "@/lib/permission-map"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { clearTables, createTestDatabase } from "@/test-utils/test-db"
 import { canWatchVideo } from "@/lib/watch-access"
@@ -52,12 +53,12 @@ describe("visibleVideoWhere", () => {
         const all = await db.video.findMany()
         const viewers: VisibilityViewer[] = [
             { id: null, role: null },
-            { id: "owner", role: "USER", workspaceIds: [ws.id], folderIds: [folder.id] },
-            { id: "member", role: "USER", workspaceIds: [ws.id] },
-            { id: "member", role: "USER", workspaceIds: [ws.id], folderIds: [folder.id] },
-            { id: "listed", role: "USER" },
-            { id: "list", role: "USER" },
-            { id: "other", role: "SUPER_ADMIN", workspaceIds: [otherWs.id] },
+            { id: "owner", role: Role.USER, workspaceIds: [ws.id], folderIds: [folder.id] },
+            { id: "member", role: Role.USER, workspaceIds: [ws.id] },
+            { id: "member", role: Role.USER, workspaceIds: [ws.id], folderIds: [folder.id] },
+            { id: "listed", role: Role.USER },
+            { id: "list", role: Role.USER },
+            { id: "other", role: Role.SUPER_ADMIN, workspaceIds: [otherWs.id] },
         ]
 
         for (const viewer of viewers) {

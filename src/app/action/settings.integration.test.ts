@@ -1,3 +1,4 @@
+import { Role } from "@/lib/permission-map"
 import { existsSync } from "node:fs"
 import { join } from "node:path"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
@@ -64,7 +65,7 @@ afterEach(() => {
     vi.unstubAllEnvs()
 })
 
-async function signInAs(role: "SUPER_ADMIN" | "ADMIN" | "USER" | "VIEWER") {
+async function signInAs(role: Role) {
     const user = await db.user.create({ data: { email: `${role.toLowerCase()}@example.test`, role } })
     state.session = { user: { id: user.id, email: user.email! } }
     return user
@@ -98,7 +99,7 @@ describe("createInitialAdmin", () => {
     it("creates exactly one super admin with a personal workspace and the chosen settings", async () => {
         expect(await setup.createInitialAdmin(adminInput())).toEqual({ ok: true })
 
-        const admins = await db.user.findMany({ where: { role: "SUPER_ADMIN" } })
+        const admins = await db.user.findMany({ where: { role: Role.SUPER_ADMIN } })
         expect(admins).toHaveLength(1)
         expect(admins[0]).toMatchObject({ email: "owner@example.test", name: "owner" })
         expect(admins[0].emailVerified).not.toBeNull()
@@ -128,7 +129,7 @@ describe("createInitialAdmin", () => {
         await setup.createInitialAdmin(adminInput())
         expect(await setup.createInitialAdmin(adminInput({ email: "second@example.test" }))).toEqual({ error: "Setup is already complete" })
         expect(await setup.testSetupSmtp({ ...SMTP, to: "a@example.test" })).toEqual({ error: "Setup is already complete" })
-        expect(await db.user.count({ where: { role: "SUPER_ADMIN" } })).toBe(1)
+        expect(await db.user.count({ where: { role: Role.SUPER_ADMIN } })).toBe(1)
     })
 
     it("checks the SMTP test recipient during setup", async () => {
@@ -163,10 +164,10 @@ describe("site settings", () => {
             homeHoverPreview: "video" as const,
         }
         expect(await actions.updateSiteSettings(input)).toEqual({ error: expect.stringContaining("permission") })
-        await signInAs("USER")
+        await signInAs(Role.USER)
         expect(await actions.updateSiteSettings(input)).toEqual({ error: expect.stringContaining("permission") })
 
-        await signInAs("ADMIN")
+        await signInAs(Role.ADMIN)
         expect(await actions.updateSiteSettings({ ...input, homeHoverPreview: "spin" as never })).toEqual({ error: "Choose a hover style" })
         expect(await actions.updateSiteSettings(input)).toEqual({ ok: true })
         expect(await siteSettings.getSiteSettings()).toEqual(input)
@@ -175,14 +176,14 @@ describe("site settings", () => {
 
 describe("SMTP settings", () => {
     it("only lets staff save SMTP settings", async () => {
-        await signInAs("USER")
+        await signInAs(Role.USER)
         expect(await actions.updateSmtpSettings(SMTP)).toEqual({ error: expect.stringContaining("permission") })
         expect(await actions.setSmtpEnabled(false)).toEqual({ error: expect.stringContaining("permission") })
         expect(await actions.sendSmtpTest({ ...SMTP, to: "a@example.test" })).toEqual({ error: expect.stringContaining("permission") })
     })
 
     it("keeps the saved password when the form leaves it blank, and never shows it", async () => {
-        await signInAs("ADMIN")
+        await signInAs(Role.ADMIN)
         expect(await actions.updateSmtpSettings(SMTP)).toEqual({ ok: true })
         expect(await actions.updateSmtpSettings({ ...SMTP, password: "", fromName: "Renamed" })).toEqual({ ok: true })
 
@@ -196,7 +197,7 @@ describe("SMTP settings", () => {
     })
 
     it("turns SMTP off without clearing the saved server, which stops mail and test emails", async () => {
-        await signInAs("ADMIN")
+        await signInAs(Role.ADMIN)
         await actions.updateSmtpSettings(SMTP)
         expect(await smtp.mailDeliveryAvailable()).toBe(true)
 
@@ -215,7 +216,7 @@ describe("SMTP settings", () => {
     })
 
     it("validates the test email recipient", async () => {
-        await signInAs("ADMIN")
+        await signInAs(Role.ADMIN)
         expect(await actions.sendSmtpTest({ ...SMTP, to: "bad" })).toEqual({ error: "Enter a valid recipient email" })
         expect(await actions.sendSmtpTest({ ...SMTP, to: "a@example.test" })).toEqual({ ok: true })
     })
@@ -257,9 +258,9 @@ describe("savePlaceholderThumbnail", () => {
         await setup.createInitialAdmin(adminInput())
         state.session = null
         expect(await placeholder.savePlaceholderThumbnail(thumbnailForm())).toEqual({ error: expect.stringContaining("permission") })
-        await signInAs("VIEWER")
+        await signInAs(Role.VIEWER)
         expect(await placeholder.savePlaceholderThumbnail(thumbnailForm())).toEqual({ error: expect.stringContaining("permission") })
-        await signInAs("USER")
+        await signInAs(Role.USER)
         expect(await placeholder.savePlaceholderThumbnail(thumbnailForm())).toEqual({ ok: true })
     })
 })

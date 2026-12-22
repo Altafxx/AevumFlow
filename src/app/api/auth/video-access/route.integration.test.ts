@@ -1,3 +1,4 @@
+import { Role } from "@/lib/permission-map"
 import { NextRequest } from "next/server"
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { clearTables, createTestDatabase } from "@/test-utils/test-db"
@@ -44,7 +45,7 @@ function makeRequest(originalUri: string, headers: Record<string, string> = {}) 
 
 async function seedFixture() {
     const owner = await db.user.create({
-        data: { email: "owner@test.local", name: "Owner", hashedPassword: "hash", role: "USER" },
+        data: { email: "owner@test.local", name: "Owner", hashedPassword: "hash", role: Role.USER },
     })
     const workspace = await db.workspace.create({
         data: {
@@ -120,58 +121,58 @@ describe("GET/HEAD /api/auth/video-access", () => {
 
         // Unrelated regular user -> 403
         const stranger = await db.user.create({
-            data: { email: "stranger@test.local", name: "Stranger", hashedPassword: "hash", role: "USER" },
+            data: { email: "stranger@test.local", name: "Stranger", hashedPassword: "hash", role: Role.USER },
         })
-        state.token = { sub: stranger.id, role: "USER" }
+        state.token = { sub: stranger.id, role: Role.USER }
         expect((await GET(makeRequest(privateVideo.path))).status).toBe(403)
 
         // Platform SUPER_ADMIN does NOT bypass private watch rules -> 403
         const superAdmin = await db.user.create({
-            data: { email: "sa@test.local", name: "SA", hashedPassword: "hash", role: "SUPER_ADMIN" },
+            data: { email: "sa@test.local", name: "SA", hashedPassword: "hash", role: Role.SUPER_ADMIN },
         })
-        state.token = { sub: superAdmin.id, role: "SUPER_ADMIN" }
+        state.token = { sub: superAdmin.id, role: Role.SUPER_ADMIN }
         expect((await GET(makeRequest(privateVideo.path))).status).toBe(403)
 
         // Owner -> 200
-        state.token = { sub: owner.id, role: "USER" }
+        state.token = { sub: owner.id, role: Role.USER }
         expect((await GET(makeRequest(privateVideo.path))).status).toBe(200)
 
         // Video allowedUsers -> 200
         const videoAllowed = await db.user.create({
-            data: { email: "vallow@test.local", name: "VAllow", hashedPassword: "hash", role: "USER" },
+            data: { email: "vallow@test.local", name: "VAllow", hashedPassword: "hash", role: Role.USER },
         })
         await db.video.update({
             where: { id: privateVideo.id },
             data: { allowedUsers: JSON.stringify([videoAllowed.id]) },
         })
-        state.token = { sub: videoAllowed.id, role: "USER" }
+        state.token = { sub: videoAllowed.id, role: Role.USER }
         expect((await GET(makeRequest(privateVideo.path))).status).toBe(200)
 
         // A member of both the workspace and the folder still cannot open a PRIVATE video -> 403
         const member = await db.user.create({
-            data: { email: "member@test.local", name: "Member", hashedPassword: "hash", role: "USER" },
+            data: { email: "member@test.local", name: "Member", hashedPassword: "hash", role: Role.USER },
         })
         await db.workspaceMember.create({
             data: { workspaceId: workspace.id, userId: member.id, role: "VIEWER" },
         })
         await db.folderMember.create({ data: { folderId: folder.id, userId: member.id } })
-        state.token = { sub: member.id, role: "USER" }
+        state.token = { sub: member.id, role: Role.USER }
         expect((await GET(makeRequest(privateVideo.path))).status).toBe(403)
 
         // FOLDER scope opens it for folder members, WORKSPACE scope for workspace members.
         const wsOnly = await db.user.create({
-            data: { email: "wsonly@test.local", name: "WsOnly", hashedPassword: "hash", role: "USER" },
+            data: { email: "wsonly@test.local", name: "WsOnly", hashedPassword: "hash", role: Role.USER },
         })
         await db.workspaceMember.create({ data: { workspaceId: workspace.id, userId: wsOnly.id, role: "VIEWER" } })
 
         await db.video.update({ where: { id: privateVideo.id }, data: { visibility: "FOLDER" } })
         expect((await GET(makeRequest(privateVideo.path))).status).toBe(200)
-        state.token = { sub: wsOnly.id, role: "USER" }
+        state.token = { sub: wsOnly.id, role: Role.USER }
         expect((await GET(makeRequest(privateVideo.path))).status).toBe(403)
 
         await db.video.update({ where: { id: privateVideo.id }, data: { visibility: "WORKSPACE" } })
         expect((await GET(makeRequest(privateVideo.path))).status).toBe(200)
-        state.token = { sub: stranger.id, role: "USER" }
+        state.token = { sub: stranger.id, role: Role.USER }
         expect((await GET(makeRequest(privateVideo.path))).status).toBe(403)
     })
 
@@ -183,7 +184,7 @@ describe("GET/HEAD /api/auth/video-access", () => {
             create: { id: 1, requireApiKeyForPublic: true },
             update: { requireApiKeyForPublic: true },
         })
-        state.token = { sub: owner.id, role: "USER" }
+        state.token = { sub: owner.id, role: Role.USER }
         expect((await GET(makeRequest(privateVideo.path))).status).toBe(200)
     })
 

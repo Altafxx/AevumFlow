@@ -1,5 +1,5 @@
 import { db } from "@/lib/db-client"
-import { canChangeUserRole, isRole, type Role } from "@/lib/permission-map"
+import { Role, canChangeUserRole, isRole } from "@/lib/permission-map"
 
 export async function changeUserRole(input: {
     actorId: string
@@ -15,7 +15,7 @@ export async function changeUserRole(input: {
             const [actor, target, superAdminCount] = await Promise.all([
                 tx.user.findUnique({ where: { id: input.actorId }, select: { role: true } }),
                 tx.user.findUnique({ where: { id: input.userId }, select: { role: true } }),
-                tx.user.count({ where: { role: "SUPER_ADMIN" } }),
+                tx.user.count({ where: { role: Role.SUPER_ADMIN } }),
             ])
 
             if (!actor || !target) return { error: "That account was not found" }
@@ -27,9 +27,9 @@ export async function changeUserRole(input: {
                 return { error: "There must be exactly one super admin before this change" }
             }
 
-            if (input.nextRole === "SUPER_ADMIN") {
-                await tx.user.update({ where: { id: input.actorId }, data: { role: "ADMIN" } })
-                await tx.user.update({ where: { id: input.userId }, data: { role: "SUPER_ADMIN" } })
+            if (input.nextRole === Role.SUPER_ADMIN) {
+                await tx.user.update({ where: { id: input.actorId }, data: { role: Role.ADMIN } })
+                await tx.user.update({ where: { id: input.userId }, data: { role: Role.SUPER_ADMIN } })
                 return { ok: true, transferred: true }
             }
 

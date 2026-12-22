@@ -1,3 +1,4 @@
+import { Role } from "@/lib/permission-map"
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
@@ -76,7 +77,7 @@ beforeEach(async () => {
     state.queueResumed = 0
 })
 
-async function person(id: string, role: "SUPER_ADMIN" | "ADMIN" | "USER" | "VIEWER" = "USER"): Promise<Person> {
+async function person(id: string, role: Role = Role.USER): Promise<Person> {
     const email = `${id}@example.test`
     await db.user.create({ data: { id, email, name: id, role } })
     const workspaceId = await workspaces.createPersonalWorkspace(id)
@@ -222,7 +223,7 @@ describe("watching by scope", () => {
         const folderMember = await person("fmember")
         const allowed = await person("allowed")
         const stranger = await person("stranger")
-        const superAdmin = await person("root", "SUPER_ADMIN")
+        const superAdmin = await person("root", Role.SUPER_ADMIN)
         await join_(owner.workspaceId, wsMember, "VIEWER")
         await join_(owner.workspaceId, folderMember, "VIEWER")
         const f = await folder(owner, "f", [owner, folderMember])
@@ -291,7 +292,7 @@ describe("editing and deleting videos", () => {
         expect(await videos.updateVideoPermissions(memberPrivate.id, "WORKSPACE")).toEqual(failed("Permission denied"))
 
         // Platform staff outside /admin do not bypass workspace roles.
-        const siteAdmin = await person("siteAdmin", "ADMIN")
+        const siteAdmin = await person("siteAdmin", Role.ADMIN)
         signIn(siteAdmin)
         expect(await videos.updateVideoDetails(v.id, "Tampered")).toEqual(failed("Permission denied"))
         expect(await videos.deleteVideo(v.id)).toEqual(failed("Permission denied"))
@@ -393,7 +394,7 @@ describe("uploadVideo", () => {
         signIn(viewer, owner.workspaceId)
         expect(await videos.uploadVideo("Viewer clip", clip())).toEqual(failed("You do not have permission to upload videos in this workspace"))
 
-        const guest = await person("guest", "VIEWER")
+        const guest = await person("guest", Role.VIEWER)
         signIn(guest)
         expect(await videos.uploadVideo("Guest clip", clip())).toEqual(failed("You do not have permission to upload videos in this workspace"))
         expect(await db.video.count()).toBe(0)

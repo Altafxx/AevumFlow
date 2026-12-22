@@ -1,3 +1,4 @@
+import { Role } from "@/lib/permission-map"
 import { existsSync } from "node:fs"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
@@ -61,9 +62,9 @@ beforeEach(async () => {
     state.cookie = undefined
 })
 
-async function user(id: string, options: { role?: "USER" | "VIEWER" } = {}): Promise<TestUser> {
+async function user(id: string, options: { role?: Role } = {}): Promise<TestUser> {
     const email = `${id}@example.test`
-    await db.user.create({ data: { id, email, name: id, role: options.role ?? "USER" } })
+    await db.user.create({ data: { id, email, name: id, role: options.role ?? Role.USER } })
     return { id, email }
 }
 
@@ -129,7 +130,7 @@ describe("creating folders", () => {
     })
 
     it("does not let a guest platform role create folders, even in their own workspace", async () => {
-        const guest = await user("guest", { role: "VIEWER" })
+        const guest = await user("guest", { role: Role.VIEWER })
         const ws = await personalWorkspace(guest)
 
         signIn(guest, ws)

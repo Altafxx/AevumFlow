@@ -1,5 +1,10 @@
-export const ROLES = ["SUPER_ADMIN", "ADMIN", "USER", "VIEWER"] as const
-export type Role = (typeof ROLES)[number]
+import { Role as PrismaRole } from "@/generated/prisma/enums"
+
+/** Site roles, from the Prisma enum. Use `Role.VIEWER` etc. instead of string literals. */
+export const Role = PrismaRole
+export type Role = (typeof Role)[keyof typeof Role]
+
+export const ROLES = [Role.SUPER_ADMIN, Role.ADMIN, Role.USER, Role.VIEWER] as const
 
 export const PERMISSIONS = [
     "VIDEO_CREATE",
@@ -16,9 +21,9 @@ export type Permission = (typeof PERMISSIONS)[number]
 const ALL_PERMISSIONS = PERMISSIONS
 
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
-    SUPER_ADMIN: ALL_PERMISSIONS,
-    ADMIN: ALL_PERMISSIONS,
-    USER: [
+    [Role.SUPER_ADMIN]: ALL_PERMISSIONS,
+    [Role.ADMIN]: ALL_PERMISSIONS,
+    [Role.USER]: [
         "VIDEO_CREATE",
         "VIDEO_READ",
         "VIDEO_UPDATE",
@@ -28,7 +33,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
         "FOLDER_UPDATE",
         "FOLDER_DELETE",
     ],
-    VIEWER: ["VIDEO_READ", "FOLDER_READ"],
+    [Role.VIEWER]: ["VIDEO_READ", "FOLDER_READ"],
 }
 
 const ANONYMOUS_PERMISSIONS: readonly Permission[] = ["VIDEO_READ", "FOLDER_READ"]
@@ -39,10 +44,10 @@ export function roleHasPermission(role: Role | null | undefined, permission: Per
 }
 
 const ROLE_RANK: Record<Role, number> = {
-    VIEWER: 0,
-    USER: 1,
-    ADMIN: 2,
-    SUPER_ADMIN: 3,
+    [Role.VIEWER]: 0,
+    [Role.USER]: 1,
+    [Role.ADMIN]: 2,
+    [Role.SUPER_ADMIN]: 3,
 }
 
 export function isRole(value: string): value is Role {
@@ -50,15 +55,15 @@ export function isRole(value: string): value is Role {
 }
 
 export function isStaffRole(role: Role | null | undefined) {
-    return role === "SUPER_ADMIN" || role === "ADMIN"
+    return role === Role.SUPER_ADMIN || role === Role.ADMIN
 }
 
 export function hasOwnStatistics(role: Role | null | undefined) {
-    return role === "USER" || isStaffRole(role)
+    return role === Role.USER || isStaffRole(role)
 }
 
 export function isSuperAdminRole(role: Role | null | undefined) {
-    return role === "SUPER_ADMIN"
+    return role === Role.SUPER_ADMIN
 }
 
 export function rolesUpTo(role: Role): Role[] {
@@ -75,13 +80,13 @@ export function canChangeUserRole(actorRole: Role, targetRole: Role, nextRole: R
 
 export function formatRole(role: Role | null | undefined) {
     switch (role) {
-        case "SUPER_ADMIN":
+        case Role.SUPER_ADMIN:
             return "Super admin"
-        case "ADMIN":
+        case Role.ADMIN:
             return "Admin"
-        case "USER":
+        case Role.USER:
             return "User"
-        case "VIEWER":
+        case Role.VIEWER:
             return "Viewer"
         default:
             return "Guest"

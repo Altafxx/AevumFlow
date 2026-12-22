@@ -1,3 +1,4 @@
+import { Role } from "@/lib/permission-map"
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { clearTables, createTestDatabase } from "@/test-utils/test-db"
 
@@ -35,7 +36,7 @@ beforeEach(async () => {
 
 async function seedUser(email: string) {
     return db.user.create({
-        data: { email, name: email.split("@")[0], hashedPassword: "hash", role: "USER" },
+        data: { email, name: email.split("@")[0], hashedPassword: "hash", role: Role.USER },
     })
 }
 
@@ -122,7 +123,7 @@ describe("API key server actions", () => {
         if (!("secret" in res)) return
 
         const activeViewer = await viewerForApiKey(res.secret)
-        expect(activeViewer).toEqual({ userId: user.id, role: "USER", apiKeyId: res.apiKey.id })
+        expect(activeViewer).toEqual({ userId: user.id, role: Role.USER, apiKeyId: res.apiKey.id })
 
         // Expire it
         await db.apiKey.update({
