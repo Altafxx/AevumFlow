@@ -8,6 +8,11 @@ import { INTERNAL_TOKEN_HEADER, isInternalRequest } from '@/lib/internal-request
 
 const app = new Hono().basePath('/api')
 
+app.onError((error, c) => {
+    console.error('[api]', error)
+    return c.json({ error: 'Internal server error' }, 500)
+})
+
 app.get('/videos', async (c) => {
     const videos = await fetchExploreVideos()
 
