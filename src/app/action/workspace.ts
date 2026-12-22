@@ -54,7 +54,7 @@ function escapeHtml(value: string) {
 }
 
 function inviteLink(rawToken: string) {
-    return `${appBaseUrl()}/invite/${rawToken}`
+    return `${appBaseUrl()}${ROUTES.invite(rawToken)}`
 }
 
 function revalidateWorkspacePages() {
