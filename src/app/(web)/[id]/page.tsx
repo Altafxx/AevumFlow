@@ -1,3 +1,4 @@
+import { ROUTES } from "@/lib/routes"
 import { fetchVideoByIDWithAuth } from "@/lib/video-queries";
 import { VideoPlayerSlot } from "@/components/video-player-slot";
 import VideoPermissions from "@/components/video-permissions";
@@ -126,7 +127,7 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
                             <div className="flex items-center justify-between">
                                 <h1 className="text-2xl font-bold">{video?.title}</h1>
                                 {folderName && (
-                                    <Link href="/folders" className="flex items-center gap-2 text-sm bg-primary/10 text-primary rounded-full px-4 py-2 hover:bg-primary/20 transition-colors">
+                                    <Link href={ROUTES.folders} className="flex items-center gap-2 text-sm bg-primary/10 text-primary rounded-full px-4 py-2 hover:bg-primary/20 transition-colors">
                                         <FolderIcon size={16} />
                                         {folderName}
                                     </Link>

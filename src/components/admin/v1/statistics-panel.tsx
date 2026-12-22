@@ -1,4 +1,5 @@
 "use client"
+import { ROUTES } from "@/lib/routes"
 
 import Link from "next/link"
 import { Building2, Folder, UserRound, Video } from "lucide-react"
@@ -15,9 +16,9 @@ import { Role, isSuperAdminRole } from "@/lib/permission-map"
 import type { StatisticsScope, UsageAccount, UsageFolder, UsageStatistics, UsageVideo } from "./types"
 
 const SCOPE_LINKS: Record<StatisticsScope, { label: string; href: string }> = {
-    personal: { label: "Personal", href: "/statistics" },
-    workspace: { label: "Workspace", href: "/statistics/workspace" },
-    admin: { label: "Admin", href: "/admin/statistics" },
+    personal: { label: "Personal", href: ROUTES.statistics },
+    workspace: { label: "Workspace", href: ROUTES.workspaceStatistics },
+    admin: { label: "Admin", href: ROUTES.adminStatistics },
 }
 
 export function StatisticsPanelV1({
@@ -100,7 +101,7 @@ export function StatisticsPanelV1({
             sortValue: (video) => video.title,
             cell: (video) => (
                 <Button variant="link" size="sm" className="h-auto max-w-64 px-0" asChild>
-                    <Link href={`/${video.publicId}`} className="truncate">
+                    <Link href={ROUTES.video(video.publicId)} className="truncate">
                         {video.title}
                     </Link>
                 </Button>

@@ -1,4 +1,5 @@
 "use client"
+import { ROUTES } from "@/lib/routes"
 
 import { useSession } from "next-auth/react"
 import { Button } from "./ui/button"
@@ -61,14 +62,14 @@ export function AuthStatus({ workspaceRole = null }: { workspaceRole?: Workspace
               Workspace
             </div>
             <Button asChild variant="ghost" size="sm" className="w-full justify-start px-4">
-              <Link href="/folders" onClick={() => setIsOpen(false)}>
+              <Link href={ROUTES.folders} onClick={() => setIsOpen(false)}>
                 <FolderIcon size={18} />
                 <span className="ml-2">Folders</span>
               </Link>
             </Button>
             {canOpenWorkspaceStats ? (
               <Button asChild variant="ghost" size="sm" className="w-full justify-start px-4">
-                <Link href="/statistics/workspace" onClick={() => setIsOpen(false)}>
+                <Link href={ROUTES.workspaceStatistics} onClick={() => setIsOpen(false)}>
                   <BarChart3 size={18} />
                   <span className="ml-2">Statistics</span>
                 </Link>
@@ -82,13 +83,13 @@ export function AuthStatus({ workspaceRole = null }: { workspaceRole?: Workspace
                   Admin
                 </div>
                 <Button asChild variant="ghost" size="sm" className="w-full justify-start px-4">
-                  <Link href="/admin" onClick={() => setIsOpen(false)}>
+                  <Link href={ROUTES.admin} onClick={() => setIsOpen(false)}>
                     <Shield size={18} />
                     <span className="ml-2">Admin</span>
                   </Link>
                 </Button>
                 <Button asChild variant="ghost" size="sm" className="w-full justify-start px-4">
-                  <Link href="/admin/statistics" onClick={() => setIsOpen(false)}>
+                  <Link href={ROUTES.adminStatistics} onClick={() => setIsOpen(false)}>
                     <BarChart3 size={18} />
                     <span className="ml-2">Statistics</span>
                   </Link>
@@ -98,21 +99,21 @@ export function AuthStatus({ workspaceRole = null }: { workspaceRole?: Workspace
 
             <div className="my-1 border-t" />
             <Button asChild variant="ghost" size="sm" className="w-full justify-start px-4">
-              <Link href="/settings" onClick={() => setIsOpen(false)}>
+              <Link href={ROUTES.settings} onClick={() => setIsOpen(false)}>
                 <Settings size={18} />
                 <span className="ml-2">Settings</span>
               </Link>
             </Button>
             {canOpenOwnStats ? (
               <Button asChild variant="ghost" size="sm" className="w-full justify-start px-4">
-                <Link href="/statistics" onClick={() => setIsOpen(false)}>
+                <Link href={ROUTES.statistics} onClick={() => setIsOpen(false)}>
                   <BarChart3 size={18} />
                   <span className="ml-2">Statistics</span>
                 </Link>
               </Button>
             ) : null}
             <Button asChild variant="ghost" size="sm" className="w-full justify-start px-4">
-              <Link href="/api-keys" onClick={() => setIsOpen(false)}>
+              <Link href={ROUTES.apiKeys} onClick={() => setIsOpen(false)}>
                 <KeyRound size={18} />
                 <span className="ml-2">API keys</span>
               </Link>
@@ -121,7 +122,7 @@ export function AuthStatus({ workspaceRole = null }: { workspaceRole?: Workspace
               variant="ghost"
               size="sm"
               className="w-full justify-start px-4"
-              onClick={() => signOut({ callbackUrl: '/login' })}
+              onClick={() => signOut({ callbackUrl: ROUTES.login })}
             >
               <LogOut size={18} />
               <span className="ml-2">Sign out</span>
@@ -135,13 +136,13 @@ export function AuthStatus({ workspaceRole = null }: { workspaceRole?: Workspace
   return (
     <div className="flex items-center gap-2">
       <Button asChild variant="ghost" size="sm">
-        <Link href="/login">
+        <Link href={ROUTES.login}>
           <LogIn size={18} />
           <span className="hidden sm:inline ml-2">Sign in</span>
         </Link>
       </Button>
       <Button asChild size="sm">
-        <Link href="/register">
+        <Link href={ROUTES.register}>
           <UserPlus size={18} />
           <span className="hidden sm:inline ml-2">Sign up</span>
         </Link>

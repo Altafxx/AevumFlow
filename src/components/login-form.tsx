@@ -1,4 +1,5 @@
 "use client"
+import { ROUTES } from "@/lib/routes"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -17,7 +18,7 @@ type FormData = {
 
 export function LoginForm({ mailEnabled }: { mailEnabled: boolean }) {
     const searchParams = useSearchParams()
-    const from = searchParams.get("from") || "/home"
+    const from = searchParams.get("from") || ROUTES.home
     const [isLoading, setIsLoading] = useState(false)
     const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null)
 
@@ -71,7 +72,7 @@ export function LoginForm({ mailEnabled }: { mailEnabled: boolean }) {
                 />
                 {mailEnabled ? (
                     <div className="text-right text-sm">
-                        <Link href="/forgot-password" className="font-medium text-primary hover:underline">
+                        <Link href={ROUTES.forgotPassword} className="font-medium text-primary hover:underline">
                             Forgot password?
                         </Link>
                     </div>
@@ -96,7 +97,7 @@ export function LoginForm({ mailEnabled }: { mailEnabled: boolean }) {
 
             <p className="text-center text-sm text-gray-600">
                 Don&apos;t have an account?{" "}
-                <Link href="/register" className="font-medium text-primary hover:underline">
+                <Link href={ROUTES.register} className="font-medium text-primary hover:underline">
                     Sign up
                 </Link>
             </p>

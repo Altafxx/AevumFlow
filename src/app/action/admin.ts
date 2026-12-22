@@ -1,4 +1,5 @@
 "use server"
+import { ROUTES } from "@/lib/routes"
 
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
@@ -25,7 +26,7 @@ async function requireStaff(from: string) {
         redirect(`/admin/login?from=${encodeURIComponent(from)}`)
     }
     if (!isStaffRole(actor.role)) {
-        redirect("/home")
+        redirect(ROUTES.home)
     }
     return { id: actor.id, role: actor.role }
 }
@@ -37,7 +38,7 @@ async function requireSuperAdmin() {
 }
 
 export async function fetchAdminDirectory(): Promise<{ directory: AdminDirectory; actorRole: Role }> {
-    const actor = await requireStaff("/admin")
+    const actor = await requireStaff(ROUTES.admin)
 
     const [videos, folders, users] = await Promise.all([
         db.video.findMany({
@@ -110,7 +111,7 @@ export async function fetchAdminDirectory(): Promise<{ directory: AdminDirectory
 }
 
 export async function fetchVideoQueue(): Promise<VideoQueueJob[]> {
-    await requireStaff("/admin")
+    await requireStaff(ROUTES.admin)
     const { currentId, stage } = readVideoQueueActivity()
     const videos = await db.video.findMany({
         where: { isProcessing: true },
@@ -139,7 +140,7 @@ export async function fetchVideoQueue(): Promise<VideoQueueJob[]> {
 }
 
 export async function fetchUsageStatistics(): Promise<{ stats: UsageStatistics; actorRole: Role }> {
-    const actor = await requireStaff("/admin/statistics")
+    const actor = await requireStaff(ROUTES.adminStatistics)
 
     const [videos, folders, users, workspaces, apiKeys] = await Promise.all([
         db.video.findMany({
@@ -270,7 +271,7 @@ export async function updateUserRole(userId: string, role: string) {
     if (!nextRole) return { error: "Unknown role" }
 
     const result = await changeUserRole({ actorId: actor.id, userId, nextRole })
-    if ("ok" in result) revalidatePath("/admin")
+    if ("ok" in result) revalidatePath(ROUTES.admin)
     return result
 }
 
@@ -293,8 +294,8 @@ export async function updateUserProfile(userId: string, name: string, email: str
         return { error: "That email is already used, or the account was not found" }
     }
 
-    revalidatePath("/admin")
-    revalidatePath("/admin/statistics")
+    revalidatePath(ROUTES.admin)
+    revalidatePath(ROUTES.adminStatistics)
     return { ok: true as const }
 }
 
@@ -322,9 +323,9 @@ export async function updateAdminVideo(videoId: number, title: string, descripti
         },
     })
 
-    revalidatePath("/admin")
-    revalidatePath("/explore")
-    revalidatePath("/home")
+    revalidatePath(ROUTES.admin)
+    revalidatePath(ROUTES.explore)
+    revalidatePath(ROUTES.home)
     revalidatePath(`/${videoId}`)
     return { ok: true as const }
 }
@@ -357,9 +358,9 @@ export async function updateAdminFolder(folderId: number, name: string) {
         return { error: "Could not update the folder" }
     }
 
-    revalidatePath("/admin")
-    revalidatePath("/folders")
-    revalidatePath("/home")
+    revalidatePath(ROUTES.admin)
+    revalidatePath(ROUTES.folders)
+    revalidatePath(ROUTES.home)
     return { ok: true as const }
 }
 
@@ -375,11 +376,11 @@ export async function deleteAdminVideo(videoId: number) {
     await db.video.delete({ where: { id: videoId } })
     await removeStoredVideo(video.path)
 
-    revalidatePath("/admin")
-    revalidatePath("/admin/statistics")
-    revalidatePath("/explore")
-    revalidatePath("/home")
-    revalidatePath("/folders")
+    revalidatePath(ROUTES.admin)
+    revalidatePath(ROUTES.adminStatistics)
+    revalidatePath(ROUTES.explore)
+    revalidatePath(ROUTES.home)
+    revalidatePath(ROUTES.folders)
     revalidatePath(`/${videoId}`)
     return { ok: true as const }
 }
@@ -391,11 +392,11 @@ export async function deleteAdminFolder(folderId: number) {
     const released = await deleteFolderAndReleaseVideos(folderId)
     if ("error" in released) return released
 
-    revalidatePath("/admin")
-    revalidatePath("/admin/statistics")
-    revalidatePath("/folders")
-    revalidatePath("/explore")
-    revalidatePath("/home")
+    revalidatePath(ROUTES.admin)
+    revalidatePath(ROUTES.adminStatistics)
+    revalidatePath(ROUTES.folders)
+    revalidatePath(ROUTES.explore)
+    revalidatePath(ROUTES.home)
     for (const videoId of released.videoIds) revalidatePath(`/${videoId}`)
     return { ok: true as const }
 }
@@ -410,7 +411,7 @@ export async function disableApiKey(id: string) {
     })
     if (result.count === 0) return { error: "That API key is already disabled" }
 
-    revalidatePath("/admin/statistics")
-    revalidatePath("/api-keys")
+    revalidatePath(ROUTES.adminStatistics)
+    revalidatePath(ROUTES.apiKeys)
     return { ok: true as const }
 }

@@ -1,4 +1,5 @@
 "use client"
+import { ROUTES } from "@/lib/routes"
 
 import { Button } from "@/components/ui/button"
 import { Check, Copy } from "lucide-react"
@@ -42,7 +43,7 @@ export function PlaybackUrl({ url, requireApiKey = false }: { url: string; requi
                 {requireApiKey
                     ? " before opening it. Signing in plays the video on this page, and the link still needs the key. "
                     : " and an API key before opening this link in another player. "}
-                <Link href="/api-keys" className="font-medium text-foreground underline underline-offset-4">
+                <Link href={ROUTES.apiKeys} className="font-medium text-foreground underline underline-offset-4">
                     Create an API key
                 </Link>
             </p>

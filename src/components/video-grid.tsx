@@ -3,6 +3,7 @@ import { HomeVideoCard } from "@/components/home-video-card"
 import type { HomeHoverPreview } from "@/lib/hover-preview"
 import { placeholderThumbnailUrl } from "@/lib/placeholder-thumbnail-path"
 import { videoThumbnailUrl } from "@/lib/thumbnail-storage"
+import { ROUTES } from "@/lib/routes"
 import { hoverMediaAvailable } from "@/lib/video-preview-files"
 
 const THUMBNAIL_WAIT_MS = 10 * 60 * 1000
@@ -56,7 +57,7 @@ export async function VideoGrid({
                     return (
                         <HomeVideoCard
                             key={video.id}
-                            href={`/${video.publicId}`}
+                            href={ROUTES.video(video.publicId)}
                             title={video.title}
                             description={video.description}
                             createdLabel={new Date(video.createdAt).toLocaleString()}
@@ -66,8 +67,8 @@ export async function VideoGrid({
                             folderName={video.folderName ?? null}
                             workspaceName={video.workspaceName ?? null}
                             hover={hover}
-                            gifSrc={preview?.gif ? `/previews/${video.publicId}?kind=gif` : null}
-                            videoSrc={preview?.video ? `/previews/${video.publicId}?kind=video` : null}
+                            gifSrc={preview?.gif ? ROUTES.preview(video.publicId, "gif") : null}
+                            videoSrc={preview?.video ? ROUTES.preview(video.publicId, "video") : null}
                         />
                     )
                 })}

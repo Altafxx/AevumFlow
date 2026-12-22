@@ -1,3 +1,4 @@
+import { ROUTES } from "@/lib/routes"
 import { ForgotPasswordForm } from "@/components/forgot-password-form"
 import { passwordResetAvailable } from "@/lib/password-reset"
 import Link from "next/link"
@@ -20,7 +21,7 @@ export default async function ForgotPasswordPage() {
                         </p>
                     </div>
                     <p className="text-center text-sm text-gray-600">
-                        <Link href="/login" className="font-medium text-primary hover:underline">
+                        <Link href={ROUTES.login} className="font-medium text-primary hover:underline">
                             Back to sign in
                         </Link>
                     </p>

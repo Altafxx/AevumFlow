@@ -1,4 +1,5 @@
 "use server"
+import { ROUTES } from "@/lib/routes"
 
 import { createHash, randomBytes } from "crypto"
 import { revalidatePath } from "next/cache"
@@ -170,7 +171,7 @@ export async function changeWorkspaceMemberRole(userId: string, nextRole: string
         where: { workspaceId_userId: { workspaceId, userId } },
         data: { role: nextRole },
     })
-    revalidatePath("/workspace")
+    revalidatePath(ROUTES.workspace)
     return { ok: true as const, message: "Role updated" }
 }
 
@@ -188,7 +189,7 @@ export async function removeWorkspaceMember(userId: string) {
     }
 
     await leaveWorkspaceRows(workspaceId, userId)
-    revalidatePath("/workspace")
+    revalidatePath(ROUTES.workspace)
     return { ok: true as const, message: "Member removed" }
 }
 
@@ -289,7 +290,7 @@ export async function createWorkspaceInvite(input: { role: string; email?: strin
         }
     }
 
-    revalidatePath("/workspace")
+    revalidatePath(ROUTES.workspace)
     return { ok: true as const, id: invite.id, link, emailed }
 }
 
@@ -303,7 +304,7 @@ export async function revokeWorkspaceInvite(inviteId: string) {
         data: { revokedAt: new Date() },
     })
     if (revoked.count === 0) return failure("That invite was not found")
-    revalidatePath("/workspace")
+    revalidatePath(ROUTES.workspace)
     return { ok: true as const, message: "Invite revoked" }
 }
 

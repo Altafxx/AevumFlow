@@ -1,3 +1,4 @@
+import { ROUTES } from "@/lib/routes"
 import { PrismaAdapter } from "@auth/prisma-adapter"
 import { type NextAuthOptions } from "next-auth"
 import GithubProvider from "next-auth/providers/github"
@@ -51,7 +52,7 @@ export const authOptions: NextAuthOptions = {
     })
   ],
   pages: {
-    signIn: '/login',
+    signIn: ROUTES.login,
   },
   session: {
     strategy: "jwt"

@@ -1,4 +1,5 @@
 "use client"
+import { ROUTES } from "@/lib/routes"
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
@@ -158,7 +159,7 @@ export function WorkspaceManager({ initial }: { initial: Settings }) {
                 return
             }
             toast.success(result.message)
-            router.push("/home")
+            router.push(ROUTES.home)
             router.refresh()
         } finally {
             setLeaving(false)
@@ -174,7 +175,7 @@ export function WorkspaceManager({ initial }: { initial: Settings }) {
                 return
             }
             toast.success(result.message)
-            router.push("/home")
+            router.push(ROUTES.home)
             router.refresh()
         } finally {
             setDeleting(false)

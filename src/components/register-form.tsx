@@ -1,4 +1,5 @@
 "use client"
+import { ROUTES } from "@/lib/routes"
 
 import { registerUser } from "@/app/action/auth"
 import { ResendVerificationButton } from "@/components/email-verification-controls"
@@ -47,7 +48,7 @@ export function RegisterForm({
 
             if (result.status === "created") {
                 toast.success("Registration successful")
-                router.push("/login")
+                router.push(ROUTES.login)
                 return
             }
 
@@ -73,7 +74,7 @@ export function RegisterForm({
                     </div>
                     <ResendVerificationButton email={pendingEmail} />
                     <p className="text-center text-sm text-muted-foreground">
-                        <Link href="/login" className="font-medium text-primary hover:underline">
+                        <Link href={ROUTES.login} className="font-medium text-primary hover:underline">
                             Back to sign in
                         </Link>
                     </p>
@@ -125,7 +126,7 @@ export function RegisterForm({
 
                 <p className="text-center text-sm text-gray-600">
                     Already have an account?{" "}
-                    <Link href="/login" className="font-medium text-primary hover:underline">
+                    <Link href={ROUTES.login} className="font-medium text-primary hover:underline">
                         Sign in
                     </Link>
                 </p>

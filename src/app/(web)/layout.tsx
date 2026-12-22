@@ -1,3 +1,4 @@
+import { ROUTES } from "@/lib/routes"
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "@/styles/globals.css";
@@ -31,7 +32,7 @@ export default async function WebLayout({
   children: React.ReactNode;
 }>) {
   if (!(await hasSuperAdmin())) {
-    redirect("/setup");
+    redirect(ROUTES.setup);
   }
 
   return (

@@ -1,3 +1,4 @@
+import { ROUTES } from "@/lib/routes"
 import { db } from "@/lib/db-client"
 import { INTERNAL_TOKEN_HEADER, internalRequestToken } from "@/lib/internal-request"
 import { processVideoResolutions } from "@/workers/resolution-worker"
@@ -128,7 +129,7 @@ async function markFinished(videoId: number, ready: boolean) {
 }
 
 async function revalidateVideo(videoId: number) {
-    for (const page of ["/explore", "/home", `/${videoId}`]) {
+    for (const page of [ROUTES.explore, ROUTES.home, `/${videoId}`]) {
         try {
             await fetch(`http://127.0.0.1:3000/api/revalidate?path=${encodeURIComponent(page)}`, {
                 headers: { [INTERNAL_TOKEN_HEADER]: internalRequestToken() },

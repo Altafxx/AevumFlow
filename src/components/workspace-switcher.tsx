@@ -1,4 +1,5 @@
 "use client"
+import { ROUTES } from "@/lib/routes"
 
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
@@ -86,7 +87,7 @@ export function WorkspaceSwitcher({ current, workspaces }: { current: WorkspaceN
                     ))}
                     <div className="mt-2 border-t pt-2">
                         <Button asChild variant="ghost" size="sm" className="w-full justify-start px-4">
-                            <Link href="/workspace" onClick={() => setIsOpen(false)}>
+                            <Link href={ROUTES.workspace} onClick={() => setIsOpen(false)}>
                                 <Settings2 size={16} />
                                 <span className="ml-2">Manage workspace</span>
                             </Link>

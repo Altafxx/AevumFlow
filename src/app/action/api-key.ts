@@ -1,4 +1,5 @@
 "use server"
+import { ROUTES } from "@/lib/routes"
 
 import { revalidatePath } from "next/cache"
 import { getActor } from "@/lib/access"
@@ -22,9 +23,9 @@ export async function createApiKey(name: string, input?: ApiKeyExpiryInput | boo
     if (!userId) return { error: "Sign in to create an API key" as const }
     const result = await createApiKeyForUser(userId, name, input)
     if ("error" in result) return result
-    revalidatePath("/api-keys")
-    revalidatePath("/statistics")
-    revalidatePath("/admin/statistics")
+    revalidatePath(ROUTES.apiKeys)
+    revalidatePath(ROUTES.statistics)
+    revalidatePath(ROUTES.adminStatistics)
     return result
 }
 
@@ -33,9 +34,9 @@ export async function revokeApiKey(id: string) {
     if (!userId) return { error: "Sign in to revoke an API key" as const }
     const result = await revokeApiKeyForUser(userId, id)
     if ("error" in result) return result
-    revalidatePath("/api-keys")
-    revalidatePath("/statistics")
-    revalidatePath("/admin/statistics")
+    revalidatePath(ROUTES.apiKeys)
+    revalidatePath(ROUTES.statistics)
+    revalidatePath(ROUTES.adminStatistics)
     return result
 }
 
@@ -47,8 +48,8 @@ export async function updateApiKey(id: string, name: string, input: ApiKeyExpiry
         expiresAt: typeof input?.expiresAt === "string" ? input.expiresAt : null,
     })
     if ("error" in result) return result
-    revalidatePath("/api-keys")
-    revalidatePath("/statistics")
-    revalidatePath("/admin/statistics")
+    revalidatePath(ROUTES.apiKeys)
+    revalidatePath(ROUTES.statistics)
+    revalidatePath(ROUTES.adminStatistics)
     return result
 }

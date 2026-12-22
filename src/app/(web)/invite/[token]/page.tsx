@@ -1,3 +1,4 @@
+import { ROUTES } from "@/lib/routes"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { getServerSession } from "next-auth"
@@ -47,7 +48,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
                                         <Link href={`/login?from=${from}`}>Sign in to accept</Link>
                                     </Button>
                                     <Button asChild variant="outline">
-                                        <Link href="/register">Create an account</Link>
+                                        <Link href={ROUTES.register}>Create an account</Link>
                                     </Button>
                                 </>
                             ) : invite.alreadyMember ? (

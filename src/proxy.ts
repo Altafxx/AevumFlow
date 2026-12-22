@@ -1,20 +1,21 @@
+import { ROUTES } from "@/lib/routes"
 import { NextResponse, NextRequest } from 'next/server'
 import { getToken } from 'next-auth/jwt'
 
 export async function proxy(request: NextRequest) {
     const token = await getToken({ req: request })
     const { pathname, search } = request.nextUrl
-    const isAdminLogin = pathname === '/admin/login' || pathname.startsWith('/admin/login/')
-    const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/')
-    const isAuthPage = pathname.startsWith('/login') ||
-        pathname.startsWith('/register') ||
-        pathname.startsWith('/forgot-password') ||
-        pathname.startsWith('/reset-password') ||
+    const isAdminLogin = pathname === ROUTES.adminLogin || pathname.startsWith('/admin/login/')
+    const isAdminRoute = pathname === ROUTES.admin || pathname.startsWith('/admin/')
+    const isAuthPage = pathname.startsWith(ROUTES.login) ||
+        pathname.startsWith(ROUTES.register) ||
+        pathname.startsWith(ROUTES.forgotPassword) ||
+        pathname.startsWith(ROUTES.resetPassword) ||
         isAdminLogin
 
     if (isAuthPage) {
         if (token) {
-            return NextResponse.redirect(new URL(isAdminLogin ? '/admin' : '/home', request.url))
+            return NextResponse.redirect(new URL(isAdminLogin ? ROUTES.admin : ROUTES.home, request.url))
         }
         return null
     }

@@ -1,3 +1,4 @@
+import { ROUTES } from "@/lib/routes"
 import { StatisticsPanelV1 } from "@/components/admin/v1/statistics-panel"
 import { fetchOwnUsageStatistics } from "@/lib/own-usage"
 import { availableStatisticsScopes } from "@/lib/statistics-scopes"
@@ -11,7 +12,7 @@ export const metadata = {
 
 export default async function OwnStatisticsPage() {
     const [stats, scopes] = await Promise.all([fetchOwnUsageStatistics(), availableStatisticsScopes()])
-    if (!stats) redirect("/explore")
+    if (!stats) redirect(ROUTES.explore)
 
     return <StatisticsPanelV1 stats={stats} scope="personal" scopes={scopes} />
 }

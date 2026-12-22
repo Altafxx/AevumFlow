@@ -8,6 +8,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ListOrdered } from "lucide-react"
 import Link from "next/link"
+import { ROUTES } from "@/lib/routes"
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
 import { displayName, formatCreatedAt } from "./format"
 import type { VideoQueueJob } from "./types"
@@ -136,7 +137,7 @@ export function QueuePanel() {
                                     <TableCell>{displayName(job.resolution)}</TableCell>
                                     <TableCell>
                                         <Button variant="link" size="sm" className="h-auto max-w-64 px-0" asChild>
-                                            <Link href={`/${job.publicId}`} className="truncate">
+                                            <Link href={ROUTES.video(job.publicId)} className="truncate">
                                                 {job.title}
                                             </Link>
                                         </Button>

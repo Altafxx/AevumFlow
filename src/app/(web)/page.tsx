@@ -1,3 +1,4 @@
+import { ROUTES } from "@/lib/routes"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { authOptions } from "@/lib/auth-options"
@@ -55,22 +56,22 @@ export default async function LandingPage() {
                 <div className="relative flex flex-wrap items-center justify-center gap-3">
                     {session?.user ? (
                         <Button asChild size="lg">
-                            <Link href="/home">Go to your workspace</Link>
+                            <Link href={ROUTES.home}>Go to your workspace</Link>
                         </Button>
                     ) : null}
                     <Button asChild size="lg" variant={session?.user ? "outline" : "default"}>
-                        <Link href="/explore">Explore videos</Link>
+                        <Link href={ROUTES.explore}>Explore videos</Link>
                     </Button>
                     {canUpload ? (
                         <Button asChild size="lg" variant="outline">
-                            <Link href="/upload" className="flex items-center gap-2">
+                            <Link href={ROUTES.upload} className="flex items-center gap-2">
                                 <Upload size={18} />
                                 Upload
                             </Link>
                         </Button>
                     ) : session?.user ? null : (
                         <Button asChild size="lg" variant="outline">
-                            <Link href="/login">Sign in</Link>
+                            <Link href={ROUTES.login}>Sign in</Link>
                         </Button>
                     )}
                 </div>

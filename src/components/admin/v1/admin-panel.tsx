@@ -1,3 +1,4 @@
+import { ROUTES } from "@/lib/routes"
 import Link from "next/link"
 import { BarChart3 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
@@ -48,7 +49,7 @@ export function AdminPanelV1({
                     <p className="text-muted-foreground">Folders, videos, users, and site settings.</p>
                 </div>
                 <Button variant="outline" asChild>
-                    <Link href="/admin/statistics" className="gap-2">
+                    <Link href={ROUTES.adminStatistics} className="gap-2">
                         <BarChart3 />
                         Statistics
                     </Link>

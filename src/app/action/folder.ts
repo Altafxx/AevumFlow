@@ -1,4 +1,5 @@
 "use server"
+import { ROUTES } from "@/lib/routes"
 import { db } from "@/lib/db-client";
 import { revalidatePath } from "next/cache";
 import { randomUUID } from "crypto";
@@ -80,8 +81,8 @@ export async function createFolder(name: string) {
         select: folderFields,
     })
 
-    revalidatePath("/folders")
-    revalidatePath("/home")
+    revalidatePath(ROUTES.folders)
+    revalidatePath(ROUTES.home)
     return { message: "Folder created", folder: toFolderRecord(folder) }
 }
 
@@ -97,10 +98,10 @@ export async function deleteFolder(id: number) {
         const released = await deleteFolderAndReleaseVideos(id)
         if ("error" in released) return failure(released.error)
 
-        revalidatePath("/folders")
-        revalidatePath("/home")
-        revalidatePath("/explore")
-        revalidatePath("/admin")
+        revalidatePath(ROUTES.folders)
+        revalidatePath(ROUTES.home)
+        revalidatePath(ROUTES.explore)
+        revalidatePath(ROUTES.admin)
         for (const videoId of released.videoIds) revalidatePath(`/${videoId}`)
         return {
             message: released.videoIds.length > 0
@@ -206,8 +207,8 @@ export async function addFolderMember(folderId: number, userId: string) {
         update: {},
         create: { folderId, userId },
     })
-    revalidatePath("/folders")
-    revalidatePath("/home")
+    revalidatePath(ROUTES.folders)
+    revalidatePath(ROUTES.home)
     return { ok: true as const }
 }
 
@@ -218,7 +219,7 @@ export async function removeFolderMember(folderId: number, userId: string) {
     if (userId === found.actorId) return failure("The folder creator stays a member")
 
     await db.folderMember.deleteMany({ where: { folderId, userId } })
-    revalidatePath("/folders")
-    revalidatePath("/home")
+    revalidatePath(ROUTES.folders)
+    revalidatePath(ROUTES.home)
     return { ok: true as const }
 }

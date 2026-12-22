@@ -1,4 +1,5 @@
 "use server"
+import { ROUTES } from "@/lib/routes"
 
 import { revalidatePath } from "next/cache"
 import { getActor } from "@/lib/access"
@@ -43,12 +44,12 @@ export async function updateSiteSettings(input: {
         },
     })
 
-    revalidatePath("/explore")
-    revalidatePath("/admin")
-    revalidatePath("/login")
-    revalidatePath("/forgot-password")
-    revalidatePath("/register")
-    revalidatePath("/settings")
+    revalidatePath(ROUTES.explore)
+    revalidatePath(ROUTES.admin)
+    revalidatePath(ROUTES.login)
+    revalidatePath(ROUTES.forgotPassword)
+    revalidatePath(ROUTES.register)
+    revalidatePath(ROUTES.settings)
 
     return { ok: true as const }
 }
@@ -130,11 +131,11 @@ export async function setSmtpEnabled(enabled: boolean) {
         create: { id: 1, smtpEnabled: enabled },
     })
 
-    revalidatePath("/admin")
-    revalidatePath("/login")
-    revalidatePath("/forgot-password")
-    revalidatePath("/register")
-    revalidatePath("/settings")
+    revalidatePath(ROUTES.admin)
+    revalidatePath(ROUTES.login)
+    revalidatePath(ROUTES.forgotPassword)
+    revalidatePath(ROUTES.register)
+    revalidatePath(ROUTES.settings)
 
     return { ok: true as const }
 }

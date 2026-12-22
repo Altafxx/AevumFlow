@@ -1,4 +1,5 @@
 "use client"
+import { ROUTES } from "@/lib/routes"
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
@@ -19,7 +20,7 @@ export function AcceptInviteButton({ token, label }: { token: string; label: str
                 return
             }
             toast.success(`You joined ${result.workspaceName}`)
-            router.push("/folders")
+            router.push(ROUTES.folders)
             router.refresh()
         } catch {
             toast.error("Could not accept the invite")

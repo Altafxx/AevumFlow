@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { ROUTES } from "@/lib/routes"
 import { Video } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { AccessBadgeV1, VideoStatusBadgeV1 } from "./badges"
@@ -27,7 +28,7 @@ export function VideosTableV1({ videos, canManage }: { videos: AdminVideo[]; can
                     sortValue: (video) => video.title,
                     cell: (video) => (
                         <Button variant="link" size="sm" className="h-auto max-w-64 px-0" asChild>
-                            <Link href={`/${video.publicId}`} className="truncate">
+                            <Link href={ROUTES.video(video.publicId)} className="truncate">
                                 {video.title}
                             </Link>
                         </Button>

@@ -1,3 +1,4 @@
+import { ROUTES } from "@/lib/routes"
 import { StatisticsPanelV1 } from "@/components/admin/v1/statistics-panel"
 import { availableStatisticsScopes } from "@/lib/statistics-scopes"
 import { fetchWorkspaceUsageStatistics } from "@/lib/workspace-usage"
@@ -11,7 +12,7 @@ export const metadata = {
 
 export default async function WorkspaceStatisticsPage() {
     const [usage, scopes] = await Promise.all([fetchWorkspaceUsageStatistics(), availableStatisticsScopes()])
-    if (!usage) redirect("/statistics")
+    if (!usage) redirect(ROUTES.statistics)
 
     return (
         <StatisticsPanelV1

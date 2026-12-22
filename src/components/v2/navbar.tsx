@@ -1,4 +1,5 @@
 "use client"
+import { ROUTES } from "@/lib/routes"
 
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -56,21 +57,21 @@ export default function NavbarV2() {
                         )}
                         {signedIn && (
                             <Button asChild variant="ghost" size="sm">
-                                <Link href="/home" className="flex items-center gap-2">
+                                <Link href={ROUTES.home} className="flex items-center gap-2">
                                     <Home size={18} />
                                     <span className="hidden sm:inline">Home</span>
                                 </Link>
                             </Button>
                         )}
                         <Button asChild variant="ghost" size="sm">
-                            <Link href="/explore" className="flex items-center gap-2">
+                            <Link href={ROUTES.explore} className="flex items-center gap-2">
                                 <Compass size={18} />
                                 <span className="hidden sm:inline">Explore</span>
                             </Link>
                         </Button>
                         {canUpload && (
                             <Button asChild size="sm">
-                                <Link href="/upload" className="flex items-center gap-2">
+                                <Link href={ROUTES.upload} className="flex items-center gap-2">
                                     <Upload size={18} />
                                     <span className="hidden sm:inline">Upload</span>
                                 </Link>

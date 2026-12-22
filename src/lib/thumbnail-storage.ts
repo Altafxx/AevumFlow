@@ -1,5 +1,6 @@
 import type { Readable } from "stream"
 import { minioClient } from "@/lib/minio-client"
+import { ROUTES } from "@/lib/routes"
 
 export function thumbnailBucket() {
     return process.env.MINIO_BUCKET?.trim() || "thumbnails"
@@ -45,5 +46,5 @@ export async function readThumbnail(thumbnail: string | null | undefined): Promi
 /** The access-checked URL for a video's thumbnail. `v` changes when the thumbnail does. */
 export function videoThumbnailUrl(video: { publicId: string; thumbnail: string | null }) {
     if (!thumbnailObjectName(video.thumbnail)) return null
-    return `/previews/${video.publicId}?kind=thumbnail&v=${encodeURIComponent(video.thumbnail ?? "")}`
+    return ROUTES.preview(video.publicId, "thumbnail", video.thumbnail ?? undefined)
 }

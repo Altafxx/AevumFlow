@@ -1,4 +1,5 @@
 "use server"
+import { ROUTES } from "@/lib/routes"
 
 import { db } from "@/lib/db-client";
 import { randomUUID } from "crypto";
@@ -31,8 +32,8 @@ function failure(error: string) {
 }
 
 function revalidateVideoLists() {
-    revalidatePath('/explore')
-    revalidatePath('/home')
+    revalidatePath(ROUTES.explore)
+    revalidatePath(ROUTES.home)
 }
 
 /** Public videos from every workspace. */

@@ -1,3 +1,4 @@
+import { ROUTES } from "@/lib/routes"
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { fetchExploreVideos } from "../../action/video";
@@ -31,7 +32,7 @@ export default async function ExplorePage() {
         <div className="flex items-center justify-center gap-4">
           {canUpload && (
             <Button asChild size="lg">
-              <Link href="/upload" className="flex items-center gap-2">
+              <Link href={ROUTES.upload} className="flex items-center gap-2">
                 <Upload size={20} />
                 Upload Video
               </Link>
@@ -39,7 +40,7 @@ export default async function ExplorePage() {
           )}
           {session?.user?.id && (
             <Button variant="outline" size="lg" asChild>
-              <Link href="/home">Your workspace</Link>
+              <Link href={ROUTES.home}>Your workspace</Link>
             </Button>
           )}
         </div>

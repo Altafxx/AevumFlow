@@ -1,4 +1,5 @@
 "use client"
+import { ROUTES } from "@/lib/routes"
 
 import { createInitialAdmin, testSetupSmtp } from "@/app/action/setup"
 import { Button } from "@/components/ui/button"
@@ -155,7 +156,7 @@ export function SetupForm({
             }
 
             toast.success("Setup complete")
-            router.push("/admin/login")
+            router.push(ROUTES.adminLogin)
         } catch (error) {
             toast.error(error instanceof Error ? error.message : "Could not finish setup")
         } finally {

@@ -1,4 +1,5 @@
 "use client"
+import { ROUTES } from "@/lib/routes"
 
 import { deleteVideo, updateVideoDetails } from "@/app/action/video"
 import { Button } from "@/components/ui/button"
@@ -71,7 +72,7 @@ export function VideoManage({
                 return
             }
             toast.success(result.message)
-            router.push("/home")
+            router.push(ROUTES.home)
             router.refresh()
         } finally {
             setIsDeleting(false)

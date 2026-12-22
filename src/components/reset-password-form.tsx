@@ -1,4 +1,5 @@
 "use client"
+import { ROUTES } from "@/lib/routes"
 
 import { resetPasswordAction } from "@/app/action/password-reset"
 import { Button } from "@/components/ui/button"
@@ -24,7 +25,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
                 return
             }
             toast.success("Password updated. Sign in with the new password.")
-            router.push("/login")
+            router.push(ROUTES.login)
         } catch {
             toast.error("Could not reset the password")
         } finally {
@@ -62,7 +63,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
                 </Button>
             </form>
             <p className="text-center text-sm text-gray-600">
-                <Link href="/forgot-password" className="font-medium text-primary hover:underline">
+                <Link href={ROUTES.forgotPassword} className="font-medium text-primary hover:underline">
                     Request a new link
                 </Link>
             </p>

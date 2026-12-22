@@ -1,3 +1,4 @@
+import { ROUTES } from "@/lib/routes"
 import { hasSuperAdmin } from "@/lib/setup"
 import { redirect } from "next/navigation"
 
@@ -9,7 +10,7 @@ export default async function AuthLayout({
     children: React.ReactNode
 }>) {
     if (!(await hasSuperAdmin())) {
-        redirect("/setup")
+        redirect(ROUTES.setup)
     }
 
     return children

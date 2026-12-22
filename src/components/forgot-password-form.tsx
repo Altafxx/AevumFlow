@@ -1,4 +1,5 @@
 "use client"
+import { ROUTES } from "@/lib/routes"
 
 import { requestPasswordResetAction } from "@/app/action/password-reset"
 import { Button } from "@/components/ui/button"
@@ -39,7 +40,7 @@ export function ForgotPasswordForm() {
                     </p>
                 </div>
                 <p className="text-center text-sm text-gray-600">
-                    <Link href="/login" className="font-medium text-primary hover:underline">
+                    <Link href={ROUTES.login} className="font-medium text-primary hover:underline">
                         Back to sign in
                     </Link>
                 </p>
@@ -69,7 +70,7 @@ export function ForgotPasswordForm() {
                 </Button>
             </form>
             <p className="text-center text-sm text-gray-600">
-                <Link href="/login" className="font-medium text-primary hover:underline">
+                <Link href={ROUTES.login} className="font-medium text-primary hover:underline">
                     Back to sign in
                 </Link>
             </p>

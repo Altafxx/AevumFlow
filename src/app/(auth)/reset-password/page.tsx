@@ -1,3 +1,4 @@
+import { ROUTES } from "@/lib/routes"
 import { ResetPasswordForm } from "@/components/reset-password-form"
 import { previewPasswordResetToken } from "@/lib/password-reset"
 import Link from "next/link"
@@ -34,7 +35,7 @@ export default async function ResetPasswordPage({
                         <p className="mt-2 text-muted-foreground">{copy[status].body}</p>
                     </div>
                     <p className="text-center text-sm text-gray-600">
-                        <Link href="/forgot-password" className="font-medium text-primary hover:underline">
+                        <Link href={ROUTES.forgotPassword} className="font-medium text-primary hover:underline">
                             Request a new link
                         </Link>
                     </p>

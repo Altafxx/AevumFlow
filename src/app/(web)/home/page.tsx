@@ -1,3 +1,4 @@
+import { ROUTES } from "@/lib/routes"
 import { fetchWorkspaceHome } from "@/app/action/video"
 import { Button } from "@/components/ui/button"
 import { VideoGrid } from "@/components/video-grid"
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic"
 
 export default async function HomePage() {
     const [home, settings] = await Promise.all([fetchWorkspaceHome(), getSiteSettings()])
-    if (!home) redirect("/explore")
+    if (!home) redirect(ROUTES.explore)
 
     const openFolders = home.folders.filter((folder) => !folder.locked)
     const lockedFolders = home.folders.filter((folder) => folder.locked)
@@ -26,7 +27,7 @@ export default async function HomePage() {
                     </div>
                     {home.canUpload && (
                         <Button asChild>
-                            <Link href="/upload" className="flex items-center gap-2">
+                            <Link href={ROUTES.upload} className="flex items-center gap-2">
                                 <Upload size={18} />
                                 Upload Video
                             </Link>
