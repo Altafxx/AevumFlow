@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 import { fetchWorkspaceSettings } from "@/app/action/workspace"
 import { WorkspaceManager } from "@/components/workspace-manager"
+import { ROUTES } from "@/lib/routes"
 
 export const dynamic = "force-dynamic"
 
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
 
 export default async function WorkspacePage() {
     const settings = await fetchWorkspaceSettings()
-    if (!settings) redirect("/login?from=/workspace")
+    if (!settings) redirect(ROUTES.loginFrom(ROUTES.workspace))
 
     return (
         <main className="flex flex-col min-h-screen py-24 px-4">

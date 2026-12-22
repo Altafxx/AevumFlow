@@ -22,13 +22,13 @@ beforeEach(() => {
 
 describe("proxy", () => {
     it("sends signed-out visitors to /login with the original path", async () => {
-        expect(await location(ROUTES.upload)).toBe("http://localhost:3000/login?from=%2Fupload")
-        expect(await location(`${ROUTES.workspace}?tab=members`)).toBe("http://localhost:3000/login?from=%2Fworkspace%3Ftab%3Dmembers")
-        expect(await location(ROUTES.statistics)).toBe("http://localhost:3000/login?from=%2Fstatistics")
+        expect(await location(ROUTES.upload)).toBe(`http://localhost:3000${ROUTES.loginFrom(ROUTES.upload)}`)
+        expect(await location(`${ROUTES.workspace}?tab=members`)).toBe(`http://localhost:3000${ROUTES.loginFrom(`${ROUTES.workspace}?tab=members`)}`)
+        expect(await location(ROUTES.statistics)).toBe(`http://localhost:3000${ROUTES.loginFrom(ROUTES.statistics)}`)
     })
 
     it("sends signed-out admin visitors to /admin/login", async () => {
-        expect(await location(ROUTES.adminStatistics)).toBe("http://localhost:3000/admin/login?from=%2Fadmin%2Fstatistics")
+        expect(await location(ROUTES.adminStatistics)).toBe(`http://localhost:3000${ROUTES.adminLoginFrom(ROUTES.adminStatistics)}`)
     })
 
     it("lets signed-out visitors open the auth pages", async () => {

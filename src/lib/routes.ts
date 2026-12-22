@@ -26,6 +26,9 @@ export const ROUTES = {
     video: (publicId: string) => `/${publicId}`,
     folder: (publicId: string) => `/folders/${publicId}`,
     invite: (token: string) => `/invite/${token}`,
+    loginFrom: (from: string) => `/login?from=${encodeURIComponent(from)}`,
+    adminLoginFrom: (from: string) => `/admin/login?from=${encodeURIComponent(from)}`,
+    verifyEmailStatus: (status: string) => `/verify-email?status=${encodeURIComponent(status)}`,
     preview: (publicId: string, kind: "thumbnail" | "gif" | "video", version?: string) => {
         const base = `/previews/${publicId}?kind=${kind}`
         return version ? `${base}&v=${encodeURIComponent(version)}` : base

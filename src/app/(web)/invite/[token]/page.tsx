@@ -18,7 +18,6 @@ export const metadata: Metadata = {
 export default async function InvitePage({ params }: { params: Promise<{ token: string }> }) {
     const { token } = await params
     const [session, invite] = await Promise.all([getServerSession(authOptions), previewWorkspaceInvite(token)])
-    const from = encodeURIComponent(ROUTES.invite(token))
 
     return (
         <main className="flex min-h-screen items-center justify-center px-4 py-24">
@@ -45,7 +44,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
                             {!session?.user ? (
                                 <>
                                     <Button asChild>
-                                        <Link href={`/login?from=${from}`}>Sign in to accept</Link>
+                                        <Link href={ROUTES.loginFrom(ROUTES.invite(token))}>Sign in to accept</Link>
                                     </Button>
                                     <Button asChild variant="outline">
                                         <Link href={ROUTES.register}>Create an account</Link>

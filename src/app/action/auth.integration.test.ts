@@ -1,5 +1,6 @@
 import { WorkspaceRole } from "@/lib/workspace-roles"
 import { Permission, Role } from "@/lib/permission-map"
+import { ROUTES } from "@/lib/routes"
 import { compare } from "bcrypt"
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { clearTables, createTestDatabase } from "@/test-utils/test-db"
@@ -135,9 +136,9 @@ describe("registerUser with email verification", () => {
 
         const form = new FormData()
         form.set("token", raw)
-        expect(await redirectOf(() => auth.confirmEmailVerification(form))).toBe("/verify-email?status=verified")
+        expect(await redirectOf(() => auth.confirmEmailVerification(form))).toBe(ROUTES.verifyEmailStatus("verified"))
         expect((await db.user.findUniqueOrThrow({ where: { id: user.id } })).emailVerified).not.toBeNull()
-        expect(await redirectOf(() => auth.confirmEmailVerification(form))).toBe("/verify-email?status=invalid")
+        expect(await redirectOf(() => auth.confirmEmailVerification(form))).toBe(ROUTES.verifyEmailStatus("invalid"))
     })
 
     it("deletes the new account when the email cannot be sent", async () => {
@@ -158,7 +159,7 @@ describe("registerUser with email verification", () => {
         await db.verificationToken.updateMany({ data: { expires: new Date(Date.now() - 1000) } })
         const form = new FormData()
         form.set("token", tokenFrom(state.mail[0]))
-        expect(await redirectOf(() => auth.confirmEmailVerification(form))).toBe("/verify-email?status=expired")
+        expect(await redirectOf(() => auth.confirmEmailVerification(form))).toBe(ROUTES.verifyEmailStatus("expired"))
     })
 
     it("lets an unverified email re-register to get a new link, but not a verified one", async () => {

@@ -1,5 +1,6 @@
 import { AccountSettings } from "@/components/account-settings"
 import { getAccountSettings } from "@/lib/account-change"
+import { ROUTES } from "@/lib/routes"
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
 
 export default async function SettingsPage() {
     const settings = await getAccountSettings()
-    if (!settings) redirect("/login?from=/settings")
+    if (!settings) redirect(ROUTES.loginFrom(ROUTES.settings))
 
     return (
         <main className="flex flex-col min-h-screen py-24 px-4">

@@ -120,8 +120,8 @@ async function staff() {
 
 describe("admin access", () => {
     it("sends signed-out visitors to the admin login and non-staff home", async () => {
-        expect(await redirectOf(() => admin.fetchAdminDirectory())).toBe("/admin/login?from=%2Fadmin")
-        expect(await redirectOf(() => admin.fetchUsageStatistics())).toBe("/admin/login?from=%2Fadmin%2Fstatistics")
+        expect(await redirectOf(() => admin.fetchAdminDirectory())).toBe(ROUTES.adminLoginFrom(ROUTES.admin))
+        expect(await redirectOf(() => admin.fetchUsageStatistics())).toBe(ROUTES.adminLoginFrom(ROUTES.adminStatistics))
         signIn(await account("user", Role.USER))
         expect(await redirectOf(() => admin.fetchAdminDirectory())).toBe(ROUTES.home)
         expect(await redirectOf(() => admin.fetchVideoQueue())).toBe(ROUTES.home)

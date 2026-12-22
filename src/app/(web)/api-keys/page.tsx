@@ -1,6 +1,7 @@
 import { ApiKeysManager } from "@/components/api-keys-manager"
 import { getActor } from "@/lib/access"
 import { listApiKeysForUser } from "@/lib/api-key"
+import { ROUTES } from "@/lib/routes"
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
 
 export default async function ApiKeysPage() {
     const actor = await getActor()
-    if (!actor.id) redirect("/login?from=/api-keys")
+    if (!actor.id) redirect(ROUTES.loginFrom(ROUTES.apiKeys))
 
     const keys = await listApiKeysForUser(actor.id)
 

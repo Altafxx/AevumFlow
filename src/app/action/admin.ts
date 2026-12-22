@@ -24,7 +24,7 @@ function ownerLabel(owner: { name: string | null; email: string | null } | null)
 async function requireStaff(from: string) {
     const actor = await getActor()
     if (!actor.id) {
-        redirect(`/admin/login?from=${encodeURIComponent(from)}`)
+        redirect(ROUTES.adminLoginFrom(from))
     }
     if (!isStaffRole(actor.role)) {
         redirect(ROUTES.home)

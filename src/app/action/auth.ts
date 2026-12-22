@@ -12,6 +12,7 @@ import {
 import { getSiteSettings } from "@/lib/site-settings"
 import { createPersonalWorkspace } from "@/lib/workspace"
 import { smtpConfigurationError } from "@/lib/smtp"
+import { ROUTES } from "@/lib/routes"
 import { registerSchema } from "@/lib/schemas/account"
 import { zodError } from "@/lib/schemas/result"
 
@@ -141,5 +142,5 @@ export async function resendVerificationEmail(email: string) {
 export async function confirmEmailVerification(formData: FormData) {
     const token = String(formData.get("token") ?? "")
     const result = await consumeVerificationToken(token)
-    redirect(`/verify-email?status=${result}`)
+    redirect(ROUTES.verifyEmailStatus(result))
 }

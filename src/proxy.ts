@@ -23,8 +23,8 @@ export async function proxy(request: NextRequest) {
     if (!token) {
         const from = `${pathname}${search}`
         const loginPath = isAdminRoute
-            ? `/admin/login?from=${encodeURIComponent(from)}`
-            : `/login?from=${encodeURIComponent(from)}`
+            ? ROUTES.adminLoginFrom(from)
+            : ROUTES.loginFrom(from)
 
         return NextResponse.redirect(new URL(loginPath, request.url))
     }
