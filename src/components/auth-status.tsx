@@ -62,6 +62,12 @@ export function AuthStatus({ workspaceRole = null }: { workspaceRole?: Workspace
               Workspace
             </div>
             <Button asChild variant="ghost" size="sm" className="w-full justify-start px-4">
+              <Link href={ROUTES.workspace} onClick={() => setIsOpen(false)}>
+                <Settings size={18} />
+                <span className="ml-2">Settings</span>
+              </Link>
+            </Button>
+            <Button asChild variant="ghost" size="sm" className="w-full justify-start px-4">
               <Link href={ROUTES.folders} onClick={() => setIsOpen(false)}>
                 <FolderIcon size={18} />
                 <span className="ml-2">Folders</span>
