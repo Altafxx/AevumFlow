@@ -25,6 +25,7 @@ import {
     WorkspaceRole,
 } from "@/lib/workspace-roles"
 import { Permission } from "@/lib/permission-map"
+import { isPrismaError } from "@/lib/prisma-errors"
 
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000
 const NAME_MAX = 80
@@ -148,7 +149,12 @@ export async function renameWorkspace(name: string) {
     if (!current || !workspaceRoleHas(current.workspace.role, "WORKSPACE_RENAME")) {
         return failure("You cannot rename this workspace")
     }
-    await db.workspace.update({ where: { id: current.workspace.id }, data: { name: trimmed } })
+    try {
+        await db.workspace.update({ where: { id: current.workspace.id }, data: { name: trimmed } })
+    } catch (error) {
+        if (isPrismaError(error, "P2025")) return failure("Workspace not found")
+        throw error
+    }
     revalidateWorkspacePages()
     return { ok: true as const, message: "Workspace renamed" }
 }
@@ -167,10 +173,15 @@ export async function changeWorkspaceMemberRole(userId: string, nextRole: string
         return failure("You can only change members below your role, up to your own role")
     }
 
-    await db.workspaceMember.update({
-        where: { workspaceId_userId: { workspaceId, userId } },
-        data: { role: nextRole },
-    })
+    try {
+        await db.workspaceMember.update({
+            where: { workspaceId_userId: { workspaceId, userId } },
+            data: { role: nextRole },
+        })
+    } catch (error) {
+        if (isPrismaError(error, "P2025")) return failure("That member was not found")
+        throw error
+    }
     revalidatePath(ROUTES.workspace)
     return { ok: true as const, message: "Role updated" }
 }

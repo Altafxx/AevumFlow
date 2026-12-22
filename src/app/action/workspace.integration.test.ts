@@ -268,6 +268,23 @@ describe("changing roles and removing members", () => {
         })
     })
 
+    it("returns an error when the member is removed before the role change saves", async () => {
+        const t = await team()
+        signIn(t.admin, t.ws)
+        const original = db.workspaceMember.update.bind(db.workspaceMember)
+        const spy = vi.spyOn(db.workspaceMember, "update").mockImplementationOnce((async (args: Parameters<typeof original>[0]) => {
+            await db.workspaceMember.deleteMany({ where: { workspaceId: t.ws, userId: t.member.id } })
+            return original(args)
+        }) as never)
+        try {
+            expect(await invites.changeWorkspaceMemberRole(t.member.id, WorkspaceRole.ADMIN)).toEqual({
+                error: "That member was not found",
+            })
+        } finally {
+            spy.mockRestore()
+        }
+    })
+
     it("stops the owner from leaving, but lets members leave", async () => {
         const t = await team()
         signIn(t.owner, t.ws)
@@ -278,6 +295,32 @@ describe("changing roles and removing members", () => {
         signIn(t.member, t.ws)
         expect(await invites.leaveWorkspace()).toMatchObject({ ok: true })
         expect(await membershipRole(t.ws, t.member.id)).toBeNull()
+    })
+})
+
+describe("renaming a workspace", () => {
+    it("lets the owner rename it", async () => {
+        const owner = await user("owner")
+        const ws = await personalWorkspace(owner)
+        signIn(owner, ws)
+        expect(await invites.renameWorkspace("Renamed")).toMatchObject({ ok: true })
+        expect((await db.workspace.findUniqueOrThrow({ where: { id: ws } })).name).toBe("Renamed")
+    })
+
+    it("returns an error when the workspace is deleted before the rename saves", async () => {
+        const owner = await user("owner")
+        const ws = await personalWorkspace(owner)
+        signIn(owner, ws)
+        const original = db.workspace.update.bind(db.workspace)
+        const spy = vi.spyOn(db.workspace, "update").mockImplementationOnce((async (args: Parameters<typeof original>[0]) => {
+            await db.workspace.delete({ where: { id: ws } })
+            return original(args)
+        }) as never)
+        try {
+            expect(await invites.renameWorkspace("Renamed")).toEqual({ error: "Workspace not found" })
+        } finally {
+            spy.mockRestore()
+        }
     })
 })
 
