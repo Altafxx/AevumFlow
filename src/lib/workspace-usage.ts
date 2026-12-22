@@ -58,6 +58,7 @@ export async function fetchWorkspaceUsageStatistics(): Promise<{ workspaceName: 
             videos: videos
                 .map((video) => ({
                     id: video.id,
+                    publicId: video.publicId,
                     title: video.title,
                     workspaceName: workspace.name,
                     folderName: video.folder?.name ?? null,
@@ -69,6 +70,7 @@ export async function fetchWorkspaceUsageStatistics(): Promise<{ workspaceName: 
             folders: folders
                 .map((folder) => ({
                     id: folder.id,
+                    publicId: folder.publicId,
                     name: folder.name,
                     workspaceName: workspace.name,
                     ownerName: ownerLabel(folder.owner),

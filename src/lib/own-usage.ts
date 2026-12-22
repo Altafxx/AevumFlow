@@ -53,6 +53,7 @@ export async function fetchOwnUsageStatistics(): Promise<UsageStatistics | null>
         videos: videos
             .map((video) => ({
                 id: video.id,
+                publicId: video.publicId,
                 title: video.title,
                 workspaceName: video.workspace.name,
                 folderName: video.folder?.name ?? null,
@@ -64,6 +65,7 @@ export async function fetchOwnUsageStatistics(): Promise<UsageStatistics | null>
         folders: folders
             .map((folder) => ({
                 id: folder.id,
+                publicId: folder.publicId,
                 name: folder.name,
                 workspaceName: folder.workspace.name,
                 ownerName: name,

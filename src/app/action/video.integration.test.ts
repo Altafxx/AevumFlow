@@ -245,13 +245,13 @@ describe("watching by scope", () => {
             signIn(viewer)
             const seen = []
             for (const target of [workspaceVideo, folderVideo, privateVideo]) {
-                if ((await videoQueries.fetchVideoByIDWithAuth(target.id))?.id === target.id) seen.push(target.id)
+                if ((await videoQueries.fetchVideoByIDWithAuth(target.publicId))?.id === target.id) seen.push(target.id)
             }
             expect(seen, viewer.id).toEqual(ids)
         }
         state.session = null
-        expect(await videoQueries.fetchVideoByIDWithAuth(workspaceVideo.id)).toBeNull()
-        expect(await videoQueries.fetchVideoByIDWithAuth(9999)).toBeNull()
+        expect(await videoQueries.fetchVideoByIDWithAuth(workspaceVideo.publicId)).toBeNull()
+        expect(await videoQueries.fetchVideoByIDWithAuth("00000000-0000-0000-0000-000000000000")).toBeNull()
     })
 })
 
@@ -418,10 +418,11 @@ describe("public API", () => {
         expect(list.status).toBe(200)
         expect(((await list.json()) as { title: string }[]).map((item) => item.title)).toEqual(["pub"])
 
-        const one = await get(`/api/videos/${pub.id}`)
+        const one = await get(`/api/videos/${pub.publicId}`)
         expect(one.status).toBe(200)
         expect(await one.json()).not.toHaveProperty("folder")
-        expect((await get(`/api/videos/${ws.id}`)).status).toBe(404)
+        expect((await get(`/api/videos/${ws.publicId}`)).status).toBe(404)
+        expect((await get(`/api/videos/${pub.id}`)).status).toBe(404)
         expect((await get("/api/videos/abc")).status).toBe(404)
         expect((await get("/api/videos/0")).status).toBe(404)
     })
@@ -431,7 +432,7 @@ describe("public API", () => {
         await db.user.update({ where: { id: owner.id }, data: { hashedPassword: "secret-hash" } })
         const pub = await video(owner, "pub", { visibility: VideoVisibility.PUBLIC })
 
-        const body = await (await get(`/api/videos/${pub.id}`)).json() as Record<string, unknown>
+        const body = await (await get(`/api/videos/${pub.publicId}`)).json() as Record<string, unknown>
         expect(body.owner).toEqual({ id: owner.id, name: "owner" })
         expect(JSON.stringify(body)).not.toContain("secret-hash")
         expect(JSON.stringify(body)).not.toContain(owner.email)
@@ -452,10 +453,10 @@ describe("public API", () => {
 })
 
 describe("thumbnails", () => {
-    async function thumbnail(id: number) {
+    async function thumbnail(publicId: string) {
         const { NextRequest } = await import("next/server")
-        return previews.GET(new NextRequest(`http://localhost/previews/${id}?kind=thumbnail`), {
-            params: Promise.resolve({ id: String(id) }),
+        return previews.GET(new NextRequest(`http://localhost/previews/${publicId}?kind=thumbnail`), {
+            params: Promise.resolve({ id: publicId }),
         })
     }
 
@@ -466,22 +467,22 @@ describe("thumbnails", () => {
         const pub = await video(owner, "pub", { visibility: VideoVisibility.PUBLIC })
         await db.video.updateMany({ data: { thumbnail: "/thumbnails/abc-123" } })
 
-        const anonymous = await thumbnail(pub.id)
+        const anonymous = await thumbnail(pub.publicId)
         expect(anonymous.status).toBe(200)
         expect(anonymous.headers.get("content-type")).toBe("image/webp")
         expect(anonymous.headers.get("cache-control")).toContain("private")
 
-        expect((await thumbnail(priv.id)).status).toBe(404)
+        expect((await thumbnail(priv.publicId)).status).toBe(404)
         signIn(stranger)
-        expect((await thumbnail(priv.id)).status).toBe(404)
+        expect((await thumbnail(priv.publicId)).status).toBe(404)
         signIn(owner)
-        expect((await thumbnail(priv.id)).status).toBe(200)
+        expect((await thumbnail(priv.publicId)).status).toBe(200)
     })
 
     it("refuses a stored thumbnail value that is not a plain key", async () => {
         const owner = await person("owner")
         const pub = await video(owner, "pub", { visibility: VideoVisibility.PUBLIC })
         await db.video.update({ where: { id: pub.id }, data: { thumbnail: "/thumbnails/../secret" } })
-        expect((await thumbnail(pub.id)).status).toBe(404)
+        expect((await thumbnail(pub.publicId)).status).toBe(404)
     })
 })

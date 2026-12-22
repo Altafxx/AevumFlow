@@ -43,7 +43,7 @@ export async function readThumbnail(thumbnail: string | null | undefined): Promi
 }
 
 /** The access-checked URL for a video's thumbnail. `v` changes when the thumbnail does. */
-export function videoThumbnailUrl(video: { id: number; thumbnail: string | null }) {
+export function videoThumbnailUrl(video: { publicId: string; thumbnail: string | null }) {
     if (!thumbnailObjectName(video.thumbnail)) return null
-    return `/previews/${video.id}?kind=thumbnail&v=${encodeURIComponent(video.thumbnail ?? "")}`
+    return `/previews/${video.publicId}?kind=thumbnail&v=${encodeURIComponent(video.thumbnail ?? "")}`
 }

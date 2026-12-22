@@ -47,8 +47,8 @@ describe("thumbnail keys", () => {
     })
 
     it("builds the access-checked URL", () => {
-        expect(videoThumbnailUrl({ id: 7, thumbnail: "/thumbnails/abc" })).toBe("/previews/7?kind=thumbnail&v=%2Fthumbnails%2Fabc")
-        expect(videoThumbnailUrl({ id: 7, thumbnail: null })).toBeNull()
+        expect(videoThumbnailUrl({ publicId: "vid-uuid-7", thumbnail: "/thumbnails/abc" })).toBe("/previews/vid-uuid-7?kind=thumbnail&v=%2Fthumbnails%2Fabc")
+        expect(videoThumbnailUrl({ publicId: "vid-uuid-7", thumbnail: null })).toBeNull()
     })
 
     it("uses MINIO_BUCKET when set and defaults to thumbnails", () => {

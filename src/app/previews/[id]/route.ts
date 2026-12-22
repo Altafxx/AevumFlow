@@ -45,13 +45,12 @@ function fileResponse(filePath: string, size: number, request: NextRequest) {
 
 export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
     const { id } = await context.params
-    const numericId = Number(id)
-    if (!Number.isInteger(numericId) || numericId < 1) {
+    if (!id.trim()) {
         return new NextResponse(null, { status: 404 })
     }
 
     const kind = request.nextUrl.searchParams.get("kind")
-    const video = await fetchVideoByIDWithAuth(numericId)
+    const video = await fetchVideoByIDWithAuth(id)
     const storageKey = video ? videoStorageKey(video.path) : null
     if (!video || !storageKey) {
         return new NextResponse(null, { status: 404 })

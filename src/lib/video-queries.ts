@@ -3,10 +3,10 @@ import { getActor } from "@/lib/access"
 import { watchViewerFor } from "@/lib/workspace"
 import { canWatchVideo } from "@/lib/watch-access"
 
-export async function fetchVideoByIDWithAuth(id: number) {
+export async function fetchVideoByIDWithAuth(publicId: string) {
     const actor = await getActor()
     const video = await db.video.findUnique({
-        where: { id },
+        where: { publicId },
         include: {
             folder: true,
             versions: true,

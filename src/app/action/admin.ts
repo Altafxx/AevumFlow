@@ -73,6 +73,7 @@ export async function fetchAdminDirectory(): Promise<{ directory: AdminDirectory
         directory: {
         videos: videos.map((video) => ({
             id: video.id,
+            publicId: video.publicId,
             title: video.title,
             description: video.description,
             filename: video.filename,
@@ -86,6 +87,7 @@ export async function fetchAdminDirectory(): Promise<{ directory: AdminDirectory
         })),
         folders: folders.map((folder) => ({
             id: folder.id,
+            publicId: folder.publicId,
             name: folder.name,
             path: folder.path,
             memberCount: folder._count.members,
@@ -115,6 +117,7 @@ export async function fetchVideoQueue(): Promise<VideoQueueJob[]> {
         orderBy: { createdAt: "asc" },
         select: {
             id: true,
+            publicId: true,
             title: true,
             filename: true,
             createdAt: true,
@@ -124,6 +127,7 @@ export async function fetchVideoQueue(): Promise<VideoQueueJob[]> {
 
     return videos.map((video, index) => ({
         id: video.id,
+        publicId: video.publicId,
         title: video.title,
         filename: video.filename,
         ownerName: ownerLabel(video.owner),
@@ -201,6 +205,7 @@ export async function fetchUsageStatistics(): Promise<{ stats: UsageStatistics; 
         videos: videos
             .map((video) => ({
                 id: video.id,
+                publicId: video.publicId,
                 title: video.title,
                 workspaceName: video.workspace.name,
                 folderName: video.folder?.name ?? null,
@@ -212,6 +217,7 @@ export async function fetchUsageStatistics(): Promise<{ stats: UsageStatistics; 
         folders: folders
             .map((folder) => ({
                 id: folder.id,
+                publicId: folder.publicId,
                 name: folder.name,
                 workspaceName: folder.workspace.name,
                 ownerName: ownerLabel(folder.owner),

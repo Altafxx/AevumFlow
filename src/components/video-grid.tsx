@@ -9,6 +9,7 @@ const THUMBNAIL_WAIT_MS = 10 * 60 * 1000
 
 export type GridVideo = {
     id: number
+    publicId: string
     title: string
     description: string | null
     path: string
@@ -55,7 +56,7 @@ export async function VideoGrid({
                     return (
                         <HomeVideoCard
                             key={video.id}
-                            href={`/${video.id}`}
+                            href={`/${video.publicId}`}
                             title={video.title}
                             description={video.description}
                             createdLabel={new Date(video.createdAt).toLocaleString()}
@@ -65,8 +66,8 @@ export async function VideoGrid({
                             folderName={video.folderName ?? null}
                             workspaceName={video.workspaceName ?? null}
                             hover={hover}
-                            gifSrc={preview?.gif ? `/previews/${video.id}?kind=gif` : null}
-                            videoSrc={preview?.video ? `/previews/${video.id}?kind=video` : null}
+                            gifSrc={preview?.gif ? `/previews/${video.publicId}?kind=gif` : null}
+                            videoSrc={preview?.video ? `/previews/${video.publicId}?kind=video` : null}
                         />
                     )
                 })}

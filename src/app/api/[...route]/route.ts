@@ -15,8 +15,8 @@ app.get('/videos', async (c) => {
 })
 
 app.get('/videos/:id', async (c) => {
-    const id = Number(c.req.param('id'))
-    if (!Number.isInteger(id) || id < 1) return c.json({ error: "Not found" }, 404)
+    const id = c.req.param('id').trim()
+    if (!id) return c.json({ error: "Not found" }, 404)
 
     const video = await fetchVideoByIDWithAuth(id)
     if (!video) return c.json({ error: "Not found" }, 404)
@@ -24,6 +24,7 @@ app.get('/videos/:id', async (c) => {
     // An explicit allow-list: the folder name is only for its members, and the allowed list is the uploader's business.
     return c.json({
         id: video.id,
+        publicId: video.publicId,
         title: video.title,
         description: video.description,
         path: video.path,

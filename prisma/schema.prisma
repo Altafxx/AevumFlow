@@ -20,6 +20,7 @@ model VideoVersion {
 
 model Video {
   id           Int            @id @default(autoincrement())
+  publicId     String         @unique @default(uuid())
   title        String
   filename     String
   path         String
@@ -45,6 +46,7 @@ model Video {
 
 model Folder {
   id           Int       @id @default(autoincrement())
+  publicId     String    @unique @default(uuid())
   name         String
   // Unique id: /<workspace-uuid>/<folder-uuid>. Not a storage path: videos live under
   // /<workspace-uuid>/<video-uuid>, whether or not they are in a folder.

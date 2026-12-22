@@ -100,7 +100,7 @@ export function StatisticsPanelV1({
             sortValue: (video) => video.title,
             cell: (video) => (
                 <Button variant="link" size="sm" className="h-auto max-w-64 px-0" asChild>
-                    <Link href={`/${video.id}`} className="truncate">
+                    <Link href={`/${video.publicId}`} className="truncate">
                         {video.title}
                     </Link>
                 </Button>

@@ -4,6 +4,7 @@ import type { WorkspaceRole } from "@/lib/workspace-roles"
 
 export type AdminVideo = {
     id: number
+    publicId: string
     title: string
     description: string | null
     filename: string
@@ -18,6 +19,7 @@ export type AdminVideo = {
 
 export type AdminFolder = {
     id: number
+    publicId: string
     name: string
     path: string
     memberCount: number
@@ -50,6 +52,7 @@ export type AdminApiKey = {
 
 export type VideoQueueJob = {
     id: number
+    publicId: string
     title: string
     filename: string
     ownerName: string | null
@@ -67,6 +70,7 @@ export type AdminDirectory = {
 
 export type UsageVideo = {
     id: number
+    publicId: string
     title: string
     workspaceName: string
     folderName: string | null
@@ -77,6 +81,7 @@ export type UsageVideo = {
 
 export type UsageFolder = {
     id: number
+    publicId: string
     name: string
     workspaceName: string
     ownerName: string | null

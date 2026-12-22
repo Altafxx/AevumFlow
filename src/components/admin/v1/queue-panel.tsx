@@ -136,7 +136,7 @@ export function QueuePanel() {
                                     <TableCell>{displayName(job.resolution)}</TableCell>
                                     <TableCell>
                                         <Button variant="link" size="sm" className="h-auto max-w-64 px-0" asChild>
-                                            <Link href={`/${job.id}`} className="truncate">
+                                            <Link href={`/${job.publicId}`} className="truncate">
                                                 {job.title}
                                             </Link>
                                         </Button>

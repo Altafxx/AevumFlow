@@ -51,13 +51,12 @@ async function playbackUrl(path: string) {
 
 export default async function VideoByID({ params }: { params: Promise<{ id: string }> }) {
     const { id } = await params;
-    const numericId = Number(id)
-    if (!Number.isInteger(numericId) || numericId < 1) notFound()
+    if (!id.trim()) notFound()
 
     const actor = await getActor();
     const userId = actor.id;
 
-    const video = await fetchVideoByIDWithAuth(numericId);
+    const video = await fetchVideoByIDWithAuth(id);
 
     if (!video) notFound()
 
