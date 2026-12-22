@@ -1,5 +1,5 @@
 import { WorkspaceRole } from "@/lib/workspace-roles"
-import { Role as RoleValue } from "@/lib/permission-map"
+import { Role } from "@/lib/permission-map"
 import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
@@ -31,7 +31,6 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/video-queue", () => ({ readVideoQueueActivity: () => state.queue }))
 
 type Db = typeof import("@/lib/db-client")["db"]
-type Role = "SUPER_ADMIN" | "ADMIN" | "USER" | "VIEWER"
 
 let testDb: { root: string; cleanup: () => void }
 let db: Db
@@ -112,9 +111,9 @@ async function redirectOf(action: () => Promise<unknown>) {
 /** The super admin, a regular admin and a regular user. */
 async function staff() {
     return {
-        superAdmin: await account("root", RoleValue.SUPER_ADMIN),
-        admin: await account("admin", RoleValue.ADMIN),
-        user: await account("user", RoleValue.USER),
+        superAdmin: await account("root", Role.SUPER_ADMIN),
+        admin: await account("admin", Role.ADMIN),
+        user: await account("user", Role.USER),
     }
 }
 
@@ -122,7 +121,7 @@ describe("admin access", () => {
     it("sends signed-out visitors to the admin login and non-staff home", async () => {
         expect(await redirectOf(() => admin.fetchAdminDirectory())).toBe("/admin/login?from=%2Fadmin")
         expect(await redirectOf(() => admin.fetchUsageStatistics())).toBe("/admin/login?from=%2Fadmin%2Fstatistics")
-        signIn(await account("user", RoleValue.USER))
+        signIn(await account("user", Role.USER))
         expect(await redirectOf(() => admin.fetchAdminDirectory())).toBe("/home")
         expect(await redirectOf(() => admin.fetchVideoQueue())).toBe("/home")
     })
@@ -134,7 +133,7 @@ describe("admin access", () => {
         signIn(staffAdmin)
 
         const { directory, actorRole } = await admin.fetchAdminDirectory()
-        expect(actorRole).toBe(RoleValue.ADMIN)
+        expect(actorRole).toBe(Role.ADMIN)
         expect(directory.folders).toEqual([expect.objectContaining({ name: "Trips", videoCount: 1, memberCount: 0, ownerName: "user", workspaceName: "user's workspace" })])
         expect(directory.videos).toEqual([expect.objectContaining({ folderName: "Trips", ownerName: "user", visibility: VideoVisibility.WORKSPACE, inFolder: true })])
         expect(directory.users.map((item) => item.email)).toEqual(["admin@example.test", "root@example.test", "user@example.test"])
@@ -187,8 +186,8 @@ describe("usage statistics", () => {
 
     it("shows a workspace's Owner and Admins every video, folder, and member in it", async () => {
         const { user: owner, admin: other } = await staff()
-        const helper = await account("helper", RoleValue.USER)
-        const viewer = await account("viewer", RoleValue.USER)
+        const helper = await account("helper", Role.USER)
+        const viewer = await account("viewer", Role.USER)
         await db.workspaceMember.createMany({
             data: [
                 { workspaceId: owner.workspaceId, userId: helper.id, role: WorkspaceRole.ADMIN },
@@ -212,9 +211,9 @@ describe("usage statistics", () => {
         expect(usage?.stats.videos.map((item) => item.title).sort()).toEqual([`${owner.workspaceId}/b`, `${owner.workspaceId}/locked/a`])
         expect(usage?.stats.folders).toEqual([expect.objectContaining({ name: "Locked", storageBytes: 70, videoCount: 1 })])
         expect(usage?.stats.accounts.map((item) => [item.name, item.workspaceRole, item.videoCount]).sort()).toEqual([
-            ["helper", RoleValue.ADMIN, 1],
+            ["helper", Role.ADMIN, 1],
             ["user", WorkspaceRole.OWNER, 1],
-            ["viewer", RoleValue.VIEWER, 0],
+            ["viewer", Role.VIEWER, 0],
         ])
         expect(usage?.stats.apiKeys).toEqual([])
         expect(await statisticsScopes.availableStatisticsScopes()).toEqual(["personal", "workspace"])
@@ -233,7 +232,7 @@ describe("usage statistics", () => {
         await db.apiKey.create({ data: { userId: other.id, name: "theirs", prefix: "af_t", keyHash: "ht" } })
 
         expect(await ownUsage.fetchOwnUsageStatistics()).toBeNull()
-        signIn(await account("guest", RoleValue.VIEWER))
+        signIn(await account("guest", Role.VIEWER))
         expect(await ownUsage.fetchOwnUsageStatistics()).toBeNull()
 
         signIn(user)
@@ -250,12 +249,12 @@ describe("account management", () => {
     it("lets staff change roles within their ceiling", async () => {
         const { admin: staffAdmin, user } = await staff()
         signIn(user)
-        expect(await admin.updateUserRole(staffAdmin.id, RoleValue.VIEWER)).toEqual({ error: "Permission denied" })
+        expect(await admin.updateUserRole(staffAdmin.id, Role.VIEWER)).toEqual({ error: "Permission denied" })
 
         signIn(staffAdmin)
         expect(await admin.updateUserRole(user.id, "OWNER")).toEqual({ error: "Unknown role" })
-        expect(await admin.updateUserRole(user.id, RoleValue.SUPER_ADMIN)).toEqual({ error: expect.stringContaining("up to your own role") })
-        expect(await admin.updateUserRole(user.id, RoleValue.ADMIN)).toEqual({ ok: true, transferred: false })
+        expect(await admin.updateUserRole(user.id, Role.SUPER_ADMIN)).toEqual({ error: expect.stringContaining("up to your own role") })
+        expect(await admin.updateUserRole(user.id, Role.ADMIN)).toEqual({ ok: true, transferred: false })
     })
 
     it("lets only the super admin edit account details", async () => {
