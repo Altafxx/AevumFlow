@@ -308,7 +308,7 @@ export async function updateAdminVideo(videoId: number, title: string, descripti
     const nextTitle = parsed.data.title
     const nextDescription = parsed.data.description
 
-    const video = await db.video.findUnique({ where: { id: videoId }, select: { id: true, folderID: true } })
+    const video = await db.video.findUnique({ where: { id: videoId }, select: { id: true, publicId: true, folderID: true } })
     if (!video) return { error: "Video not found" }
     const invalid = visibilityError(parsed.data.visibility, video.folderID)
     if (invalid) return { error: invalid }
@@ -326,7 +326,7 @@ export async function updateAdminVideo(videoId: number, title: string, descripti
     revalidatePath(ROUTES.admin)
     revalidatePath(ROUTES.explore)
     revalidatePath(ROUTES.home)
-    revalidatePath(`/${videoId}`)
+    revalidatePath(ROUTES.video(video.publicId))
     return { ok: true as const }
 }
 
@@ -381,7 +381,7 @@ export async function deleteAdminVideo(videoId: number) {
     revalidatePath(ROUTES.explore)
     revalidatePath(ROUTES.home)
     revalidatePath(ROUTES.folders)
-    revalidatePath(`/${videoId}`)
+    revalidatePath(ROUTES.video(video.publicId))
     return { ok: true as const }
 }
 
@@ -397,7 +397,7 @@ export async function deleteAdminFolder(folderId: number) {
     revalidatePath(ROUTES.folders)
     revalidatePath(ROUTES.explore)
     revalidatePath(ROUTES.home)
-    for (const videoId of released.videoIds) revalidatePath(`/${videoId}`)
+    for (const publicId of released.videoPublicIds) revalidatePath(ROUTES.video(publicId))
     return { ok: true as const }
 }
 

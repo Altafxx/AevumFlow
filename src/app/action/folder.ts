@@ -102,9 +102,9 @@ export async function deleteFolder(id: number) {
         revalidatePath(ROUTES.home)
         revalidatePath(ROUTES.explore)
         revalidatePath(ROUTES.admin)
-        for (const videoId of released.videoIds) revalidatePath(`/${videoId}`)
+        for (const publicId of released.videoPublicIds) revalidatePath(ROUTES.video(publicId))
         return {
-            message: released.videoIds.length > 0
+            message: released.videoPublicIds.length > 0
                 ? "Folder deleted. Videos in it are now outside the folder, and folder-only videos are now private."
                 : "Folder deleted successfully",
         }

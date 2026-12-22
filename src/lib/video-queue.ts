@@ -121,15 +121,16 @@ function sourceFile(video: QueuedVideo) {
 }
 
 async function markFinished(videoId: number, ready: boolean) {
-    await db.video.update({
+    const video = await db.video.update({
         where: { id: videoId },
         data: { isProcessing: false, isReady: ready },
+        select: { publicId: true },
     })
-    await revalidateVideo(videoId)
+    await revalidateVideo(video.publicId)
 }
 
-async function revalidateVideo(videoId: number) {
-    for (const page of [ROUTES.explore, ROUTES.home, `/${videoId}`]) {
+async function revalidateVideo(publicId: string) {
+    for (const page of [ROUTES.explore, ROUTES.home, ROUTES.video(publicId)]) {
         try {
             await fetch(`http://127.0.0.1:3000/api/revalidate?path=${encodeURIComponent(page)}`, {
                 headers: { [INTERNAL_TOKEN_HEADER]: internalRequestToken() },

@@ -10,6 +10,7 @@ import { VideoVisibility } from "@/lib/video-visibility"
 const state = vi.hoisted(() => ({
     session: null as null | { user: { id: string; email: string; name: string } },
     cookie: undefined as string | undefined,
+    revalidated: [] as string[],
 }))
 
 vi.mock("next-auth", () => ({ getServerSession: async () => state.session }))
@@ -25,7 +26,11 @@ vi.mock("next/headers", () => ({
         },
     }),
 }))
-vi.mock("next/cache", () => ({ revalidatePath: () => undefined }))
+vi.mock("next/cache", () => ({
+    revalidatePath: (path: string) => {
+        state.revalidated.push(path)
+    },
+}))
 vi.mock("@/lib/smtp", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@/lib/smtp")>()),
     mailDeliveryAvailable: async () => false,
@@ -62,6 +67,7 @@ beforeEach(async () => {
     await clearTables(db)
     state.session = null
     state.cookie = undefined
+    state.revalidated = []
 })
 
 async function user(id: string, options: { role?: Role } = {}): Promise<TestUser> {
@@ -288,6 +294,8 @@ describe("deleting and editing folders", () => {
         expect(await folders.deleteFolder(folder.id)).toMatchObject({ message: expect.stringContaining("now private") })
         expect(await db.video.findUniqueOrThrow({ where: { id: folderOnly.id } })).toMatchObject({ folderID: null, visibility: VideoVisibility.PRIVATE })
         expect(await db.video.findUniqueOrThrow({ where: { id: pub.id } })).toMatchObject({ folderID: null, visibility: VideoVisibility.PUBLIC })
+        expect(state.revalidated).toEqual(expect.arrayContaining([`/${folderOnly.publicId}`, `/${pub.publicId}`]))
+        expect(state.revalidated).not.toContain(`/${folderOnly.id}`)
     })
 
     it("takes a deleted folder's videos out of it without moving files or changing playback paths", async () => {

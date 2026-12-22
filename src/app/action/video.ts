@@ -132,7 +132,7 @@ export async function updateVideoDetails(videoId: number, title: string, descrip
     })
 
     revalidateVideoLists()
-    revalidatePath(`/${videoId}`)
+    revalidatePath(ROUTES.video(video.publicId))
     return { message: 'Video updated', video: updated }
 }
 
@@ -151,7 +151,7 @@ export async function deleteVideo(videoId: number) {
     await removeStoredVideo(video.path)
 
     revalidateVideoLists()
-    revalidatePath(`/${videoId}`)
+    revalidatePath(ROUTES.video(video.publicId))
     return { message: 'Video deleted' }
 }
 
@@ -179,7 +179,7 @@ export async function updateVideoPermissions(videoId: number, visibility: VideoV
     });
 
     revalidateVideoLists()
-    revalidatePath(`/${videoId}`)
+    revalidatePath(ROUTES.video(video.publicId))
     return { message: 'Video permissions updated', video: updatedVideo };
 }
 

@@ -10,11 +10,16 @@ const state = vi.hoisted(() => ({
     session: null as null | { user: { id: string; email: string } },
     cookie: undefined as string | undefined,
     queueResumed: 0,
+    revalidated: [] as string[],
 }))
 
 vi.mock("next-auth", () => ({ getServerSession: async () => state.session }))
 vi.mock("@/lib/auth-options", () => ({ authOptions: {} }))
-vi.mock("next/cache", () => ({ revalidatePath: () => undefined }))
+vi.mock("next/cache", () => ({
+    revalidatePath: (path: string) => {
+        state.revalidated.push(path)
+    },
+}))
 vi.mock("next/headers", () => ({
     cookies: async () => ({
         get: (name: string) => (state.cookie ? { name, value: state.cookie } : undefined),
@@ -76,6 +81,7 @@ beforeEach(async () => {
     state.session = null
     state.cookie = undefined
     state.queueResumed = 0
+    state.revalidated = []
 })
 
 async function person(id: string, role: Role = Role.USER): Promise<Person> {
@@ -272,6 +278,8 @@ describe("editing and deleting videos", () => {
         signIn(owner)
         expect(await videos.updateVideoDetails(v.id, "x")).toEqual(failed("Title must be at least 2 characters"))
         expect(await videos.updateVideoDetails(v.id, " Better ", "  ")).toMatchObject({ video: { title: "Better", description: null } })
+        expect(state.revalidated).toContain(`/${v.publicId}`)
+        expect(state.revalidated).not.toContain(`/${v.id}`)
         expect(await videos.updateVideoPermissions(v.id, VideoVisibility.PRIVATE, [stranger.id, stranger.id])).toMatchObject({ video: { visibility: VideoVisibility.PRIVATE, allowedUsers: JSON.stringify([stranger.id]) } })
         expect(await videos.updateVideoPermissions(v.id, VideoVisibility.PUBLIC, [stranger.id])).toMatchObject({ video: { visibility: VideoVisibility.PUBLIC, allowedUsers: null } })
         expect(await videos.updateVideoPermissions(v.id, VideoVisibility.FOLDER)).toEqual(failed("Folder visibility needs the video to be in a folder"))
@@ -330,6 +338,8 @@ describe("editing and deleting videos", () => {
         signIn(member, owner.workspaceId)
         expect(await videos.deleteVideo(ownersVideo.id)).toEqual(failed("Permission denied"))
         expect(await videos.deleteVideo(membersVideo.id)).toEqual({ message: "Video deleted" })
+        expect(state.revalidated).toContain(`/${membersVideo.publicId}`)
+        expect(state.revalidated).not.toContain(`/${membersVideo.id}`)
         signIn(admin, owner.workspaceId)
         expect(await videos.deleteVideo(ownersVideo.id)).toEqual({ message: "Video deleted" })
         expect(await db.video.count()).toBe(0)
