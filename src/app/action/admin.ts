@@ -14,6 +14,7 @@ import { videoStorageMap } from "@/lib/storage-usage"
 import { accountProfileSchema } from "@/lib/schemas/account"
 import { zodError } from "@/lib/schemas/result"
 import { adminVideoSchema } from "@/lib/schemas/video"
+import { isPrismaError } from "@/lib/prisma-errors"
 import { visibilityError, VideoVisibility } from "@/lib/video-visibility"
 
 function ownerLabel(owner: { name: string | null; email: string | null } | null) {
@@ -313,15 +314,20 @@ export async function updateAdminVideo(videoId: number, title: string, descripti
     const invalid = visibilityError(parsed.data.visibility, video.folderID)
     if (invalid) return { error: invalid }
 
-    await db.video.update({
-        where: { id: videoId },
-        data: {
-            title: nextTitle,
-            description: nextDescription ? nextDescription : null,
-            visibility: parsed.data.visibility,
-            ...(parsed.data.visibility === VideoVisibility.PUBLIC ? { allowedUsers: null } : {}),
-        },
-    })
+    try {
+        await db.video.update({
+            where: { id: videoId },
+            data: {
+                title: nextTitle,
+                description: nextDescription ? nextDescription : null,
+                visibility: parsed.data.visibility,
+                ...(parsed.data.visibility === VideoVisibility.PUBLIC ? { allowedUsers: null } : {}),
+            },
+        })
+    } catch (error) {
+        if (isPrismaError(error, "P2025")) return { error: "Video not found" }
+        throw error
+    }
 
     revalidatePath(ROUTES.admin)
     revalidatePath(ROUTES.explore)
@@ -372,8 +378,13 @@ export async function deleteAdminVideo(videoId: number) {
     if (!video) return { error: "Video not found" }
     if (video.isProcessing) return { error: "Wait for this video to finish processing before deleting it" }
 
-    await db.videoVersion.deleteMany({ where: { videoId } })
-    await db.video.delete({ where: { id: videoId } })
+    try {
+        await db.videoVersion.deleteMany({ where: { videoId } })
+        await db.video.delete({ where: { id: videoId } })
+    } catch (error) {
+        if (isPrismaError(error, "P2025")) return { error: "Video not found" }
+        throw error
+    }
     await removeStoredVideo(video.path)
 
     revalidatePath(ROUTES.admin)

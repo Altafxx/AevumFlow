@@ -26,6 +26,7 @@ import { resumeVideoQueue } from "@/lib/video-queue";
 import { Permission, roleHasPermission } from "@/lib/permission-map";
 import { zodError } from "@/lib/schemas/result";
 import { ownerVideoSchema, uploadDetailsSchema, uploadFileSchema } from "@/lib/schemas/video";
+import { isPrismaError } from "@/lib/prisma-errors";
 import { allowedUsersFor, DEFAULT_VIDEO_VISIBILITY, visibilityError, visibleVideoWhere, VideoVisibility } from "@/lib/video-visibility";
 
 function failure(error: string) {
@@ -161,13 +162,19 @@ export async function updateVideoDetails(videoId: number, title: string, descrip
         return failure('Permission denied')
     }
 
-    const updated = await db.video.update({
-        where: { id: videoId },
-        data: {
-            title: trimmedTitle,
-            description: nextDescription,
-        },
-    })
+    let updated
+    try {
+        updated = await db.video.update({
+            where: { id: videoId },
+            data: {
+                title: trimmedTitle,
+                description: nextDescription,
+            },
+        })
+    } catch (error) {
+        if (isPrismaError(error, "P2025")) return failure("Video not found")
+        throw error
+    }
 
     revalidateVideoLists()
     revalidatePath(ROUTES.video(video.publicId))
@@ -184,8 +191,13 @@ export async function deleteVideo(videoId: number) {
         return failure('Wait for this video to finish processing before deleting it')
     }
 
-    await db.videoVersion.deleteMany({ where: { videoId } })
-    await db.video.delete({ where: { id: videoId } })
+    try {
+        await db.videoVersion.deleteMany({ where: { videoId } })
+        await db.video.delete({ where: { id: videoId } })
+    } catch (error) {
+        if (isPrismaError(error, "P2025")) return failure("Video not found")
+        throw error
+    }
     await removeStoredVideo(video.path)
 
     revalidateVideoLists()
@@ -211,10 +223,16 @@ export async function updateVideoPermissions(videoId: number, visibility: VideoV
     const invalid = visibilityError(visibility, video.folderID)
     if (invalid) return failure(invalid)
 
-    const updatedVideo = await db.video.update({
-        where: { id: videoId },
-        data: { visibility, allowedUsers: allowedUsersFor(visibility, allowedUsers) },
-    });
+    let updatedVideo
+    try {
+        updatedVideo = await db.video.update({
+            where: { id: videoId },
+            data: { visibility, allowedUsers: allowedUsersFor(visibility, allowedUsers) },
+        });
+    } catch (error) {
+        if (isPrismaError(error, "P2025")) return failure("Video not found")
+        throw error
+    }
 
     revalidateVideoLists()
     revalidatePath(ROUTES.video(video.publicId))
@@ -260,9 +278,9 @@ export async function uploadVideo(
 
     // Files live under <workspace-uuid>/<video-uuid>. A folder only groups videos for access,
     // so moving a video out of one never moves its files or changes its playback path.
-    const folderPath = workspaceId;
-    const storedFolder = join(process.cwd(), "data/vod", folderPath, fileName)
-    const jsonFolderPath = join(process.cwd(), "data/json", folderPath);
+    const storageDir = workspaceId;
+    const storedFolder = join(process.cwd(), "data/vod", storageDir, fileName)
+    const jsonFolderPath = join(process.cwd(), "data/json", storageDir);
 
     await mkdir(storedFolder, { recursive: true });
     await mkdir(jsonFolderPath, { recursive: true });
@@ -285,7 +303,7 @@ export async function uploadVideo(
         data: {
             title,
             filename: file.name,
-            path: `/video/${folderPath ? folderPath + '/' : ''}${fileName}.json/master.m3u8`,
+            path: `/video/${storageDir ? storageDir + '/' : ''}${fileName}.json/master.m3u8`,
             thumbnail: null,
             workspaceId,
             folderID: folder?.id,

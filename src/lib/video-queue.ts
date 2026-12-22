@@ -109,14 +109,14 @@ async function runOneJob(video: QueuedVideo) {
 function sourceFile(video: QueuedVideo) {
     const match = video.path.match(/^\/video\/(?:(.+)\/)?([^/]+)\.json\/master\.m3u8$/)
     if (!match) return null
-    const folderPath = match[1] ?? ""
+    const storageDir = match[1] ?? ""
     const fileName = match[2]
     const ext = path.extname(video.filename)
     return {
         videoId: video.id,
-        folderPath,
+        storageDir,
         fileName,
-        videopath: path.join(process.cwd(), "data", "vod", folderPath, fileName, `upload${ext}`),
+        videopath: path.join(process.cwd(), "data", "vod", storageDir, fileName, `upload${ext}`),
     }
 }
 

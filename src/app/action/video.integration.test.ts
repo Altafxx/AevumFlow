@@ -456,6 +456,19 @@ describe("public API", () => {
         }
     })
 
+    it("returns a structured 500 JSON error when a route handler throws", async () => {
+        const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined)
+        const findSpy = vi.spyOn(db.video, "findMany").mockRejectedValueOnce(new Error("boom"))
+        try {
+            const response = await get("/api/videos")
+            expect(response.status).toBe(500)
+            expect(await response.json()).toEqual({ error: "Internal server error" })
+        } finally {
+            findSpy.mockRestore()
+            errorSpy.mockRestore()
+        }
+    })
+
     it("revalidates only for the app's own calls", async () => {
         const { INTERNAL_TOKEN_HEADER, internalRequestToken } = await import("@/lib/internal-request")
         const call = (headers: Record<string, string> = {}, path = "/home") =>

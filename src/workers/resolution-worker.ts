@@ -8,7 +8,7 @@ export type VideoJob = {
     fileName: string
     videopath: string
     videoId: number
-    folderPath: string
+    storageDir: string
 }
 
 interface Resolution {
@@ -97,8 +97,8 @@ const getOriginalResolutionName = (height: number): string => {
     return resolution.name;
 };
 
-const updateJsonManifest = async (fileName: string, folderPath: string, resolutions: Resolution[]): Promise<void> => {
-    const jsonPath = join(process.cwd(), '/data/json/', folderPath, `${fileName}.json`);
+const updateJsonManifest = async (fileName: string, storageDir: string, resolutions: Resolution[]): Promise<void> => {
+    const jsonPath = join(process.cwd(), '/data/json/', storageDir, `${fileName}.json`);
     const ext = '.mp4';
 
     // Create manifest with each resolution in its own sequence
@@ -106,7 +106,7 @@ const updateJsonManifest = async (fileName: string, folderPath: string, resoluti
         sequences: resolutions.map(resolution => ({
             clips: [{
                 type: 'source',
-                path: `/etc/nginx/vod/${folderPath ? folderPath + '/' : ''}${fileName}/${resolution.name}${ext}`
+                path: `/etc/nginx/vod/${storageDir ? storageDir + '/' : ''}${fileName}/${resolution.name}${ext}`
             }]
         }))
     };
@@ -135,7 +135,7 @@ export async function processVideoResolutions(data: VideoJob, onProgress?: (stag
         onProgress?.(originalResolutionName);
 
         // Create paths with folder structure
-        const vodFolderPath = join(process.cwd(), "data/vod", data.folderPath);
+        const vodFolderPath = join(process.cwd(), "data/vod", data.storageDir);
 
         await mkdir(join(vodFolderPath, data.fileName), { recursive: true });
 
@@ -170,7 +170,7 @@ export async function processVideoResolutions(data: VideoJob, onProgress?: (stag
                 data: {
                     videoId: data.videoId,
                     resolution: resolution.name,
-                    path: `/${data.folderPath ? data.folderPath + '/' : ''}${data.fileName}/${resolution.name}.mp4`
+                    path: `/${data.storageDir ? data.storageDir + '/' : ''}${data.fileName}/${resolution.name}.mp4`
                 }
             });
         }
@@ -180,7 +180,7 @@ export async function processVideoResolutions(data: VideoJob, onProgress?: (stag
             data: {
                 videoId: data.videoId,
                 resolution: originalResolutionName,
-                path: `/${data.folderPath ? data.folderPath + '/' : ''}${data.fileName}/raw.mp4`
+                path: `/${data.storageDir ? data.storageDir + '/' : ''}${data.fileName}/raw.mp4`
             }
         });
 
@@ -195,7 +195,7 @@ export async function processVideoResolutions(data: VideoJob, onProgress?: (stag
         }
 
         // Update JSON manifest
-        await updateJsonManifest(data.fileName, data.folderPath, [
+        await updateJsonManifest(data.fileName, data.storageDir, [
             {
                 width: videoStream.width || 0,
                 height: originalHeight,
