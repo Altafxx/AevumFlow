@@ -20,6 +20,7 @@ import {
     getWorkspaceContext,
     isFolderMember,
     watchViewerFor,
+    workspaceRoleFor,
 } from "@/lib/workspace";
 import { resumeVideoQueue } from "@/lib/video-queue";
 import { Permission, roleHasPermission } from "@/lib/permission-map";
@@ -71,8 +72,8 @@ export async function fetchWorkspaceHome() {
         }),
         db.folder.findMany({
             where: folderListWhere(workspaceId, actorId, context.current.role),
-            orderBy: { name: 'asc' },
-            select: { id: true, name: true, members: { where: { userId: actorId }, select: { userId: true } } },
+            orderBy: { updatedAt: 'desc' },
+            select: { id: true, publicId: true, name: true, members: { where: { userId: actorId }, select: { userId: true } } },
         }),
     ])
 
@@ -84,10 +85,47 @@ export async function fetchWorkspaceHome() {
         videos: videos.filter((video) => video.folderID == null || !openFolderIds.has(video.folderID)),
         folders: folders.map((folder) => ({
             id: folder.id,
+            publicId: folder.publicId,
             name: folder.name,
             locked: !openFolderIds.has(folder.id),
             videos: openFolderIds.has(folder.id) ? videos.filter((video) => video.folderID === folder.id) : [],
         })),
+    }
+}
+
+/**
+ * A single folder and the videos inside it that the signed-in member can watch.
+ * Only members of the folder can open it (even the workspace owner cannot open a locked folder).
+ */
+export async function fetchFolderPage(publicId: string) {
+    const actor = await getActor()
+    if (!actor.id || !roleHasPermission(actor.role, Permission.VIDEO_READ)) return null
+
+    const folder = await db.folder.findUnique({
+        where: { publicId },
+        select: {
+            id: true,
+            publicId: true,
+            name: true,
+            workspaceId: true,
+            members: { where: { userId: actor.id }, select: { userId: true } },
+        },
+    })
+    if (!folder || folder.members.length === 0) return null
+
+    const [viewer, role] = await Promise.all([
+        watchViewerFor(actor),
+        workspaceRoleFor(actor.id, folder.workspaceId),
+    ])
+    const videos = await db.video.findMany({
+        where: { AND: [{ folderID: folder.id }, visibleVideoWhere(viewer)] },
+        orderBy: { createdAt: 'desc' },
+    })
+
+    return {
+        folder: { id: folder.id, publicId: folder.publicId, name: folder.name },
+        canUpload: canCreateInWorkspace(actor, role, Permission.VIDEO_CREATE),
+        videos,
     }
 }
 

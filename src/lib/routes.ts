@@ -24,6 +24,7 @@ export const ROUTES = {
     setup: "/setup",
 
     video: (publicId: string) => `/${publicId}`,
+    folder: (publicId: string) => `/folders/${publicId}`,
     invite: (token: string) => `/invite/${token}`,
     preview: (publicId: string, kind: "thumbnail" | "gif" | "video", version?: string) => {
         const base = `/previews/${publicId}?kind=${kind}`

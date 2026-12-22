@@ -201,13 +201,18 @@ describe("workspace home", () => {
 
         signIn(owner)
         const home = await videos.fetchWorkspaceHome()
-        expect(home!.folders).toEqual([{ id: adminsFolder.id, name: "admins", locked: true, videos: [] }])
+        expect(home!.folders).toEqual([{ id: adminsFolder.id, publicId: adminsFolder.publicId, name: "admins", locked: true, videos: [] }])
         expect(home!.videos).toEqual([])
+        expect(await videos.fetchFolderPage(adminsFolder.publicId)).toBeNull()
 
         signIn(admin, owner.workspaceId)
         expect((await videos.fetchWorkspaceHome())!.folders).toEqual([
             expect.objectContaining({ name: "admins", locked: false }),
         ])
+        expect(await videos.fetchFolderPage(adminsFolder.publicId)).toMatchObject({
+            folder: { id: adminsFolder.id, publicId: adminsFolder.publicId, name: "admins" },
+            videos: [expect.objectContaining({ title: "admins-folder-video" })],
+        })
     })
 
     it("returns home statuses only for videos the viewer can see", async () => {

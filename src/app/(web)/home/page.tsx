@@ -3,7 +3,7 @@ import { fetchWorkspaceHome } from "@/app/action/video"
 import { Button } from "@/components/ui/button"
 import { VideoGrid } from "@/components/video-grid"
 import { getSiteSettings } from "@/lib/site-settings"
-import { FolderClosed, Lock, Upload } from "lucide-react"
+import { ArrowRight, FolderClosed, Lock, Upload } from "lucide-react"
 import Link from "next/link"
 import { redirect } from "next/navigation"
 
@@ -14,6 +14,7 @@ export default async function HomePage() {
     if (!home) redirect(ROUTES.explore)
 
     const openFolders = home.folders.filter((folder) => !folder.locked)
+    const recentFolders = openFolders.slice(0, 3)
     const lockedFolders = home.folders.filter((folder) => folder.locked)
     const nothingYet = home.videos.length === 0 && openFolders.every((folder) => folder.videos.length === 0)
 
@@ -35,6 +36,42 @@ export default async function HomePage() {
                     )}
                 </div>
 
+                <section className="space-y-4" aria-labelledby="recent-folders">
+                    <div className="flex items-center justify-between gap-4">
+                        <h2 id="recent-folders" className="text-xl font-semibold">Recent folders</h2>
+                        <Button variant="outline" size="sm" asChild>
+                            <Link href={ROUTES.folders} className="flex items-center gap-1.5">
+                                All folders
+                                <ArrowRight size={15} />
+                            </Link>
+                        </Button>
+                    </div>
+                    {recentFolders.length > 0 ? (
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                            {recentFolders.map((folder) => (
+                                <Link
+                                    key={folder.id}
+                                    href={ROUTES.folder(folder.publicId)}
+                                    className="group flex items-center justify-between gap-3 rounded-lg border bg-card/50 p-4 transition-colors hover:border-primary/50 hover:bg-card"
+                                >
+                                    <div className="flex min-w-0 items-center gap-3">
+                                        <FolderClosed size={20} className="shrink-0 text-primary" />
+                                        <div className="min-w-0">
+                                            <p className="truncate font-medium group-hover:text-primary">{folder.name}</p>
+                                            <p className="text-xs text-muted-foreground">
+                                                {folder.videos.length} {folder.videos.length === 1 ? "video" : "videos"}
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <ArrowRight size={16} className="shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
+                                </Link>
+                            ))}
+                        </div>
+                    ) : (
+                        <p className="text-sm text-muted-foreground">No folders yet.</p>
+                    )}
+                </section>
+
                 <section className="space-y-4" aria-labelledby="workspace-videos">
                     <h2 id="workspace-videos" className="text-xl font-semibold">Workspace</h2>
                     <VideoGrid
@@ -52,10 +89,21 @@ export default async function HomePage() {
 
                 {openFolders.map((folder) => (
                     <section key={folder.id} className="space-y-4" aria-labelledby={`folder-${folder.id}`}>
-                        <h2 id={`folder-${folder.id}`} className="flex items-center gap-2 text-xl font-semibold">
-                            <FolderClosed size={20} className="text-primary" />
-                            {folder.name}
-                        </h2>
+                        <div className="flex items-center justify-between gap-4">
+                            <h2 id={`folder-${folder.id}`} className="flex items-center gap-2 text-xl font-semibold">
+                                <FolderClosed size={20} className="text-primary" />
+                                <Link href={ROUTES.folder(folder.publicId)} className="hover:text-primary">
+                                    {folder.name}
+                                </Link>
+                            </h2>
+                            <Link
+                                href={ROUTES.folder(folder.publicId)}
+                                className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+                            >
+                                Open folder
+                                <ArrowRight size={14} />
+                            </Link>
+                        </div>
                         <VideoGrid
                             videos={folder.videos}
                             hoverPreview={settings.homeHoverPreview}
