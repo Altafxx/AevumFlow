@@ -1,5 +1,6 @@
 import { WorkspaceRole } from "@/lib/workspace-roles"
 import { Role } from "@/lib/permission-map"
+import { ROUTES } from "@/lib/routes"
 import { existsSync } from "node:fs"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
@@ -232,6 +233,7 @@ describe("folder members", () => {
 
         signIn(creator, ws)
         expect(await folders.removeFolderMember(folder.id, teammate.id)).toEqual({ ok: true })
+        expect(state.revalidated).toContain(ROUTES.folder(folder.publicId))
         expect(await db.folderMember.count({ where: { folderId: folder.id } })).toBe(1)
     })
 
@@ -294,7 +296,7 @@ describe("deleting and editing folders", () => {
         expect(await folders.deleteFolder(folder.id)).toMatchObject({ message: expect.stringContaining("now private") })
         expect(await db.video.findUniqueOrThrow({ where: { id: folderOnly.id } })).toMatchObject({ folderID: null, visibility: VideoVisibility.PRIVATE })
         expect(await db.video.findUniqueOrThrow({ where: { id: pub.id } })).toMatchObject({ folderID: null, visibility: VideoVisibility.PUBLIC })
-        expect(state.revalidated).toEqual(expect.arrayContaining([`/${folderOnly.publicId}`, `/${pub.publicId}`]))
+        expect(state.revalidated).toEqual(expect.arrayContaining([ROUTES.video(folderOnly.publicId), ROUTES.video(pub.publicId)]))
         expect(state.revalidated).not.toContain(`/${folderOnly.id}`)
     })
 

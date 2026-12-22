@@ -1,4 +1,6 @@
 "use client";
+import Link from "next/link";
+import { ROUTES } from "@/lib/routes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -298,7 +300,13 @@ export default function Folders() {
                                                 : <FolderIcon className="h-5 w-5 text-primary" />}
                                         </div>
                                         <div className="min-w-0">
-                                            <h3 className="font-medium truncate">{folder.name}</h3>
+                                            {folder.locked ? (
+                                                <h3 className="font-medium truncate">{folder.name}</h3>
+                                            ) : (
+                                                <Link href={ROUTES.folder(folder.publicId)} className="block font-medium truncate hover:text-primary">
+                                                    {folder.name}
+                                                </Link>
+                                            )}
                                             <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                                                 {folder.locked ? (
                                                     <span>You are not a member</span>

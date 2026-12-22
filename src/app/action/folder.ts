@@ -23,6 +23,7 @@ function failure(error: string) {
 
 function toFolderRecord(folder: {
     id: number
+    publicId: string
     name: string
     path: string
     ownerId: string | null
@@ -30,6 +31,7 @@ function toFolderRecord(folder: {
 }) {
     return {
         id: folder.id,
+        publicId: folder.publicId,
         name: folder.name,
         path: folder.path,
         ownerId: folder.ownerId,
@@ -37,7 +39,7 @@ function toFolderRecord(folder: {
     }
 }
 
-const folderFields = { id: true, name: true, path: true, ownerId: true, createdAt: true } as const
+const folderFields = { id: true, publicId: true, name: true, path: true, ownerId: true, createdAt: true } as const
 
 /** Folders in the current workspace that the signed-in user is a member of. */
 export async function fetchFolders() {
