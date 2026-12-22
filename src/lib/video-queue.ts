@@ -5,6 +5,7 @@ import {
 import { db } from "@/lib/db-client"
 import { INTERNAL_TOKEN_HEADER, internalRequestToken } from "@/lib/internal-request"
 import { ROUTES } from "@/lib/routes"
+import { getValkeyClient, isValkeyEnabled } from "@/lib/valkey"
 import type { VideoJob } from "@/workers/resolution-worker"
 import { rm } from "fs/promises"
 import path from "path"
@@ -27,9 +28,19 @@ export type ClaimedJob = {
     }
 }
 
+const KEY_PREFIX = "aevumflow"
+const queueKey = (type: ProcessingJobType) => `${KEY_PREFIX}:queue:${type}`
+const processingKey = (type: ProcessingJobType) => `${KEY_PREFIX}:processing:${type}`
+const ACTIVE_STAGES_KEY = `${KEY_PREFIX}:active`
+
+export function queueBackendName(): "valkey" | "sqlite" {
+    return isValkeyEnabled() ? "valkey" : "sqlite"
+}
+
 export async function enqueueVideoJobs(videoId: number) {
+    const valkey = getValkeyClient()
     for (const type of [ProcessingJobType.THUMBNAIL, ProcessingJobType.ENCODE]) {
-        await db.processingJob.upsert({
+        const job = await db.processingJob.upsert({
             where: { videoId_type: { videoId, type } },
             create: { videoId, type, status: ProcessingJobStatus.PENDING },
             update: {
@@ -39,19 +50,111 @@ export async function enqueueVideoJobs(videoId: number) {
                 startedAt: null,
                 completedAt: null,
             },
+            select: { id: true },
         })
+        if (valkey) {
+            await valkey.rpush(queueKey(type), String(job.id))
+        }
     }
 }
 
 export async function resetStaleRunningJobs(type: ProcessingJobType) {
+    const valkey = getValkeyClient()
+    let requeued = 0
+
+    if (valkey) {
+        // Move any interrupted jobs from processing list back to the front of the queue.
+        for (;;) {
+            const moved = await valkey.lmove(processingKey(type), queueKey(type), "RIGHT", "LEFT")
+            if (!moved) break
+            await valkey.hdel(ACTIVE_STAGES_KEY, moved)
+            requeued += 1
+        }
+    }
+
     const result = await db.processingJob.updateMany({
         where: { type, status: ProcessingJobStatus.RUNNING },
         data: { status: ProcessingJobStatus.PENDING, stage: null },
     })
-    return result.count
+
+    if (valkey) {
+        // Ensure any PENDING DB jobs (e.g. from before Valkey was enabled) are in the Valkey queue.
+        const pending = await db.processingJob.findMany({
+            where: { type, status: ProcessingJobStatus.PENDING },
+            orderBy: { createdAt: "asc" },
+            select: { id: true },
+        })
+        if (pending.length > 0) {
+            const existing = new Set(await valkey.lrange(queueKey(type), 0, -1))
+            for (const item of pending) {
+                if (!existing.has(String(item.id))) {
+                    await valkey.rpush(queueKey(type), String(item.id))
+                }
+            }
+        }
+    }
+
+    return Math.max(requeued, result.count)
 }
 
 export async function claimNextJob(type: ProcessingJobType): Promise<ClaimedJob | null> {
+    const valkey = getValkeyClient()
+    if (valkey) {
+        for (;;) {
+            const rawId = await valkey.lmove(queueKey(type), processingKey(type), "LEFT", "RIGHT")
+            if (!rawId) return null
+            const jobId = Number(rawId)
+            if (!Number.isInteger(jobId)) {
+                await valkey.lrem(processingKey(type), 1, rawId)
+                continue
+            }
+
+            const candidate = await db.processingJob.findUnique({
+                where: { id: jobId },
+                select: {
+                    id: true,
+                    videoId: true,
+                    type: true,
+                    status: true,
+                    video: { select: { id: true, publicId: true, path: true, filename: true } },
+                },
+            })
+
+            if (!candidate || candidate.type !== type || candidate.status !== ProcessingJobStatus.PENDING) {
+                await valkey.lrem(processingKey(type), 1, rawId)
+                continue
+            }
+
+            const claimed = await db.processingJob.updateMany({
+                where: { id: candidate.id, status: ProcessingJobStatus.PENDING },
+                data: {
+                    status: ProcessingJobStatus.RUNNING,
+                    stage: null,
+                    error: null,
+                    attempts: { increment: 1 },
+                    startedAt: new Date(),
+                    completedAt: null,
+                },
+            })
+
+            if (claimed.count === 1) {
+                await valkey.hset(
+                    ACTIVE_STAGES_KEY,
+                    String(candidate.id),
+                    JSON.stringify({ videoId: candidate.videoId, type: candidate.type, stage: null }),
+                )
+                return {
+                    id: candidate.id,
+                    videoId: candidate.videoId,
+                    type: candidate.type,
+                    video: candidate.video,
+                }
+            }
+
+            await valkey.lrem(processingKey(type), 1, rawId)
+        }
+    }
+
     for (;;) {
         const candidate = await db.processingJob.findFirst({
             where: { type, status: ProcessingJobStatus.PENDING },
@@ -80,7 +183,15 @@ export async function claimNextJob(type: ProcessingJobType): Promise<ClaimedJob 
     }
 }
 
-export async function updateJobStage(jobId: number, stage: string) {
+export async function updateJobStage(jobId: number, stage: string, meta?: { videoId: number; type: ProcessingJobType }) {
+    const valkey = getValkeyClient()
+    if (valkey && meta) {
+        await valkey.hset(
+            ACTIVE_STAGES_KEY,
+            String(jobId),
+            JSON.stringify({ videoId: meta.videoId, type: meta.type, stage }),
+        )
+    }
     await db.processingJob.updateMany({
         where: { id: jobId, status: ProcessingJobStatus.RUNNING },
         data: { stage },
@@ -92,6 +203,14 @@ export async function completeJob(
     status: typeof ProcessingJobStatus.COMPLETED | typeof ProcessingJobStatus.FAILED,
     error?: string,
 ) {
+    const valkey = getValkeyClient()
+    if (valkey) {
+        await Promise.all([
+            valkey.lrem(processingKey(job.type), 1, String(job.id)),
+            valkey.hdel(ACTIVE_STAGES_KEY, String(job.id)),
+        ])
+    }
+
     await db.processingJob.update({
         where: { id: job.id },
         data: {
@@ -137,11 +256,36 @@ export async function completeJob(
 }
 
 export async function readVideoQueueActivity() {
-    const runningJobs = await db.processingJob.findMany({
-        where: { status: ProcessingJobStatus.RUNNING },
-        orderBy: { startedAt: "asc" },
-        select: { videoId: true, type: true, stage: true },
-    })
+    const valkey = getValkeyClient()
+    let runningJobs: { videoId: number; type: ProcessingJobType; stage: string | null }[] = []
+
+    if (valkey) {
+        try {
+            const entries = await valkey.hvals(ACTIVE_STAGES_KEY)
+            runningJobs = entries
+                .map((raw) => {
+                    try {
+                        return JSON.parse(raw) as { videoId: number; type: ProcessingJobType; stage: string | null }
+                    } catch {
+                        return null
+                    }
+                })
+                .filter((item): item is { videoId: number; type: ProcessingJobType; stage: string | null } => item !== null)
+        } catch (error) {
+            console.error("[valkey] Failed to read active stages, falling back to DB:", error)
+            runningJobs = await db.processingJob.findMany({
+                where: { status: ProcessingJobStatus.RUNNING },
+                orderBy: { startedAt: "asc" },
+                select: { videoId: true, type: true, stage: true },
+            })
+        }
+    } else {
+        runningJobs = await db.processingJob.findMany({
+            where: { status: ProcessingJobStatus.RUNNING },
+            orderBy: { startedAt: "asc" },
+            select: { videoId: true, type: true, stage: true },
+        })
+    }
 
     const activeByVideoId = new Map<number, string | null>()
     for (const job of runningJobs) {

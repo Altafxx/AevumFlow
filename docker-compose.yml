@@ -69,6 +69,8 @@ services:
         - LOCALHOST=${LOCALHOST:-false}
         - ENCODE_WORKER_CONCURRENCY=${ENCODE_WORKER_CONCURRENCY:-1}
         - THUMBNAIL_WORKER_CONCURRENCY=${THUMBNAIL_WORKER_CONCURRENCY:-1}
+        - QUEUE_BACKEND=${QUEUE_BACKEND:-valkey}
+        - VALKEY_URL=${VALKEY_URL:-redis://valkey:6379}
       volumes:
         - ./data/json:/app/data/json
         - ./data/vod:/app/data/vod
@@ -99,6 +101,8 @@ services:
         - WORKER_POLL_MS=${WORKER_POLL_MS:-2000}
         - ENCODE_WORKER_CONCURRENCY=${ENCODE_WORKER_CONCURRENCY:-1}
         - THUMBNAIL_WORKER_CONCURRENCY=${THUMBNAIL_WORKER_CONCURRENCY:-1}
+        - QUEUE_BACKEND=${QUEUE_BACKEND:-valkey}
+        - VALKEY_URL=${VALKEY_URL:-redis://valkey:6379}
       volumes:
         - ./data/json:/app/data/json
         - ./data/vod:/app/data/vod
@@ -123,6 +127,8 @@ services:
         - WORKER_POLL_MS=${WORKER_POLL_MS:-2000}
         - ENCODE_WORKER_CONCURRENCY=${ENCODE_WORKER_CONCURRENCY:-1}
         - THUMBNAIL_WORKER_CONCURRENCY=${THUMBNAIL_WORKER_CONCURRENCY:-1}
+        - QUEUE_BACKEND=${QUEUE_BACKEND:-valkey}
+        - VALKEY_URL=${VALKEY_URL:-redis://valkey:6379}
         - MINIO_ENDPOINT=${MINIO_ENDPOINT:-minio}
         - MINIO_PORT=${MINIO_PORT:-9000}
         - MINIO_ACCESS_KEY=${MINIO_ACCESS_KEY:-root}
@@ -140,9 +146,28 @@ services:
       depends_on:
         app:
           condition: service_started
+        valkey:
+          condition: service_started
+          required: false
         minio:
           condition: service_started
           required: false
+
+    valkey:
+      image: valkey/valkey:8-alpine
+      command: valkey-server --appendonly yes
+      ports:
+        - "${VALKEY_BIND_HOST:-127.0.0.1}:6379:6379"
+      volumes:
+        - ./data/valkey:/data
+      healthcheck:
+        test: ["CMD", "valkey-cli", "ping"]
+        interval: 15s
+        timeout: 5s
+        retries: 3
+      restart: unless-stopped
+      networks:
+        - aevumflow
 
     minio:
       # RELEASE.2026-12-16T00-00-00Z

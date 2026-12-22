@@ -2,11 +2,13 @@ import "dotenv/config"
 import { access } from "fs/promises"
 import { db } from "@/lib/db-client"
 import { getSiteSettings } from "@/lib/site-settings"
+import { closeValkey } from "@/lib/valkey"
 import {
     claimNextJob,
     completeJob,
     ProcessingJobStatus,
     ProcessingJobType,
+    queueBackendName,
     resetStaleRunningJobs,
     sourceFileForVideo,
     updateJobStage,
@@ -47,7 +49,7 @@ async function runJob(job: ClaimedJob) {
         if (lastStage === stage) return
         lastStage = stage
         console.log(`[${job.type}] Video ${job.videoId}: ${stage}`)
-        void updateJobStage(job.id, stage).catch((error) => {
+        void updateJobStage(job.id, stage, { videoId: job.videoId, type: job.type }).catch((error) => {
             console.error(`[${job.type}] Failed to update stage for video ${job.videoId}:`, error)
         })
     }
@@ -95,7 +97,7 @@ export async function startWorker(type: ProcessingJobType) {
     const pollMs = pollIntervalMs()
     const activeJobs = new Set<Promise<void>>()
     let lastConcurrency = await desiredConcurrency(type)
-    console.log(`[${type}] Worker ready (poll=${pollMs}ms, concurrency=${lastConcurrency})`)
+    console.log(`[${type}] Worker ready (backend=${queueBackendName()}, poll=${pollMs}ms, concurrency=${lastConcurrency})`)
 
     while (!stopping) {
         try {
@@ -124,6 +126,7 @@ export async function startWorker(type: ProcessingJobType) {
         await Promise.allSettled(activeJobs)
     }
 
+    await closeValkey()
     await db.$disconnect()
     console.log(`[${type}] Worker stopped`)
 }
