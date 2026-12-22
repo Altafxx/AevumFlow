@@ -8,6 +8,7 @@ import { removeStoredVideo } from "@/lib/folder-release"
 import { minioClient } from "@/lib/minio-client"
 import { thumbnailBucket } from "@/lib/thumbnail-storage"
 import { roleHasPermission, Permission } from "@/lib/permission-map"
+import { FolderVisibility } from "@/lib/folder-visibility"
 import type { VisibilityViewer } from "@/lib/video-visibility"
 import { workspaceRoleHas, WorkspaceRole } from "@/lib/workspace-roles"
 
@@ -92,10 +93,35 @@ export async function memberWorkspaceIds(userId: string | null) {
     return memberships.map((membership) => membership.workspaceId)
 }
 
+export function accessibleFolderWhere(userId: string): Prisma.FolderWhereInput {
+    return {
+        OR: [
+            { visibility: FolderVisibility.WORKSPACE },
+            { visibility: FolderVisibility.PRIVATE, ownerId: userId },
+            { visibility: FolderVisibility.INVITATION, members: { some: { userId } } },
+        ],
+    }
+}
+
+export function canAccessFolder(
+    userId: string,
+    folder: { visibility: FolderVisibility; ownerId: string | null; members: readonly { userId: string }[] },
+) {
+    if (folder.visibility === FolderVisibility.WORKSPACE) return true
+    if (folder.visibility === FolderVisibility.PRIVATE) return folder.ownerId === userId
+    return folder.members.some((member) => member.userId === userId)
+}
+
 export async function memberFolderIds(userId: string | null) {
     if (!userId) return []
-    const memberships = await db.folderMember.findMany({ where: { userId }, select: { folderId: true } })
-    return memberships.map((membership) => membership.folderId)
+    const folders = await db.folder.findMany({
+        where: {
+            workspace: { members: { some: { userId } } },
+            ...accessibleFolderWhere(userId),
+        },
+        select: { id: true },
+    })
+    return folders.map((folder) => folder.id)
 }
 
 /** Everything `canWatchVideo` and `visibleVideoWhere` need to know about the actor. */
@@ -106,11 +132,15 @@ export async function watchViewerFor(actor: Actor): Promise<VisibilityViewer> {
 
 export async function isFolderMember(userId: string | null, folderId: number) {
     if (!userId) return false
-    const membership = await db.folderMember.findUnique({
-        where: { folderId_userId: { folderId, userId } },
-        select: { userId: true },
+    const folder = await db.folder.findFirst({
+        where: {
+            id: folderId,
+            workspace: { members: { some: { userId } } },
+            ...accessibleFolderWhere(userId),
+        },
+        select: { id: true },
     })
-    return membership != null
+    return folder != null
 }
 
 /** Removes a workspace membership along with the person's memberships of that workspace's folders. */
@@ -124,7 +154,7 @@ export async function leaveWorkspaceRows(workspaceId: string, userId: string) {
 /** Members open a folder. The workspace Owner also sees it in lists, locked. Nobody else sees it. */
 export function folderListWhere(workspaceId: string, userId: string, role: WorkspaceRole | null): Prisma.FolderWhereInput {
     if (role === WorkspaceRole.OWNER) return { workspaceId }
-    return { workspaceId, members: { some: { userId } } }
+    return { workspaceId, ...accessibleFolderWhere(userId) }
 }
 
 /** The folder creator and the workspace Owner can delete a folder. Its videos move to the workspace root. */

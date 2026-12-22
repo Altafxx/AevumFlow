@@ -144,7 +144,14 @@ export default function Upload() {
             }
 
             await toast.promise(
-                uploadVideo(title, video[0], description, folder || undefined, visibility, allowedUsers).then((result) => {
+                uploadVideo(
+                    title,
+                    video[0],
+                    description,
+                    folder || undefined,
+                    visibility,
+                    visibility === VideoVisibility.PRIVATE ? allowedUsers : [],
+                ).then((result) => {
                     if ("error" in result) throw new Error(result.error)
                     return router.refresh()
                 }),
@@ -399,7 +406,7 @@ export default function Upload() {
                                         />
                                     </div>
 
-                                    {visibility !== VideoVisibility.PUBLIC && (
+                                    {visibility === VideoVisibility.PRIVATE && (
                                         <div className="space-y-4">
                                             <Label>Also allow these user IDs</Label>
                                             <div className="flex gap-2">

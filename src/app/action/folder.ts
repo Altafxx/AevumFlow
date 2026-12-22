@@ -5,9 +5,12 @@ import { revalidatePath } from "next/cache";
 import { randomUUID } from "crypto";
 import { getActor } from "@/lib/access";
 import { deleteFolderAndReleaseVideos } from "@/lib/folder-release";
+import { DEFAULT_FOLDER_VISIBILITY, FolderVisibility, isFolderVisibility } from "@/lib/folder-visibility";
 import { Permission, roleHasPermission } from "@/lib/permission-map";
 import { visibleVideoWhere } from "@/lib/video-visibility";
 import {
+    accessibleFolderWhere,
+    canAccessFolder,
     canCreateInWorkspace,
     canDeleteFolder,
     folderListWhere,
@@ -26,6 +29,7 @@ function toFolderRecord(folder: {
     publicId: string
     name: string
     path: string
+    visibility: FolderVisibility
     ownerId: string | null
     createdAt: Date
 }) {
@@ -34,14 +38,15 @@ function toFolderRecord(folder: {
         publicId: folder.publicId,
         name: folder.name,
         path: folder.path,
+        visibility: folder.visibility,
         ownerId: folder.ownerId,
         createdAt: folder.createdAt.toISOString(),
     }
 }
 
-const folderFields = { id: true, publicId: true, name: true, path: true, ownerId: true, createdAt: true } as const
+const folderFields = { id: true, publicId: true, name: true, path: true, visibility: true, ownerId: true, createdAt: true } as const
 
-/** Folders in the current workspace that the signed-in user is a member of. */
+/** Folders in the current workspace that the signed-in user can access. */
 export async function fetchFolders() {
     const actor = await getActor()
     if (!actor.id || !roleHasPermission(actor.role, Permission.FOLDER_READ)) return []
@@ -49,16 +54,17 @@ export async function fetchFolders() {
     if (!context) return []
 
     const folders = await db.folder.findMany({
-        where: { workspaceId: context.current.id, members: { some: { userId: actor.id } } },
+        where: { workspaceId: context.current.id, ...accessibleFolderWhere(actor.id) },
         orderBy: { createdAt: "desc" },
         select: folderFields,
     })
     return folders.map(toFolderRecord)
 }
 
-export async function createFolder(name: string) {
+export async function createFolder(name: string, visibility: FolderVisibility = DEFAULT_FOLDER_VISIBILITY) {
     const trimmed = name.trim()
     if (!trimmed) return failure("Enter a folder name")
+    if (!isFolderVisibility(visibility)) return failure("Choose a valid privacy setting")
 
     const actor = await getActor()
     const context = await getWorkspaceContext(actor)
@@ -76,6 +82,7 @@ export async function createFolder(name: string) {
         data: {
             name: trimmed,
             path,
+            visibility,
             workspaceId,
             ownerId: actor.id,
             members: { create: { userId: actor.id } },
@@ -86,6 +93,34 @@ export async function createFolder(name: string) {
     revalidatePath(ROUTES.folders)
     revalidatePath(ROUTES.home)
     return { message: "Folder created", folder: toFolderRecord(folder) }
+}
+
+export async function updateFolderVisibility(folderId: number, visibility: FolderVisibility) {
+    if (!isFolderVisibility(visibility)) return failure("Choose a valid privacy setting")
+
+    const actor = await getActor()
+    if (!actor.id) return failure("Sign in to update folder privacy")
+
+    const folder = await db.folder.findUnique({
+        where: { id: folderId },
+        select: { id: true, publicId: true, ownerId: true, workspaceId: true },
+    })
+    if (!folder) return failure("Folder not found")
+    const role = await workspaceRoleFor(actor.id, folder.workspaceId)
+    if (!role || folder.ownerId !== actor.id) {
+        return failure("Only the folder creator can change its privacy")
+    }
+
+    await db.folder.update({
+        where: { id: folderId },
+        data: { visibility },
+    })
+
+    revalidatePath(ROUTES.folders)
+    revalidatePath(ROUTES.folder(folder.publicId))
+    revalidatePath(ROUTES.home)
+    revalidatePath(ROUTES.upload)
+    return { ok: true as const, visibility }
 }
 
 export async function deleteFolder(id: number) {
@@ -140,7 +175,7 @@ export async function fetchFoldersWithStats() {
         watchViewerFor(actor),
     ])
 
-    const videoCounts = await Promise.all(folders.map((folder) => folder.members.length > 0
+    const videoCounts = await Promise.all(folders.map((folder) => canAccessFolder(actorId, folder)
         ? db.video.count({ where: { AND: [{ folderID: folder.id }, visibleVideoWhere(viewer)] } })
         : Promise.resolve(0)))
 
@@ -149,7 +184,7 @@ export async function fetchFoldersWithStats() {
         canCreate: canCreateInWorkspace(actor, role, Permission.FOLDER_CREATE),
         folders: folders.map((folder, index) => ({
             ...toFolderRecord(folder),
-            locked: folder.members.length === 0,
+            locked: !canAccessFolder(actorId, folder),
             isCreator: folder.ownerId === actorId,
             memberCount: folder._count.members,
             videoCount: videoCounts[index],
@@ -163,7 +198,7 @@ async function folderForMembers(folderId: number) {
     if (!actor.id) return { error: "Sign in to manage folder members" }
     const folder = await db.folder.findUnique({
         where: { id: folderId },
-        select: { id: true, publicId: true, ownerId: true, workspaceId: true },
+        select: { id: true, publicId: true, ownerId: true, workspaceId: true, visibility: true },
     })
     if (!folder || !(await isFolderMember(actor.id, folder.id))) return { error: "Folder not found" }
     const isCreator = folder.ownerId === actor.id && (await workspaceRoleFor(actor.id, folder.workspaceId)) != null
@@ -201,6 +236,9 @@ export async function addFolderMember(folderId: number, userId: string) {
     const found = await folderForMembers(folderId)
     if (found.error != null) return failure(found.error)
     if (!found.isCreator) return failure("Only the folder creator can change its members")
+    if (found.folder.visibility !== FolderVisibility.INVITATION) {
+        return failure("Switch folder privacy to Invitation to invite workspace members")
+    }
 
     const inWorkspace = await workspaceRoleFor(userId, found.folder.workspaceId)
     if (!inWorkspace) return failure("Only members of this workspace can join its folders")

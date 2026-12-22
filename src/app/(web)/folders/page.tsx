@@ -15,7 +15,14 @@ import {
     fetchFolderMembers,
     fetchFoldersWithStats,
     removeFolderMember,
+    updateFolderVisibility,
 } from "@/app/action/folder";
+import {
+    DEFAULT_FOLDER_VISIBILITY,
+    FOLDER_VISIBILITY_OPTIONS,
+    FolderVisibility,
+    formatFolderVisibility,
+} from "@/lib/folder-visibility";
 import { toast } from "sonner";
 
 type FolderRow = Awaited<ReturnType<typeof fetchFoldersWithStats>>["folders"][number];
@@ -25,8 +32,9 @@ function personLabel(person: { name: string | null; email: string | null; id: st
     return person.name || person.email || person.id
 }
 
-function FolderMembersDialog({ folder, onChanged }: { folder: FolderRow; onChanged: () => void }) {
+function FolderPrivacyDialog({ folder, onChanged }: { folder: FolderRow; onChanged: () => void }) {
     const [open, setOpen] = useState(false)
+    const [visibility, setVisibility] = useState<FolderVisibility>(folder.visibility)
     const [list, setList] = useState<MemberList | null>(null)
     const [picked, setPicked] = useState("")
     const [busy, setBusy] = useState(false)
@@ -44,7 +52,26 @@ function FolderMembersDialog({ folder, onChanged }: { folder: FolderRow; onChang
 
     const changeOpen = (next: boolean) => {
         setOpen(next)
-        if (next) void load()
+        if (next) {
+            setVisibility(folder.visibility)
+            void load()
+        }
+    }
+
+    const changeVisibility = async (next: FolderVisibility) => {
+        setBusy(true)
+        try {
+            const result = await updateFolderVisibility(folder.id, next)
+            if ("error" in result) {
+                toast.error(result.error)
+                return
+            }
+            setVisibility(result.visibility)
+            toast.success(`Privacy set to ${formatFolderVisibility(result.visibility)}`)
+            onChanged()
+        } finally {
+            setBusy(false)
+        }
     }
 
     const add = async () => {
@@ -56,7 +83,7 @@ function FolderMembersDialog({ folder, onChanged }: { folder: FolderRow; onChang
                 toast.error(result.error)
                 return
             }
-            toast.success("Member added")
+            toast.success("Member invited")
             await load()
             onChanged()
         } finally {
@@ -82,20 +109,22 @@ function FolderMembersDialog({ folder, onChanged }: { folder: FolderRow; onChang
         }
     }
 
+    const selectedOption = FOLDER_VISIBILITY_OPTIONS.find((option) => option.value === visibility)
+
     return (
         <>
             <Dialog open={open} onOpenChange={changeOpen}>
                 <DialogTrigger asChild>
-                    <Button variant="ghost" size="icon" aria-label={`Members of ${folder.name}`}>
+                    <Button variant="ghost" size="icon" aria-label={`Privacy and members of ${folder.name}`}>
                         <Users className="h-4 w-4" />
                     </Button>
                 </DialogTrigger>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Members of {folder.name}</DialogTitle>
+                        <DialogTitle>Privacy Settings — {folder.name}</DialogTitle>
                         <DialogDescription>
-                            Only members can see this folder and watch its folder-only videos.
-                            {list && !list.canManage ? " Only the folder creator can change who is in it." : ""}
+                            Control who in this workspace can access this folder and its folder-only videos.
+                            {list && !list.canManage ? " Only the folder creator can change privacy or members." : ""}
                         </DialogDescription>
                     </DialogHeader>
                     {!list ? (
@@ -104,41 +133,69 @@ function FolderMembersDialog({ folder, onChanged }: { folder: FolderRow; onChang
                         </div>
                     ) : (
                         <div className="space-y-4">
-                            <ul className="divide-y rounded-md border">
-                                {list.members.map((member) => (
-                                    <li key={member.id} className="flex items-center justify-between gap-3 px-3 py-2">
-                                        <div className="min-w-0">
-                                            <p className="truncate text-sm font-medium">{personLabel(member)}</p>
-                                            {member.isCreator && <p className="text-xs text-muted-foreground">Creator</p>}
-                                        </div>
-                                        {list.canManage && !member.isCreator && (
-                                            <Button
-                                                variant="ghost"
-                                                size="icon"
-                                                aria-label={`Remove ${personLabel(member)}`}
-                                                onClick={() => setConfirmRemove(member)}
-                                            >
-                                                <Trash2 className="h-4 w-4 text-destructive" />
+                            <div className="space-y-2">
+                                <Label htmlFor={`folder-privacy-${folder.id}`}>Privacy</Label>
+                                <Select
+                                    value={visibility}
+                                    onValueChange={(value) => void changeVisibility(value as FolderVisibility)}
+                                    disabled={!list.canManage || busy}
+                                >
+                                    <SelectTrigger id={`folder-privacy-${folder.id}`} aria-label="Folder privacy">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {FOLDER_VISIBILITY_OPTIONS.map((option) => (
+                                            <SelectItem key={option.value} value={option.value}>
+                                                {option.label}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                                {selectedOption && (
+                                    <p className="text-xs text-muted-foreground">{selectedOption.description}</p>
+                                )}
+                            </div>
+
+                            {visibility === FolderVisibility.INVITATION && (
+                                <div className="space-y-3 pt-1">
+                                    <Label>Invited members (workspace only)</Label>
+                                    <ul className="divide-y rounded-md border">
+                                        {list.members.map((member) => (
+                                            <li key={member.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                                                <div className="min-w-0">
+                                                    <p className="truncate text-sm font-medium">{personLabel(member)}</p>
+                                                    {member.isCreator && <p className="text-xs text-muted-foreground">Creator</p>}
+                                                </div>
+                                                {list.canManage && !member.isCreator && (
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        aria-label={`Remove ${personLabel(member)}`}
+                                                        onClick={() => setConfirmRemove(member)}
+                                                    >
+                                                        <Trash2 className="h-4 w-4 text-destructive" />
+                                                    </Button>
+                                                )}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                    {list.canManage && (
+                                        <div className="flex gap-2">
+                                            <Select value={picked} onValueChange={setPicked} disabled={list.candidates.length === 0 || busy}>
+                                                <SelectTrigger aria-label="Workspace member to invite">
+                                                    <SelectValue placeholder={list.candidates.length === 0 ? "Everyone in the workspace is invited" : "Invite a workspace member"} />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {list.candidates.map((person) => (
+                                                        <SelectItem key={person.id} value={person.id}>{personLabel(person)}</SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                            <Button type="button" onClick={() => void add()} disabled={!picked || busy}>
+                                                Invite
                                             </Button>
-                                        )}
-                                    </li>
-                                ))}
-                            </ul>
-                            {list.canManage && (
-                                <div className="flex gap-2">
-                                    <Select value={picked} onValueChange={setPicked} disabled={list.candidates.length === 0}>
-                                        <SelectTrigger aria-label="Workspace member to add">
-                                            <SelectValue placeholder={list.candidates.length === 0 ? "Everyone in the workspace is a member" : "Add a workspace member"} />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {list.candidates.map((person) => (
-                                                <SelectItem key={person.id} value={person.id}>{personLabel(person)}</SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                    <Button type="button" onClick={() => void add()} disabled={!picked || busy}>
-                                        Add
-                                    </Button>
+                                        </div>
+                                    )}
                                 </div>
                             )}
                         </div>
@@ -169,6 +226,8 @@ export default function Folders() {
     const [folders, setFolders] = useState<FolderRow[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isDialogOpen, setIsDialogOpen] = useState(false);
+    const [newFolderName, setNewFolderName] = useState("");
+    const [newFolderVisibility, setNewFolderVisibility] = useState<FolderVisibility>(DEFAULT_FOLDER_VISIBILITY);
     const [canCreate, setCanCreate] = useState(false);
     const [workspaceName, setWorkspaceName] = useState<string | null>(null);
     const [confirmDelete, setConfirmDelete] = useState<FolderRow | null>(null);
@@ -198,20 +257,21 @@ export default function Folders() {
     const handleKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
         if (e.key === 'Enter') {
             e.preventDefault();
-            submitFolder(e.currentTarget);
+            void submitFolder();
         }
     };
 
-    const submitFolder = async (e: HTMLInputElement) => {
+    const submitFolder = async () => {
         try {
-            const res = await createFolder(e.value);
+            const res = await createFolder(newFolderName, newFolderVisibility);
             if ("error" in res) {
                 toast.error(res.error);
                 return;
             }
             toast.success(res.message);
             setIsDialogOpen(false);
-            e.value = '';
+            setNewFolderName("");
+            setNewFolderVisibility(DEFAULT_FOLDER_VISIBILITY);
             await reload();
         } catch {
             toast.error("Could not create the folder");
@@ -235,6 +295,8 @@ export default function Folders() {
         }
     }
 
+    const selectedCreateOption = FOLDER_VISIBILITY_OPTIONS.find((option) => option.value === newFolderVisibility);
+
     return (
         <main className="flex flex-col min-h-screen py-24 px-4">
             <div className="max-w-7xl mx-auto w-full space-y-8">
@@ -256,7 +318,7 @@ export default function Folders() {
                             <DialogHeader>
                                 <DialogTitle>Create Folder</DialogTitle>
                                 <DialogDescription>
-                                    Only you are a member at first. Add workspace members from the folder&apos;s Members button.
+                                    Choose a name and who in this workspace can access the folder.
                                 </DialogDescription>
                             </DialogHeader>
                             <div className="space-y-4 py-4">
@@ -265,14 +327,37 @@ export default function Folders() {
                                     <Input
                                         id="name"
                                         placeholder="Enter folder name"
+                                        value={newFolderName}
+                                        onChange={(e) => setNewFolderName(e.target.value)}
                                         onKeyDown={handleKeyPress}
                                     />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="folder-create-privacy">Privacy Settings</Label>
+                                    <Select
+                                        value={newFolderVisibility}
+                                        onValueChange={(value) => setNewFolderVisibility(value as FolderVisibility)}
+                                    >
+                                        <SelectTrigger id="folder-create-privacy">
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {FOLDER_VISIBILITY_OPTIONS.map((option) => (
+                                                <SelectItem key={option.value} value={option.value}>
+                                                    {option.label}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    {selectedCreateOption && (
+                                        <p className="text-xs text-muted-foreground">{selectedCreateOption.description}</p>
+                                    )}
                                 </div>
                             </div>
                             <DialogFooter>
                                 <Button
                                     type="button"
-                                    onClick={() => submitFolder(document.getElementById("name") as HTMLInputElement)}
+                                    onClick={() => void submitFolder()}
                                 >
                                     Create Folder
                                 </Button>
@@ -312,21 +397,27 @@ export default function Folders() {
                                                     <span>You are not a member</span>
                                                 ) : (
                                                     <>
-                                                        <span>{new Date(folder.createdAt).toLocaleDateString()}</span>
+                                                        <span>{formatFolderVisibility(folder.visibility)}</span>
                                                         <span>•</span>
                                                         <div className="flex items-center gap-1">
                                                             <Video className="h-3 w-3" />
                                                             <span>{folder.videoCount} {folder.videoCount === 1 ? 'video' : 'videos'}</span>
                                                         </div>
-                                                        <span>•</span>
-                                                        <span>{folder.memberCount} {folder.memberCount === 1 ? 'member' : 'members'}</span>
+                                                        {folder.visibility === FolderVisibility.INVITATION && (
+                                                            <>
+                                                                <span>•</span>
+                                                                <span>{folder.memberCount} {folder.memberCount === 1 ? 'member' : 'members'}</span>
+                                                            </>
+                                                        )}
                                                     </>
                                                 )}
                                             </div>
                                         </div>
                                     </div>
                                     <div className="flex items-center">
-                                        {!folder.locked && <FolderMembersDialog folder={folder} onChanged={() => void reload()} />}
+                                        {!folder.locked && (folder.isCreator || folder.visibility === FolderVisibility.INVITATION) && (
+                                            <FolderPrivacyDialog folder={folder} onChanged={() => void reload()} />
+                                        )}
                                         {folder.canDelete && (
                                             <Button
                                                 variant="ghost"

@@ -88,23 +88,30 @@ model VideoAllowedUser {
 }
 
 model Folder {
-  id           Int       @id @default(autoincrement())
-  publicId     String    @unique @default(uuid())
+  id           Int              @id @default(autoincrement())
+  publicId     String           @unique @default(uuid())
   name         String
   // Unique id: /<workspace-uuid>/<folder-uuid>. Not a storage path: videos live under
   // /<workspace-uuid>/<video-uuid>, whether or not they are in a folder.
-  path         String    @unique
-  // The creator. Only they manage the folder's member list.
+  path         String           @unique
+  visibility   FolderVisibility @default(INVITATION)
+  // The creator. Only they manage the folder's privacy and member list.
   ownerId      String?
   workspaceId  String
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
-  owner        User?     @relation(fields: [ownerId], references: [id])
-  workspace    Workspace @relation(fields: [workspaceId], references: [id])
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  owner        User?            @relation(fields: [ownerId], references: [id])
+  workspace    Workspace        @relation(fields: [workspaceId], references: [id])
   Video        Video[]
   members      FolderMember[]
 
   @@unique([workspaceId, name])
+}
+
+enum FolderVisibility {
+  WORKSPACE
+  PRIVATE
+  INVITATION
 }
 
 enum VideoVisibility {
