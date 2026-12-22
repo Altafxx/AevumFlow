@@ -1,9 +1,9 @@
 import { Badge } from "@/components/ui/badge"
-import { formatVideoVisibility, type VideoVisibility } from "@/lib/video-visibility"
+import { formatVideoVisibility, VideoVisibility } from "@/lib/video-visibility"
 
 export function AccessBadgeV1({ visibility }: { visibility: VideoVisibility }) {
     return (
-        <Badge variant={visibility === "PUBLIC" ? "secondary" : "outline"}>
+        <Badge variant={visibility === VideoVisibility.PUBLIC ? "secondary" : "outline"}>
             {formatVideoVisibility(visibility)}
         </Badge>
     )

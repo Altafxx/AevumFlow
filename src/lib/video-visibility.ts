@@ -1,16 +1,20 @@
 import type { Prisma } from "@/generated/prisma/client"
-import { roleHasPermission, type Role } from "@/lib/permission-map"
+import { VideoVisibility as PrismaVideoVisibility } from "@/generated/prisma/enums"
+import { Permission, roleHasPermission, type Role } from "@/lib/permission-map"
 
-export const VIDEO_VISIBILITIES = ["PUBLIC", "WORKSPACE", "FOLDER", "PRIVATE"] as const
-export type VideoVisibility = (typeof VIDEO_VISIBILITIES)[number]
+/** Video scopes, from the Prisma enum. Use `VideoVisibility.PUBLIC` etc. instead of string literals. */
+export const VideoVisibility = PrismaVideoVisibility
+export type VideoVisibility = (typeof VideoVisibility)[keyof typeof VideoVisibility]
 
-export const DEFAULT_VIDEO_VISIBILITY: VideoVisibility = "WORKSPACE"
+export const VIDEO_VISIBILITIES = [VideoVisibility.PUBLIC, VideoVisibility.WORKSPACE, VideoVisibility.FOLDER, VideoVisibility.PRIVATE] as const
+
+export const DEFAULT_VIDEO_VISIBILITY: VideoVisibility = VideoVisibility.WORKSPACE
 
 export const VIDEO_VISIBILITY_OPTIONS: { value: VideoVisibility; label: string; description: string }[] = [
-    { value: "PUBLIC", label: "Public", description: "Everyone, and listed on Explore." },
-    { value: "WORKSPACE", label: "Workspace", description: "Members of this workspace." },
-    { value: "FOLDER", label: "Folder", description: "Members of this video's folder." },
-    { value: "PRIVATE", label: "Private", description: "Only the uploader." },
+    { value: VideoVisibility.PUBLIC, label: "Public", description: "Everyone, and listed on Explore." },
+    { value: VideoVisibility.WORKSPACE, label: "Workspace", description: "Members of this workspace." },
+    { value: VideoVisibility.FOLDER, label: "Folder", description: "Members of this video's folder." },
+    { value: VideoVisibility.PRIVATE, label: "Private", description: "Only the uploader." },
 ]
 
 export function isVideoVisibility(value: unknown): value is VideoVisibility {
@@ -24,13 +28,13 @@ export function formatVideoVisibility(value: VideoVisibility) {
 /** FOLDER needs a folder. Returns an error message, or null when the pair is valid. */
 export function visibilityError(visibility: unknown, folderId: number | null | undefined) {
     if (!isVideoVisibility(visibility)) return "Choose who can watch this video"
-    if (visibility === "FOLDER" && folderId == null) return "Folder visibility needs the video to be in a folder"
+    if (visibility === VideoVisibility.FOLDER && folderId == null) return "Folder visibility needs the video to be in a folder"
     return null
 }
 
 /** Public videos have no extra people. The list stays for every other scope. */
 export function allowedUsersFor(visibility: VideoVisibility, allowedUsers: readonly string[] | undefined) {
-    if (visibility === "PUBLIC") return null
+    if (visibility === VideoVisibility.PUBLIC) return null
     const unique = [...new Set((allowedUsers ?? []).map((user) => user.trim()).filter(Boolean))]
     return unique.length > 0 ? JSON.stringify(unique) : null
 }
@@ -44,15 +48,15 @@ export type VisibilityViewer = {
 
 /** The Prisma filter for every video `viewer` can watch. It must agree with `canWatchVideo`. */
 export function visibleVideoWhere(viewer: VisibilityViewer): Prisma.VideoWhereInput {
-    if (!roleHasPermission(viewer.role, "VIDEO_READ")) return { id: { in: [] } }
-    if (!viewer.id) return { visibility: "PUBLIC" }
+    if (!roleHasPermission(viewer.role, Permission.VIDEO_READ)) return { id: { in: [] } }
+    if (!viewer.id) return { visibility: VideoVisibility.PUBLIC }
     return {
         OR: [
-            { visibility: "PUBLIC" },
+            { visibility: VideoVisibility.PUBLIC },
             { ownerId: viewer.id },
             { allowedUsers: { contains: JSON.stringify(viewer.id) } },
-            { visibility: "WORKSPACE", workspaceId: { in: [...(viewer.workspaceIds ?? [])] } },
-            { visibility: "FOLDER", folderID: { in: [...(viewer.folderIds ?? [])] } },
+            { visibility: VideoVisibility.WORKSPACE, workspaceId: { in: [...(viewer.workspaceIds ?? [])] } },
+            { visibility: VideoVisibility.FOLDER, folderID: { in: [...(viewer.folderIds ?? [])] } },
         ],
     }
 }

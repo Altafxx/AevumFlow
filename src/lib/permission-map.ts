@@ -1,22 +1,25 @@
-import { Role as PrismaRole } from "@/generated/prisma/enums"
+import { Permission as PrismaPermission, Role as PrismaRole } from "@/generated/prisma/enums"
 
 /** Site roles, from the Prisma enum. Use `Role.VIEWER` etc. instead of string literals. */
 export const Role = PrismaRole
 export type Role = (typeof Role)[keyof typeof Role]
 
+/** Permissions, from the Prisma enum. Use `Permission.VIDEO_READ` etc. instead of string literals. */
+export const Permission = PrismaPermission
+export type Permission = (typeof Permission)[keyof typeof Permission]
+
 export const ROLES = [Role.SUPER_ADMIN, Role.ADMIN, Role.USER, Role.VIEWER] as const
 
 export const PERMISSIONS = [
-    "VIDEO_CREATE",
-    "VIDEO_READ",
-    "VIDEO_UPDATE",
-    "VIDEO_DELETE",
-    "FOLDER_CREATE",
-    "FOLDER_READ",
-    "FOLDER_UPDATE",
-    "FOLDER_DELETE",
+    Permission.VIDEO_CREATE,
+    Permission.VIDEO_READ,
+    Permission.VIDEO_UPDATE,
+    Permission.VIDEO_DELETE,
+    Permission.FOLDER_CREATE,
+    Permission.FOLDER_READ,
+    Permission.FOLDER_UPDATE,
+    Permission.FOLDER_DELETE,
 ] as const
-export type Permission = (typeof PERMISSIONS)[number]
 
 const ALL_PERMISSIONS = PERMISSIONS
 
@@ -24,19 +27,19 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     [Role.SUPER_ADMIN]: ALL_PERMISSIONS,
     [Role.ADMIN]: ALL_PERMISSIONS,
     [Role.USER]: [
-        "VIDEO_CREATE",
-        "VIDEO_READ",
-        "VIDEO_UPDATE",
-        "VIDEO_DELETE",
-        "FOLDER_CREATE",
-        "FOLDER_READ",
-        "FOLDER_UPDATE",
-        "FOLDER_DELETE",
+        Permission.VIDEO_CREATE,
+        Permission.VIDEO_READ,
+        Permission.VIDEO_UPDATE,
+        Permission.VIDEO_DELETE,
+        Permission.FOLDER_CREATE,
+        Permission.FOLDER_READ,
+        Permission.FOLDER_UPDATE,
+        Permission.FOLDER_DELETE,
     ],
-    [Role.VIEWER]: ["VIDEO_READ", "FOLDER_READ"],
+    [Role.VIEWER]: [Permission.VIDEO_READ, Permission.FOLDER_READ],
 }
 
-const ANONYMOUS_PERMISSIONS: readonly Permission[] = ["VIDEO_READ", "FOLDER_READ"]
+const ANONYMOUS_PERMISSIONS: readonly Permission[] = [Permission.VIDEO_READ, Permission.FOLDER_READ]
 
 export function roleHasPermission(role: Role | null | undefined, permission: Permission) {
     const permissions = role && ROLE_PERMISSIONS[role] ? ROLE_PERMISSIONS[role] : ANONYMOUS_PERMISSIONS

@@ -20,7 +20,7 @@ import { useRouter } from 'next/navigation'
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { VisibilitySelect } from "@/components/visibility-select";
-import { DEFAULT_VIDEO_VISIBILITY, type VideoVisibility } from "@/lib/video-visibility";
+import { DEFAULT_VIDEO_VISIBILITY, VideoVisibility } from "@/lib/video-visibility";
 import { ensurePlaceholderThumbnail } from "@/lib/draw-placeholder-thumbnail";
 import { beginActiveUpload, hasActiveUpload, subscribeActiveUploads } from "@/lib/active-upload";
 import { fetchWorkspaceNav } from "@/app/action/workspace";
@@ -399,7 +399,7 @@ export default function Upload() {
                                         />
                                     </div>
 
-                                    {visibility !== "PUBLIC" && (
+                                    {visibility !== VideoVisibility.PUBLIC && (
                                         <div className="space-y-4">
                                             <Label>Also allow these user IDs</Label>
                                             <div className="flex gap-2">

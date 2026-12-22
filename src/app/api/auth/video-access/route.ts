@@ -7,6 +7,7 @@ import { isMasterPlaylist, playbackViewerKey, recordPlayback } from "@/lib/playb
 import { getSiteSettings } from "@/lib/site-settings"
 import { viewerIp } from "@/lib/viewer-ip"
 import { canWatchVideo, watchRole } from "@/lib/watch-access"
+import { VideoVisibility } from "@/lib/video-visibility"
 
 type Viewer = {
     userId: string | null
@@ -199,7 +200,7 @@ export async function GET(request: NextRequest) {
             return denied(viewer)
         }
 
-        if (video.visibility === "PUBLIC" && (await getSiteSettings()).requireApiKeyForPublic) {
+        if (video.visibility === VideoVisibility.PUBLIC && (await getSiteSettings()).requireApiKeyForPublic) {
             if (resolved.via === "api-key" || resolved.via === "playback") return allow(request, path, video, resolved)
             return NextResponse.json({ error: "API key required" }, { status: 401 })
         }

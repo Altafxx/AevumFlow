@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { randomUUID } from "crypto";
 import { getActor } from "@/lib/access";
 import { deleteFolderAndReleaseVideos } from "@/lib/folder-release";
-import { roleHasPermission } from "@/lib/permission-map";
+import { Permission, roleHasPermission } from "@/lib/permission-map";
 import { visibleVideoWhere } from "@/lib/video-visibility";
 import {
     canCreateInWorkspace,
@@ -41,7 +41,7 @@ const folderFields = { id: true, name: true, path: true, ownerId: true, createdA
 /** Folders in the current workspace that the signed-in user is a member of. */
 export async function fetchFolders() {
     const actor = await getActor()
-    if (!actor.id || !roleHasPermission(actor.role, "FOLDER_READ")) return []
+    if (!actor.id || !roleHasPermission(actor.role, Permission.FOLDER_READ)) return []
     const context = await getWorkspaceContext(actor)
     if (!context) return []
 
@@ -59,7 +59,7 @@ export async function createFolder(name: string) {
 
     const actor = await getActor()
     const context = await getWorkspaceContext(actor)
-    if (!actor.id || !context || !canCreateInWorkspace(actor, context.current.role, "FOLDER_CREATE")) {
+    if (!actor.id || !context || !canCreateInWorkspace(actor, context.current.role, Permission.FOLDER_CREATE)) {
         return failure("You do not have permission to create folders in this workspace")
     }
     const workspaceId = context.current.id
@@ -117,7 +117,7 @@ export async function deleteFolder(id: number) {
 export async function fetchFoldersWithStats() {
     const actor = await getActor()
     const context = await getWorkspaceContext(actor)
-    if (!actor.id || !context || !roleHasPermission(actor.role, "FOLDER_READ")) {
+    if (!actor.id || !context || !roleHasPermission(actor.role, Permission.FOLDER_READ)) {
         return { workspace: null, canCreate: false, folders: [] }
     }
     const actorId = actor.id
@@ -142,7 +142,7 @@ export async function fetchFoldersWithStats() {
 
     return {
         workspace: { id: context.current.id, name: context.current.name, role },
-        canCreate: canCreateInWorkspace(actor, role, "FOLDER_CREATE"),
+        canCreate: canCreateInWorkspace(actor, role, Permission.FOLDER_CREATE),
         folders: folders.map((folder, index) => ({
             ...toFolderRecord(folder),
             locked: folder.members.length === 0,

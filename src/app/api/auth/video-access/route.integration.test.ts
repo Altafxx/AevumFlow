@@ -3,6 +3,7 @@ import { Role } from "@/lib/permission-map"
 import { NextRequest } from "next/server"
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { clearTables, createTestDatabase } from "@/test-utils/test-db"
+import { VideoVisibility } from "@/lib/video-visibility"
 
 const state = vi.hoisted(() => ({
     token: null as { sub: string; role: string } | null,
@@ -69,7 +70,7 @@ async function seedFixture() {
             title: "Private",
             filename: "private.mp4",
             path: `/video/${workspace.id}/folder-uuid-1/priv-uuid-1.json/master.m3u8`,
-            visibility: "PRIVATE",
+            visibility: VideoVisibility.PRIVATE,
             ownerId: owner.id,
             workspaceId: workspace.id,
             folderID: folder.id,
@@ -80,7 +81,7 @@ async function seedFixture() {
             title: "Public",
             filename: "public.mp4",
             path: `/video/${workspace.id}/pub-uuid-1.json/master.m3u8`,
-            visibility: "PUBLIC",
+            visibility: VideoVisibility.PUBLIC,
             ownerId: owner.id,
             workspaceId: workspace.id,
         },
@@ -166,12 +167,12 @@ describe("GET/HEAD /api/auth/video-access", () => {
         })
         await db.workspaceMember.create({ data: { workspaceId: workspace.id, userId: wsOnly.id, role: WorkspaceRole.VIEWER } })
 
-        await db.video.update({ where: { id: privateVideo.id }, data: { visibility: "FOLDER" } })
+        await db.video.update({ where: { id: privateVideo.id }, data: { visibility: VideoVisibility.FOLDER } })
         expect((await GET(makeRequest(privateVideo.path))).status).toBe(200)
         state.token = { sub: wsOnly.id, role: Role.USER }
         expect((await GET(makeRequest(privateVideo.path))).status).toBe(403)
 
-        await db.video.update({ where: { id: privateVideo.id }, data: { visibility: "WORKSPACE" } })
+        await db.video.update({ where: { id: privateVideo.id }, data: { visibility: VideoVisibility.WORKSPACE } })
         expect((await GET(makeRequest(privateVideo.path))).status).toBe(200)
         state.token = { sub: stranger.id, role: Role.USER }
         expect((await GET(makeRequest(privateVideo.path))).status).toBe(403)
@@ -179,7 +180,7 @@ describe("GET/HEAD /api/auth/video-access", () => {
 
     it("applies requireApiKeyForPublic only to PUBLIC videos", async () => {
         const { owner, privateVideo } = await seedFixture()
-        await db.video.update({ where: { id: privateVideo.id }, data: { visibility: "WORKSPACE" } })
+        await db.video.update({ where: { id: privateVideo.id }, data: { visibility: VideoVisibility.WORKSPACE } })
         await db.siteSettings.upsert({
             where: { id: 1 },
             create: { id: 1, requireApiKeyForPublic: true },

@@ -1,7 +1,7 @@
 "use client"
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { isVideoVisibility, VIDEO_VISIBILITY_OPTIONS, type VideoVisibility } from "@/lib/video-visibility"
+import { isVideoVisibility, VIDEO_VISIBILITY_OPTIONS, VideoVisibility } from "@/lib/video-visibility"
 
 export function VisibilitySelect({
     id,
@@ -32,11 +32,11 @@ export function VisibilitySelect({
                     <SelectItem
                         key={option.value}
                         value={option.value}
-                        disabled={option.value === "FOLDER" && !inFolder}
+                        disabled={option.value === VideoVisibility.FOLDER && !inFolder}
                     >
                         <span className="font-medium">{option.label}</span>
                         <span className="ml-2 text-muted-foreground">
-                            {option.value === "FOLDER" && !inFolder ? "Only for videos in a folder." : option.description}
+                            {option.value === VideoVisibility.FOLDER && !inFolder ? "Only for videos in a folder." : option.description}
                         </span>
                     </SelectItem>
                 ))}

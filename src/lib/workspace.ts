@@ -7,7 +7,7 @@ import type { Actor } from "@/lib/access"
 import { removeStoredVideo } from "@/lib/folder-release"
 import { minioClient } from "@/lib/minio-client"
 import { thumbnailBucket } from "@/lib/thumbnail-storage"
-import { roleHasPermission, type Permission } from "@/lib/permission-map"
+import { roleHasPermission, Permission } from "@/lib/permission-map"
 import type { VisibilityViewer } from "@/lib/video-visibility"
 import { workspaceRoleHas, WorkspaceRole } from "@/lib/workspace-roles"
 
@@ -129,7 +129,7 @@ export function folderListWhere(workspaceId: string, userId: string, role: Works
 
 /** The folder creator and the workspace Owner can delete a folder. Its videos move to the workspace root. */
 export function canDeleteFolder(actor: Actor, folder: { ownerId: string | null }, role: WorkspaceRole | null) {
-    if (!actor.id || !roleHasPermission(actor.role, "FOLDER_DELETE")) return false
+    if (!actor.id || !roleHasPermission(actor.role, Permission.FOLDER_DELETE)) return false
     return folder.ownerId === actor.id || role === WorkspaceRole.OWNER
 }
 

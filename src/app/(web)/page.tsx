@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { authOptions } from "@/lib/auth-options"
-import { roleHasPermission } from "@/lib/permission-map"
+import { Permission, roleHasPermission } from "@/lib/permission-map"
 import { Clapperboard, FolderClosed, KeyRound, Upload } from "lucide-react"
 import { getServerSession } from "next-auth"
 import Link from "next/link"
@@ -41,7 +41,7 @@ const steps = [
 
 export default async function LandingPage() {
     const session = await getServerSession(authOptions)
-    const canUpload = roleHasPermission(session?.user?.role, "VIDEO_CREATE")
+    const canUpload = roleHasPermission(session?.user?.role, Permission.VIDEO_CREATE)
 
     return (
         <main className="flex flex-col gap-20 py-24">

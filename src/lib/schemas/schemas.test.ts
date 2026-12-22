@@ -4,6 +4,7 @@ import { accountNameSchema, accountProfileSchema, emailSchema, passwordChangeSch
 import { readApiKeyWrite } from "./api-key"
 import { zodError } from "./result"
 import { adminVideoSchema, isUploadedFile, ownerVideoSchema, uploadDetailsSchema, uploadFileSchema } from "./video"
+import { VideoVisibility } from "@/lib/video-visibility"
 
 const NOW = new Date("2026-12-21T12:00:00.000Z")
 
@@ -114,10 +115,10 @@ describe("video schemas", () => {
     })
 
     it("validates admin video edits", () => {
-        expect(adminVideoSchema.safeParse({ title: " a ", description: "", visibility: "PUBLIC" }).success).toBe(false)
-        expect(adminVideoSchema.safeParse({ title: "Title", description: "x".repeat(2001), visibility: "PUBLIC" }).success).toBe(false)
+        expect(adminVideoSchema.safeParse({ title: " a ", description: "", visibility: VideoVisibility.PUBLIC }).success).toBe(false)
+        expect(adminVideoSchema.safeParse({ title: "Title", description: "x".repeat(2001), visibility: VideoVisibility.PUBLIC }).success).toBe(false)
         expect(adminVideoSchema.safeParse({ title: "Title", description: "", visibility: "EVERYONE" }).success).toBe(false)
-        expect(adminVideoSchema.parse({ title: " Title ", description: " d ", visibility: "FOLDER" })).toEqual({ title: "Title", description: "d", visibility: "FOLDER" })
+        expect(adminVideoSchema.parse({ title: " Title ", description: " d ", visibility: VideoVisibility.FOLDER })).toEqual({ title: "Title", description: "d", visibility: VideoVisibility.FOLDER })
     })
 
     it("turns a blank owner description into null", () => {

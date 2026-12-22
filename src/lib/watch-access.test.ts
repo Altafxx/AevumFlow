@@ -1,6 +1,7 @@
 import { Role } from "@/lib/permission-map"
 import { describe, expect, it } from "vitest"
 import { canWatchVideo, type WatchTarget, type WatchViewer } from "@/lib/watch-access"
+import { VideoVisibility } from "@/lib/video-visibility"
 
 const WORKSPACE = "ws-1"
 const OTHER_WORKSPACE = "ws-2"
@@ -8,7 +9,7 @@ const FOLDER = 7
 
 function video(overrides: Partial<WatchTarget> = {}): WatchTarget {
     return {
-        visibility: "PUBLIC",
+        visibility: VideoVisibility.PUBLIC,
         ownerId: "owner",
         allowedUsers: null,
         workspaceId: WORKSPACE,
@@ -41,7 +42,7 @@ describe("canWatchVideo: public", () => {
 })
 
 describe("canWatchVideo: workspace", () => {
-    const target = video({ visibility: "WORKSPACE" })
+    const target = video({ visibility: VideoVisibility.WORKSPACE })
 
     it("lets members of the video's workspace watch", () => {
         expect(canWatchVideo(user("member", { workspaceIds: [WORKSPACE] }), target)).toBe(true)
@@ -53,12 +54,12 @@ describe("canWatchVideo: workspace", () => {
     })
 
     it("does not need folder membership when the video is in a folder", () => {
-        expect(canWatchVideo(user("member", { workspaceIds: [WORKSPACE] }), video({ visibility: "WORKSPACE", folderID: FOLDER }))).toBe(true)
+        expect(canWatchVideo(user("member", { workspaceIds: [WORKSPACE] }), video({ visibility: VideoVisibility.WORKSPACE, folderID: FOLDER }))).toBe(true)
     })
 })
 
 describe("canWatchVideo: folder", () => {
-    const target = video({ visibility: "FOLDER", folderID: FOLDER })
+    const target = video({ visibility: VideoVisibility.FOLDER, folderID: FOLDER })
 
     it("lets the folder's members watch", () => {
         expect(canWatchVideo(user("member", { folderIds: [FOLDER] }), target)).toBe(true)
@@ -69,14 +70,14 @@ describe("canWatchVideo: folder", () => {
     })
 
     it("denies everyone but the uploader and the allowed list when the folder is missing", () => {
-        const orphan = video({ visibility: "FOLDER", folderID: null })
+        const orphan = video({ visibility: VideoVisibility.FOLDER, folderID: null })
         expect(canWatchVideo(user("member", { folderIds: [FOLDER] }), orphan)).toBe(false)
         expect(canWatchVideo(user("owner"), orphan)).toBe(true)
     })
 })
 
 describe("canWatchVideo: private", () => {
-    const target = video({ visibility: "PRIVATE", folderID: FOLDER })
+    const target = video({ visibility: VideoVisibility.PRIVATE, folderID: FOLDER })
 
     it("allows only the uploader", () => {
         expect(canWatchVideo(user("owner"), target)).toBe(true)
@@ -92,7 +93,7 @@ describe("canWatchVideo: private", () => {
 
 describe("canWatchVideo: allowed list", () => {
     it("adds listed people on every non-public scope", () => {
-        for (const visibility of ["WORKSPACE", "FOLDER", "PRIVATE"] as const) {
+        for (const visibility of [VideoVisibility.WORKSPACE, VideoVisibility.FOLDER, VideoVisibility.PRIVATE] as const) {
             const target = video({ visibility, folderID: FOLDER, allowedUsers: JSON.stringify(["friend"]) })
             expect(canWatchVideo(user("friend"), target)).toBe(true)
             expect(canWatchVideo(user("stranger"), target)).toBe(false)
@@ -100,6 +101,6 @@ describe("canWatchVideo: allowed list", () => {
     })
 
     it("treats malformed JSON as an empty list", () => {
-        expect(canWatchVideo(user("friend"), video({ visibility: "PRIVATE", allowedUsers: "not-json" }))).toBe(false)
+        expect(canWatchVideo(user("friend"), video({ visibility: VideoVisibility.PRIVATE, allowedUsers: "not-json" }))).toBe(false)
     })
 })

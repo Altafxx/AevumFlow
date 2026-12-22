@@ -15,6 +15,8 @@ import { placeholderThumbnailUrl } from "@/lib/placeholder-thumbnail-path";
 import { videoThumbnailUrl } from "@/lib/thumbnail-storage";
 import { getSiteSettings } from "@/lib/site-settings";
 import { headers } from "next/headers";
+import { VideoVisibility } from "@/lib/video-visibility"
+import { Permission } from "@/lib/permission-map"
 
 export const dynamic = "force-dynamic"
 
@@ -60,8 +62,8 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
     if (!video) notFound()
 
     const workspaceRole = await workspaceRoleFor(actor.id, video.workspaceId)
-    const canUpdate = canManageWorkspaceItem(actor, video, workspaceRole, "VIDEO_UPDATE")
-    const canDelete = canManageWorkspaceItem(actor, video, workspaceRole, "VIDEO_DELETE")
+    const canUpdate = canManageWorkspaceItem(actor, video, workspaceRole, Permission.VIDEO_UPDATE)
+    const canDelete = canManageWorkspaceItem(actor, video, workspaceRole, Permission.VIDEO_DELETE)
 
     // Sort versions by resolution
     const sortedVersions = [...(video.versions || [])].sort(
@@ -74,7 +76,7 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
 
     const streamUrl = video.path ? await playbackUrl(video.path) : null
     const settings = await getSiteSettings()
-    const publicPlaybackNeedsKey = settings.requireApiKeyForPublic && video.visibility === "PUBLIC"
+    const publicPlaybackNeedsKey = settings.requireApiKeyForPublic && video.visibility === VideoVisibility.PUBLIC
     const folderName = video.folder && (await isFolderMember(userId ?? null, video.folder.id)) ? video.folder.name : null
     const guestNeedsKey = publicPlaybackNeedsKey && !userId
     const playerSrc = video.path && publicPlaybackNeedsKey && userId

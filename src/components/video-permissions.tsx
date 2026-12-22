@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { X, Plus, Lock, Globe } from "lucide-react";
 import { updateVideoPermissions } from "@/app/action/video";
 import { VisibilitySelect } from "@/components/visibility-select";
-import { formatVideoVisibility, VIDEO_VISIBILITY_OPTIONS, type VideoVisibility } from "@/lib/video-visibility";
+import { formatVideoVisibility, VIDEO_VISIBILITY_OPTIONS, VideoVisibility } from "@/lib/video-visibility";
 import { toast } from "sonner";
 
 interface VideoPermissionsProps {
@@ -35,7 +35,7 @@ export default function VideoPermissions({ videoId, visibility, inFolder, allowe
             <Card>
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2">
-                        {visibility === "PUBLIC" ? <Globe className="h-5 w-5" /> : <Lock className="h-5 w-5" />}
+                        {visibility === VideoVisibility.PUBLIC ? <Globe className="h-5 w-5" /> : <Lock className="h-5 w-5" />}
                         Video Access
                     </CardTitle>
                 </CardHeader>
@@ -79,7 +79,7 @@ export default function VideoPermissions({ videoId, visibility, inFolder, allowe
         <Card>
             <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                    {scope === "PUBLIC" ? <Globe className="h-5 w-5" /> : <Lock className="h-5 w-5" />}
+                    {scope === VideoVisibility.PUBLIC ? <Globe className="h-5 w-5" /> : <Lock className="h-5 w-5" />}
                     Video Permissions
                 </CardTitle>
             </CardHeader>
@@ -89,7 +89,7 @@ export default function VideoPermissions({ videoId, visibility, inFolder, allowe
                     <VisibilitySelect id="video-visibility" value={scope} onChange={setScope} inFolder={inFolder} />
                 </div>
 
-                {scope !== "PUBLIC" && (
+                {scope !== VideoVisibility.PUBLIC && (
                     <div className="space-y-4">
                         <Label>Also allow these user IDs</Label>
                         <div className="flex gap-2">

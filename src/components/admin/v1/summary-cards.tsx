@@ -1,9 +1,10 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import type { AdminDirectory } from "./types"
+import { VideoVisibility } from "@/lib/video-visibility"
 
 export function SummaryCardsV1({ directory }: { directory: AdminDirectory }) {
     const processing = directory.videos.filter((video) => video.isProcessing).length
-    const publicVideos = directory.videos.filter((video) => video.visibility === "PUBLIC").length
+    const publicVideos = directory.videos.filter((video) => video.visibility === VideoVisibility.PUBLIC).length
     const cards = [
         {
             label: "Videos",

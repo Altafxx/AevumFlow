@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { clearTables, createTestDatabase } from "@/test-utils/test-db"
-import type { VideoVisibility } from "@/lib/video-visibility"
+import { VideoVisibility } from "@/lib/video-visibility"
 
 const state = vi.hoisted(() => ({
     session: null as null | { user: { id: string; email: string } },
@@ -142,12 +142,12 @@ describe("explore", () => {
         const owner = await person("owner")
         const other = await person("other")
         const closed = await folder(owner, "closed")
-        await video(owner, "public-root", { visibility: "PUBLIC" })
-        await video(owner, "public-in-folder", { visibility: "PUBLIC", folderID: closed.id })
-        await video(other, "other-public", { visibility: "PUBLIC" })
-        await video(owner, "workspace", { visibility: "WORKSPACE" })
-        await video(owner, "folder", { visibility: "FOLDER", folderID: closed.id })
-        await video(owner, "private", { visibility: "PRIVATE" })
+        await video(owner, "public-root", { visibility: VideoVisibility.PUBLIC })
+        await video(owner, "public-in-folder", { visibility: VideoVisibility.PUBLIC, folderID: closed.id })
+        await video(other, "other-public", { visibility: VideoVisibility.PUBLIC })
+        await video(owner, "workspace", { visibility: VideoVisibility.WORKSPACE })
+        await video(owner, "folder", { visibility: VideoVisibility.FOLDER, folderID: closed.id })
+        await video(owner, "private", { visibility: VideoVisibility.PRIVATE })
 
         const anonymous = await videos.fetchExploreVideos()
         expect(titles(anonymous)).toEqual(["other-public", "public-in-folder", "public-root"])
@@ -169,12 +169,12 @@ describe("workspace home", () => {
         await join_(owner.workspaceId, member, WorkspaceRole.MEMBER)
         const shared = await folder(owner, "shared", [owner, member])
         const secret = await folder(owner, "secret", [owner])
-        await video(owner, "root-workspace", { visibility: "WORKSPACE" })
-        await video(owner, "root-private", { visibility: "PRIVATE" })
-        await video(owner, "shared-folder", { visibility: "FOLDER", folderID: shared.id })
-        await video(owner, "secret-folder", { visibility: "FOLDER", folderID: secret.id })
-        await video(owner, "secret-workspace", { visibility: "WORKSPACE", folderID: secret.id })
-        await video(member, "elsewhere", { visibility: "WORKSPACE" })
+        await video(owner, "root-workspace", { visibility: VideoVisibility.WORKSPACE })
+        await video(owner, "root-private", { visibility: VideoVisibility.PRIVATE })
+        await video(owner, "shared-folder", { visibility: VideoVisibility.FOLDER, folderID: shared.id })
+        await video(owner, "secret-folder", { visibility: VideoVisibility.FOLDER, folderID: secret.id })
+        await video(owner, "secret-workspace", { visibility: VideoVisibility.WORKSPACE, folderID: secret.id })
+        await video(member, "elsewhere", { visibility: VideoVisibility.WORKSPACE })
 
         signIn(member, owner.workspaceId)
         const home = await videos.fetchWorkspaceHome()
@@ -191,7 +191,7 @@ describe("workspace home", () => {
         const admin = await person("admin")
         await join_(owner.workspaceId, admin, WorkspaceRole.ADMIN)
         const adminsFolder = await folder({ ...admin, workspaceId: owner.workspaceId }, "admins", [admin])
-        await video({ ...admin, workspaceId: owner.workspaceId }, "admins-folder-video", { visibility: "FOLDER", folderID: adminsFolder.id })
+        await video({ ...admin, workspaceId: owner.workspaceId }, "admins-folder-video", { visibility: VideoVisibility.FOLDER, folderID: adminsFolder.id })
 
         signIn(owner)
         const home = await videos.fetchWorkspaceHome()
@@ -206,8 +206,8 @@ describe("workspace home", () => {
 
     it("returns home statuses only for videos the viewer can see", async () => {
         const owner = await person("owner")
-        const pub = await video(owner, "pub", { visibility: "PUBLIC" })
-        const priv = await video(owner, "priv", { visibility: "PRIVATE" })
+        const pub = await video(owner, "pub", { visibility: VideoVisibility.PUBLIC })
+        const priv = await video(owner, "priv", { visibility: VideoVisibility.PRIVATE })
 
         expect((await videos.fetchHomeVideoStatuses([pub.id, priv.id, -1, 1.5])).map((item) => item.id)).toEqual([pub.id])
         expect(await videos.fetchHomeVideoStatuses([])).toEqual([])
@@ -229,9 +229,9 @@ describe("watching by scope", () => {
         await join_(owner.workspaceId, folderMember, WorkspaceRole.VIEWER)
         const f = await folder(owner, "f", [owner, folderMember])
         const list = JSON.stringify([allowed.id])
-        const workspaceVideo = await video(owner, "ws", { visibility: "WORKSPACE", allowedUsers: list })
-        const folderVideo = await video(owner, "fo", { visibility: "FOLDER", folderID: f.id, allowedUsers: list })
-        const privateVideo = await video(owner, "pr", { visibility: "PRIVATE", folderID: f.id, allowedUsers: list })
+        const workspaceVideo = await video(owner, "ws", { visibility: VideoVisibility.WORKSPACE, allowedUsers: list })
+        const folderVideo = await video(owner, "fo", { visibility: VideoVisibility.FOLDER, folderID: f.id, allowedUsers: list })
+        const privateVideo = await video(owner, "pr", { visibility: VideoVisibility.PRIVATE, folderID: f.id, allowedUsers: list })
 
         const expected: [Person, number[]][] = [
             [owner, [workspaceVideo.id, folderVideo.id, privateVideo.id]],
@@ -265,18 +265,18 @@ describe("editing and deleting videos", () => {
 
         signIn(stranger)
         expect(await videos.updateVideoDetails(v.id, "Hijack")).toEqual(failed("Permission denied"))
-        expect(await videos.updateVideoPermissions(v.id, "PRIVATE")).toEqual(failed("Permission denied"))
+        expect(await videos.updateVideoPermissions(v.id, VideoVisibility.PRIVATE)).toEqual(failed("Permission denied"))
         state.session = null
-        expect(await videos.updateVideoPermissions(v.id, "PRIVATE")).toEqual(failed("Authentication required"))
+        expect(await videos.updateVideoPermissions(v.id, VideoVisibility.PRIVATE)).toEqual(failed("Authentication required"))
 
         signIn(owner)
         expect(await videos.updateVideoDetails(v.id, "x")).toEqual(failed("Title must be at least 2 characters"))
         expect(await videos.updateVideoDetails(v.id, " Better ", "  ")).toMatchObject({ video: { title: "Better", description: null } })
-        expect(await videos.updateVideoPermissions(v.id, "PRIVATE", [stranger.id, stranger.id])).toMatchObject({ video: { visibility: "PRIVATE", allowedUsers: JSON.stringify([stranger.id]) } })
-        expect(await videos.updateVideoPermissions(v.id, "PUBLIC", [stranger.id])).toMatchObject({ video: { visibility: "PUBLIC", allowedUsers: null } })
-        expect(await videos.updateVideoPermissions(v.id, "FOLDER")).toEqual(failed("Folder visibility needs the video to be in a folder"))
+        expect(await videos.updateVideoPermissions(v.id, VideoVisibility.PRIVATE, [stranger.id, stranger.id])).toMatchObject({ video: { visibility: VideoVisibility.PRIVATE, allowedUsers: JSON.stringify([stranger.id]) } })
+        expect(await videos.updateVideoPermissions(v.id, VideoVisibility.PUBLIC, [stranger.id])).toMatchObject({ video: { visibility: VideoVisibility.PUBLIC, allowedUsers: null } })
+        expect(await videos.updateVideoPermissions(v.id, VideoVisibility.FOLDER)).toEqual(failed("Folder visibility needs the video to be in a folder"))
         expect(await videos.updateVideoPermissions(v.id, "EVERYONE" as never)).toEqual(failed("Choose who can watch this video"))
-        expect(await videos.updateVideoPermissions(inFolder.id, "FOLDER")).toMatchObject({ video: { visibility: "FOLDER" } })
+        expect(await videos.updateVideoPermissions(inFolder.id, VideoVisibility.FOLDER)).toMatchObject({ video: { visibility: VideoVisibility.FOLDER } })
 
         // Workspace owners and admins cannot flip another member's private video to watch it.
         const member = await person("member")
@@ -284,13 +284,13 @@ describe("editing and deleting videos", () => {
         await join_(owner.workspaceId, member, WorkspaceRole.MEMBER)
         await join_(owner.workspaceId, wsAdmin, WorkspaceRole.ADMIN)
         const memberPrivate = await video(member, "member-private", {
-            visibility: "PRIVATE",
+            visibility: VideoVisibility.PRIVATE,
             workspaceId: owner.workspaceId,
         })
         signIn(owner)
-        expect(await videos.updateVideoPermissions(memberPrivate.id, "WORKSPACE")).toEqual(failed("Permission denied"))
+        expect(await videos.updateVideoPermissions(memberPrivate.id, VideoVisibility.WORKSPACE)).toEqual(failed("Permission denied"))
         signIn(wsAdmin, owner.workspaceId)
-        expect(await videos.updateVideoPermissions(memberPrivate.id, "WORKSPACE")).toEqual(failed("Permission denied"))
+        expect(await videos.updateVideoPermissions(memberPrivate.id, VideoVisibility.WORKSPACE)).toEqual(failed("Permission denied"))
 
         // Platform staff outside /admin do not bypass workspace roles.
         const siteAdmin = await person("siteAdmin", Role.ADMIN)
@@ -354,7 +354,7 @@ describe("uploadVideo", () => {
             ownerId: owner.id,
             workspaceId: owner.workspaceId,
             isProcessing: true,
-            visibility: "WORKSPACE",
+            visibility: VideoVisibility.WORKSPACE,
             allowedUsers: null,
         })
         expect(state.queueResumed).toBe(1)
@@ -364,13 +364,13 @@ describe("uploadVideo", () => {
         const owner = await person("owner")
         const f = await folder(owner, "folder-uuid")
         signIn(owner)
-        const result = await videos.uploadVideo("In folder", clip(), undefined, String(f.id), "FOLDER", ["someone"])
+        const result = await videos.uploadVideo("In folder", clip(), undefined, String(f.id), VideoVisibility.FOLDER, ["someone"])
         if ("error" in result) throw new Error(result.error)
         const match = result.video.path.match(new RegExp(`^/video/${owner.workspaceId}/([0-9a-f-]{36})\\.json/master\\.m3u8$`))
         expect(match).not.toBeNull()
         expect(existsSync(join(testDb.root, "data/vod", owner.workspaceId, match![1], "upload.mp4"))).toBe(true)
         expect(existsSync(join(testDb.root, "data/vod", owner.workspaceId, "folder-uuid"))).toBe(false)
-        expect(result.video).toMatchObject({ folderID: f.id, visibility: "FOLDER", allowedUsers: JSON.stringify(["someone"]) })
+        expect(result.video).toMatchObject({ folderID: f.id, visibility: VideoVisibility.FOLDER, allowedUsers: JSON.stringify(["someone"]) })
     })
 
     it("rejects invalid files, foreign folders, folders you are not in, Folder scope without a folder, and viewers", async () => {
@@ -387,7 +387,7 @@ describe("uploadVideo", () => {
         expect(await videos.uploadVideo("x", clip())).toEqual(failed("Title must be 2 to 50 characters"))
         expect(await videos.uploadVideo("Picture", clip("a.png", "image/png"))).toEqual(failed("Please upload a valid video file."))
         expect(await videos.uploadVideo("Wrong folder", clip(), undefined, String(foreign.id))).toEqual(failed("That folder is not in this workspace"))
-        expect(await videos.uploadVideo("No folder", clip(), undefined, undefined, "FOLDER")).toEqual(failed("Folder visibility needs the video to be in a folder"))
+        expect(await videos.uploadVideo("No folder", clip(), undefined, undefined, VideoVisibility.FOLDER)).toEqual(failed("Folder visibility needs the video to be in a folder"))
 
         signIn(member, owner.workspaceId)
         expect(await videos.uploadVideo("Not mine", clip(), undefined, String(ownersOnly.id))).toEqual(failed("You are not a member of that folder"))
@@ -411,8 +411,8 @@ describe("public API", () => {
     it("lists public videos and hides the rest by id, without folder names", async () => {
         const owner = await person("owner")
         const f = await folder(owner, "named")
-        const pub = await video(owner, "pub", { visibility: "PUBLIC", folderID: f.id })
-        const ws = await video(owner, "ws", { visibility: "WORKSPACE" })
+        const pub = await video(owner, "pub", { visibility: VideoVisibility.PUBLIC, folderID: f.id })
+        const ws = await video(owner, "ws", { visibility: VideoVisibility.WORKSPACE })
 
         const list = await get("/api/videos")
         expect(list.status).toBe(200)
@@ -429,7 +429,7 @@ describe("public API", () => {
     it("never returns the uploader's account details or the allowed list", async () => {
         const owner = await person("owner")
         await db.user.update({ where: { id: owner.id }, data: { hashedPassword: "secret-hash" } })
-        const pub = await video(owner, "pub", { visibility: "PUBLIC" })
+        const pub = await video(owner, "pub", { visibility: VideoVisibility.PUBLIC })
 
         const body = await (await get(`/api/videos/${pub.id}`)).json() as Record<string, unknown>
         expect(body.owner).toEqual({ id: owner.id, name: "owner" })
@@ -462,8 +462,8 @@ describe("thumbnails", () => {
     it("serves a thumbnail only to people who can watch the video", async () => {
         const owner = await person("owner")
         const stranger = await person("stranger")
-        const priv = await video(owner, "priv", { visibility: "PRIVATE" })
-        const pub = await video(owner, "pub", { visibility: "PUBLIC" })
+        const priv = await video(owner, "priv", { visibility: VideoVisibility.PRIVATE })
+        const pub = await video(owner, "pub", { visibility: VideoVisibility.PUBLIC })
         await db.video.updateMany({ data: { thumbnail: "/thumbnails/abc-123" } })
 
         const anonymous = await thumbnail(pub.id)
@@ -480,7 +480,7 @@ describe("thumbnails", () => {
 
     it("refuses a stored thumbnail value that is not a plain key", async () => {
         const owner = await person("owner")
-        const pub = await video(owner, "pub", { visibility: "PUBLIC" })
+        const pub = await video(owner, "pub", { visibility: VideoVisibility.PUBLIC })
         await db.video.update({ where: { id: pub.id }, data: { thumbnail: "/thumbnails/../secret" } })
         expect((await thumbnail(pub.id)).status).toBe(404)
     })

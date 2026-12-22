@@ -2,6 +2,7 @@ import { rm } from "fs/promises"
 import { join } from "path"
 import { db } from "@/lib/db-client"
 import { previewGifFile, videoStorageKey } from "@/lib/video-preview-files"
+import { VideoVisibility } from "@/lib/video-visibility"
 
 /**
  * Deleting a folder takes its videos out of it and leaves their files where they are. Storage is
@@ -20,8 +21,8 @@ export async function deleteFolderAndReleaseVideos(folderId: number): Promise<{ 
         await db.$transaction(async (tx) => {
             // A folder-wide video has no folder audience left, so it falls back to its uploader.
             await tx.video.updateMany({
-                where: { id: { in: videoIds }, visibility: "FOLDER" },
-                data: { visibility: "PRIVATE" },
+                where: { id: { in: videoIds }, visibility: VideoVisibility.FOLDER },
+                data: { visibility: VideoVisibility.PRIVATE },
             })
             await tx.video.updateMany({ where: { id: { in: videoIds } }, data: { folderID: null } })
             await tx.folder.delete({ where: { id: folderId } })

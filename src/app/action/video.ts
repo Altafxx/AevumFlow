@@ -21,16 +21,10 @@ import {
     watchViewerFor,
 } from "@/lib/workspace";
 import { resumeVideoQueue } from "@/lib/video-queue";
-import { roleHasPermission } from "@/lib/permission-map";
+import { Permission, roleHasPermission } from "@/lib/permission-map";
 import { zodError } from "@/lib/schemas/result";
 import { ownerVideoSchema, uploadDetailsSchema, uploadFileSchema } from "@/lib/schemas/video";
-import {
-    allowedUsersFor,
-    DEFAULT_VIDEO_VISIBILITY,
-    visibilityError,
-    visibleVideoWhere,
-    type VideoVisibility,
-} from "@/lib/video-visibility";
+import { allowedUsersFor, DEFAULT_VIDEO_VISIBILITY, visibilityError, visibleVideoWhere, VideoVisibility } from "@/lib/video-visibility";
 
 function failure(error: string) {
     return { error }
@@ -44,10 +38,10 @@ function revalidateVideoLists() {
 /** Public videos from every workspace. */
 export async function fetchExploreVideos() {
     const actor = await getActor()
-    if (!roleHasPermission(actor.role, "VIDEO_READ")) return []
+    if (!roleHasPermission(actor.role, Permission.VIDEO_READ)) return []
 
     return await db.video.findMany({
-        where: { visibility: "PUBLIC" },
+        where: { visibility: VideoVisibility.PUBLIC },
         orderBy: { createdAt: 'desc' },
         include: {
             workspace: { select: { id: true, name: true } },
@@ -62,7 +56,7 @@ export async function fetchExploreVideos() {
  */
 export async function fetchWorkspaceHome() {
     const actor = await getActor()
-    if (!actor.id || !roleHasPermission(actor.role, "VIDEO_READ")) return null
+    if (!actor.id || !roleHasPermission(actor.role, Permission.VIDEO_READ)) return null
     const context = await getWorkspaceContext(actor)
     if (!context) return null
     const actorId = actor.id
@@ -84,7 +78,7 @@ export async function fetchWorkspaceHome() {
     const openFolderIds = new Set(folders.filter((folder) => folder.members.length > 0).map((folder) => folder.id))
     return {
         workspace: { id: workspaceId, name: context.current.name, role: context.current.role },
-        canUpload: canCreateInWorkspace(actor, context.current.role, "VIDEO_CREATE"),
+        canUpload: canCreateInWorkspace(actor, context.current.role, Permission.VIDEO_CREATE),
         // A video in a folder the viewer cannot open still shows, without its folder.
         videos: videos.filter((video) => video.folderID == null || !openFolderIds.has(video.folderID)),
         folders: folders.map((folder) => ({
@@ -98,7 +92,7 @@ export async function fetchWorkspaceHome() {
 
 export async function fetchHomeVideoStatuses(ids: number[]) {
     const actor = await getActor()
-    if (!roleHasPermission(actor.role, "VIDEO_READ")) return []
+    if (!roleHasPermission(actor.role, Permission.VIDEO_READ)) return []
 
     const unique = [...new Set(ids.filter((id) => Number.isInteger(id) && id > 0))].slice(0, 50)
     if (unique.length === 0) return []
@@ -124,7 +118,7 @@ export async function updateVideoDetails(videoId: number, title: string, descrip
 
     const actor = await getActor()
     const video = await db.video.findUnique({ where: { id: videoId } })
-    if (!video || !(await canManageItem(actor, video, "VIDEO_UPDATE"))) {
+    if (!video || !(await canManageItem(actor, video, Permission.VIDEO_UPDATE))) {
         return failure('Permission denied')
     }
 
@@ -144,7 +138,7 @@ export async function updateVideoDetails(videoId: number, title: string, descrip
 export async function deleteVideo(videoId: number) {
     const actor = await getActor()
     const video = await db.video.findUnique({ where: { id: videoId } })
-    if (!video || !(await canManageItem(actor, video, "VIDEO_DELETE"))) {
+    if (!video || !(await canManageItem(actor, video, Permission.VIDEO_DELETE))) {
         return failure('Permission denied')
     }
     if (video.isProcessing) {
@@ -171,7 +165,7 @@ export async function updateVideoPermissions(videoId: number, visibility: VideoV
         where: { id: videoId }
     });
 
-    if (!video || video.ownerId !== actor.id || !roleHasPermission(actor.role, "VIDEO_UPDATE")) {
+    if (!video || video.ownerId !== actor.id || !roleHasPermission(actor.role, Permission.VIDEO_UPDATE)) {
         return failure('Permission denied');
     }
 
@@ -205,7 +199,7 @@ export async function uploadVideo(
 
     const actor = await getActor()
     const context = await getWorkspaceContext(actor)
-    if (!context || !canCreateInWorkspace(actor, context.current.role, "VIDEO_CREATE")) {
+    if (!context || !canCreateInWorkspace(actor, context.current.role, Permission.VIDEO_CREATE)) {
         return failure('You do not have permission to upload videos in this workspace')
     }
     const ownerId = actor.id;

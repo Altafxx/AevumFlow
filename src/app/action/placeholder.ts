@@ -4,11 +4,12 @@ import { requirePermission } from "@/lib/access"
 import { storePlaceholderThumbnail, placeholderThumbnailExists } from "@/lib/placeholder-thumbnail"
 import { isUploadedFile } from "@/lib/schemas/video"
 import { hasSuperAdmin } from "@/lib/setup"
+import { Permission } from "@/lib/permission-map"
 
 export async function savePlaceholderThumbnail(formData: FormData) {
     const setupOpen = !(await hasSuperAdmin())
     if (!setupOpen) {
-        const { allowed } = await requirePermission("VIDEO_CREATE")
+        const { allowed } = await requirePermission(Permission.VIDEO_CREATE)
         if (!allowed) return { error: "You do not have permission to create the placeholder thumbnail" }
         if (await placeholderThumbnailExists()) return { ok: true as const }
     }

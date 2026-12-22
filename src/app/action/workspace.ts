@@ -23,6 +23,7 @@ import {
     workspaceRoleHas,
     WorkspaceRole,
 } from "@/lib/workspace-roles"
+import { Permission } from "@/lib/permission-map"
 
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000
 const NAME_MAX = 80
@@ -73,8 +74,8 @@ export async function fetchWorkspaceNav() {
     return {
         current: context.current,
         workspaces: context.workspaces,
-        canUpload: canCreateInWorkspace(actor, context.current.role, "VIDEO_CREATE"),
-        canCreateFolder: canCreateInWorkspace(actor, context.current.role, "FOLDER_CREATE"),
+        canUpload: canCreateInWorkspace(actor, context.current.role, Permission.VIDEO_CREATE),
+        canCreateFolder: canCreateInWorkspace(actor, context.current.role, Permission.FOLDER_CREATE),
     }
 }
 

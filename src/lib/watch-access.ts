@@ -1,5 +1,5 @@
-import { isRole, roleHasPermission, type Role } from "@/lib/permission-map"
-import type { VideoVisibility, VisibilityViewer } from "@/lib/video-visibility"
+import { Permission, isRole, roleHasPermission, type Role } from "@/lib/permission-map"
+import { VideoVisibility, type VisibilityViewer } from "@/lib/video-visibility"
 
 export type WatchViewer = VisibilityViewer
 
@@ -31,12 +31,12 @@ function listed(raw: string | null, userId: string) {
  * owners do not bypass this. `visibleVideoWhere` is the query form of this rule.
  */
 export function canWatchVideo(viewer: WatchViewer, video: WatchTarget) {
-    if (!roleHasPermission(viewer.role, "VIDEO_READ")) return false
-    if (video.visibility === "PUBLIC") return true
+    if (!roleHasPermission(viewer.role, Permission.VIDEO_READ)) return false
+    if (video.visibility === VideoVisibility.PUBLIC) return true
     if (!viewer.id) return false
     if (video.ownerId === viewer.id) return true
     if (listed(video.allowedUsers, viewer.id)) return true
-    if (video.visibility === "WORKSPACE") return viewer.workspaceIds?.includes(video.workspaceId) ?? false
-    if (video.visibility === "FOLDER") return video.folderID != null && (viewer.folderIds?.includes(video.folderID) ?? false)
+    if (video.visibility === VideoVisibility.WORKSPACE) return viewer.workspaceIds?.includes(video.workspaceId) ?? false
+    if (video.visibility === VideoVisibility.FOLDER) return video.folderID != null && (viewer.folderIds?.includes(video.folderID) ?? false)
     return false
 }

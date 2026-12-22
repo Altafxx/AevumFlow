@@ -1,5 +1,5 @@
 import { WorkspaceRole } from "@/lib/workspace-roles"
-import { Role } from "@/lib/permission-map"
+import { Permission, Role } from "@/lib/permission-map"
 import { compare } from "bcrypt"
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { clearTables, createTestDatabase } from "@/test-utils/test-db"
@@ -287,7 +287,7 @@ describe("getActor", () => {
         const user = await db.user.create({ data: { email: "actor@example.test", role: Role.ADMIN } })
         state.session = { user: { id: user.id, email: "actor@example.test" } }
         expect(await access.getActor()).toEqual({ id: user.id, role: Role.ADMIN })
-        expect(await access.requirePermission("FOLDER_DELETE")).toMatchObject({ allowed: true })
+        expect(await access.requirePermission(Permission.FOLDER_DELETE)).toMatchObject({ allowed: true })
     })
 
     it("treats a session whose user no longer exists as signed out, even when the email matches", async () => {
@@ -298,7 +298,7 @@ describe("getActor", () => {
 
     it("treats signed-out visitors as guests without permissions", async () => {
         expect(await access.getActor()).toEqual({ id: null, role: null })
-        expect(await access.requirePermission("VIDEO_READ")).toMatchObject({ allowed: false })
+        expect(await access.requirePermission(Permission.VIDEO_READ)).toMatchObject({ allowed: false })
         state.session = { user: { id: "ghost", email: "ghost@example.test" } }
         expect(await access.getActor()).toEqual({ id: null, role: null })
     })

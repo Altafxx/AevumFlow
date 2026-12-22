@@ -5,6 +5,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { clearTables, createTestDatabase } from "@/test-utils/test-db"
+import { VideoVisibility } from "@/lib/video-visibility"
 
 const state = vi.hoisted(() => ({
     session: null as null | { user: { id: string; email: string; name: string } },
@@ -280,13 +281,13 @@ describe("deleting and editing folders", () => {
         const ws = await personalWorkspace(owner)
         const folder = await createFolderAs(owner, ws, "Scoped")
         const base = { filename: "c.mp4", workspaceId: ws, ownerId: owner.id, folderID: folder.id, isProcessing: false }
-        const folderOnly = await db.video.create({ data: { ...base, title: "f", path: `/video${folder.path}/f.json/master.m3u8`, visibility: "FOLDER" } })
-        const pub = await db.video.create({ data: { ...base, title: "p", path: `/video${folder.path}/p.json/master.m3u8`, visibility: "PUBLIC" } })
+        const folderOnly = await db.video.create({ data: { ...base, title: "f", path: `/video${folder.path}/f.json/master.m3u8`, visibility: VideoVisibility.FOLDER } })
+        const pub = await db.video.create({ data: { ...base, title: "p", path: `/video${folder.path}/p.json/master.m3u8`, visibility: VideoVisibility.PUBLIC } })
 
         signIn(owner, ws)
         expect(await folders.deleteFolder(folder.id)).toMatchObject({ message: expect.stringContaining("now private") })
-        expect(await db.video.findUniqueOrThrow({ where: { id: folderOnly.id } })).toMatchObject({ folderID: null, visibility: "PRIVATE" })
-        expect(await db.video.findUniqueOrThrow({ where: { id: pub.id } })).toMatchObject({ folderID: null, visibility: "PUBLIC" })
+        expect(await db.video.findUniqueOrThrow({ where: { id: folderOnly.id } })).toMatchObject({ folderID: null, visibility: VideoVisibility.PRIVATE })
+        expect(await db.video.findUniqueOrThrow({ where: { id: pub.id } })).toMatchObject({ folderID: null, visibility: VideoVisibility.PUBLIC })
     })
 
     it("takes a deleted folder's videos out of it without moving files or changing playback paths", async () => {

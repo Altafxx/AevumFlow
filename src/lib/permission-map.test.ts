@@ -12,6 +12,7 @@ import {
     roleHasPermission,
     rolesUpTo,
 } from "./permission-map"
+import { Permission } from "@/lib/permission-map"
 
 describe("roleHasPermission", () => {
     it("gives staff and users every permission", () => {
@@ -21,15 +22,15 @@ describe("roleHasPermission", () => {
     })
 
     it("limits guests to reading", () => {
-        expect(roleHasPermission(Role.VIEWER, "VIDEO_READ")).toBe(true)
-        expect(roleHasPermission(Role.VIEWER, "FOLDER_READ")).toBe(true)
-        expect(roleHasPermission(Role.VIEWER, "VIDEO_CREATE")).toBe(false)
-        expect(roleHasPermission(Role.VIEWER, "FOLDER_DELETE")).toBe(false)
+        expect(roleHasPermission(Role.VIEWER, Permission.VIDEO_READ)).toBe(true)
+        expect(roleHasPermission(Role.VIEWER, Permission.FOLDER_READ)).toBe(true)
+        expect(roleHasPermission(Role.VIEWER, Permission.VIDEO_CREATE)).toBe(false)
+        expect(roleHasPermission(Role.VIEWER, Permission.FOLDER_DELETE)).toBe(false)
     })
 
     it("treats a missing role as a guest", () => {
-        expect(roleHasPermission(null, "VIDEO_READ")).toBe(true)
-        expect(roleHasPermission(undefined, "VIDEO_CREATE")).toBe(false)
+        expect(roleHasPermission(null, Permission.VIDEO_READ)).toBe(true)
+        expect(roleHasPermission(undefined, Permission.VIDEO_CREATE)).toBe(false)
     })
 })
 

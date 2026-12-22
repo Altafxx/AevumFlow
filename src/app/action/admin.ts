@@ -13,7 +13,7 @@ import { videoStorageMap } from "@/lib/storage-usage"
 import { accountProfileSchema } from "@/lib/schemas/account"
 import { zodError } from "@/lib/schemas/result"
 import { adminVideoSchema } from "@/lib/schemas/video"
-import { visibilityError, type VideoVisibility } from "@/lib/video-visibility"
+import { visibilityError, VideoVisibility } from "@/lib/video-visibility"
 
 function ownerLabel(owner: { name: string | null; email: string | null } | null) {
     return owner?.name || owner?.email || null
@@ -312,7 +312,7 @@ export async function updateAdminVideo(videoId: number, title: string, descripti
             title: nextTitle,
             description: nextDescription ? nextDescription : null,
             visibility: parsed.data.visibility,
-            ...(parsed.data.visibility === "PUBLIC" ? { allowedUsers: null } : {}),
+            ...(parsed.data.visibility === VideoVisibility.PUBLIC ? { allowedUsers: null } : {}),
         },
     })
 

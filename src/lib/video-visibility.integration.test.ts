@@ -2,7 +2,7 @@ import { Role } from "@/lib/permission-map"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { clearTables, createTestDatabase } from "@/test-utils/test-db"
 import { canWatchVideo } from "@/lib/watch-access"
-import { VIDEO_VISIBILITIES, visibleVideoWhere, type VisibilityViewer } from "@/lib/video-visibility"
+import { VideoVisibility, VIDEO_VISIBILITIES, visibleVideoWhere, type VisibilityViewer } from "@/lib/video-visibility"
 
 let testDb: ReturnType<typeof createTestDatabase>
 let db: typeof import("@/lib/db-client").db
@@ -48,7 +48,7 @@ describe("visibleVideoWhere", () => {
                 }
             }
         }
-        await db.video.create({ data: { title: "elsewhere", filename: "f.mp4", path: "/video/elsewhere", ownerId: "other", workspaceId: otherWs.id, visibility: "WORKSPACE" } })
+        await db.video.create({ data: { title: "elsewhere", filename: "f.mp4", path: "/video/elsewhere", ownerId: "other", workspaceId: otherWs.id, visibility: VideoVisibility.WORKSPACE } })
 
         const all = await db.video.findMany()
         const viewers: VisibilityViewer[] = [
