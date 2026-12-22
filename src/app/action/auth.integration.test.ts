@@ -1,3 +1,4 @@
+import { WorkspaceRole } from "@/lib/workspace-roles"
 import { Role } from "@/lib/permission-map"
 import { compare } from "bcrypt"
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
@@ -93,7 +94,7 @@ describe("registerUser without email verification", () => {
         expect(await compare("password123", user.hashedPassword!)).toBe(true)
 
         const owned = await db.workspaceMember.findMany({ where: { userId: user.id } })
-        expect(owned).toEqual([expect.objectContaining({ role: "OWNER" })])
+        expect(owned).toEqual([expect.objectContaining({ role: WorkspaceRole.OWNER })])
         expect(state.mail).toEqual([])
     })
 

@@ -22,7 +22,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { WORKSPACE_CHANGED_EVENT } from "@/components/workspace-switcher"
-import { formatWorkspaceRole, type WorkspaceRole } from "@/lib/workspace-roles"
+import { formatWorkspaceRole, WorkspaceRole } from "@/lib/workspace-roles"
 
 type Settings = NonNullable<Awaited<ReturnType<typeof fetchWorkspaceSettings>>>
 
@@ -83,7 +83,7 @@ export function WorkspaceManager({ initial }: { initial: Settings }) {
     const [name, setName] = useState(workspace.name)
     const [renaming, setRenaming] = useState(false)
     const [inviteEmail, setInviteEmail] = useState("")
-    const [inviteRole, setInviteRole] = useState<WorkspaceRole>(initial.assignableRoles.includes("MEMBER") ? "MEMBER" : initial.assignableRoles[0] ?? "VIEWER")
+    const [inviteRole, setInviteRole] = useState<WorkspaceRole>(initial.assignableRoles.includes(WorkspaceRole.MEMBER) ? WorkspaceRole.MEMBER : initial.assignableRoles[0] ?? WorkspaceRole.VIEWER)
     const [inviting, setInviting] = useState(false)
     const [createdLink, setCreatedLink] = useState<{ link: string; note: string } | null>(null)
     const [deleteOpen, setDeleteOpen] = useState(false)
@@ -251,7 +251,7 @@ export function WorkspaceManager({ initial }: { initial: Settings }) {
                                     </SelectContent>
                                 </Select>
                             ) : (
-                                <Badge variant={member.role === "OWNER" ? "default" : "secondary"}>{formatWorkspaceRole(member.role)}</Badge>
+                                <Badge variant={member.role === WorkspaceRole.OWNER ? "default" : "secondary"}>{formatWorkspaceRole(member.role)}</Badge>
                             )}
                             {member.canRemove ? (
                                 <ConfirmButton

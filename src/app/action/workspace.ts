@@ -21,7 +21,7 @@ import {
     canRemoveWorkspaceMember,
     isWorkspaceRole,
     workspaceRoleHas,
-    type WorkspaceRole,
+    WorkspaceRole,
 } from "@/lib/workspace-roles"
 
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000
@@ -123,7 +123,7 @@ export async function fetchWorkspaceSettings() {
             role: member.role,
             joinedAt: member.createdAt.toISOString(),
             isYou: member.user.id === actor.id,
-            canChangeRole: member.user.id !== actor.id && member.role !== "OWNER"
+            canChangeRole: member.user.id !== actor.id && member.role !== WorkspaceRole.OWNER
                 && assignableWorkspaceRoles(role).some((next) => canChangeWorkspaceRole(role, member.role, next)),
             canRemove: member.user.id !== actor.id && canRemoveWorkspaceMember(role, member.role),
         })),

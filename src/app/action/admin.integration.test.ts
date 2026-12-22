@@ -1,3 +1,4 @@
+import { WorkspaceRole } from "@/lib/workspace-roles"
 import { Role as RoleValue } from "@/lib/permission-map"
 import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
@@ -189,8 +190,8 @@ describe("usage statistics", () => {
         const viewer = await account("viewer", RoleValue.USER)
         await db.workspaceMember.createMany({
             data: [
-                { workspaceId: owner.workspaceId, userId: helper.id, role: "ADMIN" },
-                { workspaceId: owner.workspaceId, userId: viewer.id, role: "VIEWER" },
+                { workspaceId: owner.workspaceId, userId: helper.id, role: WorkspaceRole.ADMIN },
+                { workspaceId: owner.workspaceId, userId: viewer.id, role: WorkspaceRole.VIEWER },
             ],
         })
         const f = await folder(owner, "Locked")
@@ -211,7 +212,7 @@ describe("usage statistics", () => {
         expect(usage?.stats.folders).toEqual([expect.objectContaining({ name: "Locked", storageBytes: 70, videoCount: 1 })])
         expect(usage?.stats.accounts.map((item) => [item.name, item.workspaceRole, item.videoCount]).sort()).toEqual([
             ["helper", RoleValue.ADMIN, 1],
-            ["user", "OWNER", 1],
+            ["user", WorkspaceRole.OWNER, 1],
             ["viewer", RoleValue.VIEWER, 0],
         ])
         expect(usage?.stats.apiKeys).toEqual([])

@@ -1,3 +1,4 @@
+import { WorkspaceRole } from "@/lib/workspace-roles"
 import { Role } from "@/lib/permission-map"
 import { existsSync } from "node:fs"
 import { join } from "node:path"
@@ -103,7 +104,7 @@ describe("createInitialAdmin", () => {
         expect(admins).toHaveLength(1)
         expect(admins[0]).toMatchObject({ email: "owner@example.test", name: "owner" })
         expect(admins[0].emailVerified).not.toBeNull()
-        expect(await db.workspaceMember.findMany({ where: { userId: admins[0].id } })).toEqual([expect.objectContaining({ role: "OWNER" })])
+        expect(await db.workspaceMember.findMany({ where: { userId: admins[0].id } })).toEqual([expect.objectContaining({ role: WorkspaceRole.OWNER })])
         expect(await db.siteSettings.findUnique({ where: { id: 1 } })).toMatchObject({ homeHoverPreview: "gif", requireEmailVerification: false, smtpHost: null })
     })
 

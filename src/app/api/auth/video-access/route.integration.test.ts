@@ -1,3 +1,4 @@
+import { WorkspaceRole } from "@/lib/workspace-roles"
 import { Role } from "@/lib/permission-map"
 import { NextRequest } from "next/server"
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
@@ -51,7 +52,7 @@ async function seedFixture() {
         data: {
             name: "Owner's workspace",
             ownerId: owner.id,
-            members: { create: { userId: owner.id, role: "OWNER" } },
+            members: { create: { userId: owner.id, role: WorkspaceRole.OWNER } },
         },
     })
     const folder = await db.folder.create({
@@ -153,7 +154,7 @@ describe("GET/HEAD /api/auth/video-access", () => {
             data: { email: "member@test.local", name: "Member", hashedPassword: "hash", role: Role.USER },
         })
         await db.workspaceMember.create({
-            data: { workspaceId: workspace.id, userId: member.id, role: "VIEWER" },
+            data: { workspaceId: workspace.id, userId: member.id, role: WorkspaceRole.VIEWER },
         })
         await db.folderMember.create({ data: { folderId: folder.id, userId: member.id } })
         state.token = { sub: member.id, role: Role.USER }
@@ -163,7 +164,7 @@ describe("GET/HEAD /api/auth/video-access", () => {
         const wsOnly = await db.user.create({
             data: { email: "wsonly@test.local", name: "WsOnly", hashedPassword: "hash", role: Role.USER },
         })
-        await db.workspaceMember.create({ data: { workspaceId: workspace.id, userId: wsOnly.id, role: "VIEWER" } })
+        await db.workspaceMember.create({ data: { workspaceId: workspace.id, userId: wsOnly.id, role: WorkspaceRole.VIEWER } })
 
         await db.video.update({ where: { id: privateVideo.id }, data: { visibility: "FOLDER" } })
         expect((await GET(makeRequest(privateVideo.path))).status).toBe(200)

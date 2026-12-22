@@ -1,3 +1,4 @@
+import { WorkspaceRole } from "@/lib/workspace-roles"
 import { Role } from "@/lib/permission-map"
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
@@ -90,7 +91,7 @@ function signIn(who: Person, workspaceId = who.workspaceId) {
     state.cookie = workspaceId
 }
 
-async function join_(workspaceId: string, who: Person, role: "ADMIN" | "MEMBER" | "VIEWER") {
+async function join_(workspaceId: string, who: Person, role: Exclude<WorkspaceRole, typeof WorkspaceRole.OWNER>) {
     await db.workspaceMember.create({ data: { workspaceId, userId: who.id, role } })
 }
 
@@ -165,7 +166,7 @@ describe("workspace home", () => {
     it("groups watchable videos by open folders and hides other folders from members", async () => {
         const owner = await person("owner")
         const member = await person("member")
-        await join_(owner.workspaceId, member, "MEMBER")
+        await join_(owner.workspaceId, member, WorkspaceRole.MEMBER)
         const shared = await folder(owner, "shared", [owner, member])
         const secret = await folder(owner, "secret", [owner])
         await video(owner, "root-workspace", { visibility: "WORKSPACE" })
@@ -188,7 +189,7 @@ describe("workspace home", () => {
     it("shows the workspace Owner folders they are not in as locked, with no videos", async () => {
         const owner = await person("owner")
         const admin = await person("admin")
-        await join_(owner.workspaceId, admin, "ADMIN")
+        await join_(owner.workspaceId, admin, WorkspaceRole.ADMIN)
         const adminsFolder = await folder({ ...admin, workspaceId: owner.workspaceId }, "admins", [admin])
         await video({ ...admin, workspaceId: owner.workspaceId }, "admins-folder-video", { visibility: "FOLDER", folderID: adminsFolder.id })
 
@@ -224,8 +225,8 @@ describe("watching by scope", () => {
         const allowed = await person("allowed")
         const stranger = await person("stranger")
         const superAdmin = await person("root", Role.SUPER_ADMIN)
-        await join_(owner.workspaceId, wsMember, "VIEWER")
-        await join_(owner.workspaceId, folderMember, "VIEWER")
+        await join_(owner.workspaceId, wsMember, WorkspaceRole.VIEWER)
+        await join_(owner.workspaceId, folderMember, WorkspaceRole.VIEWER)
         const f = await folder(owner, "f", [owner, folderMember])
         const list = JSON.stringify([allowed.id])
         const workspaceVideo = await video(owner, "ws", { visibility: "WORKSPACE", allowedUsers: list })
@@ -280,8 +281,8 @@ describe("editing and deleting videos", () => {
         // Workspace owners and admins cannot flip another member's private video to watch it.
         const member = await person("member")
         const wsAdmin = await person("wsAdmin")
-        await join_(owner.workspaceId, member, "MEMBER")
-        await join_(owner.workspaceId, wsAdmin, "ADMIN")
+        await join_(owner.workspaceId, member, WorkspaceRole.MEMBER)
+        await join_(owner.workspaceId, wsAdmin, WorkspaceRole.ADMIN)
         const memberPrivate = await video(member, "member-private", {
             visibility: "PRIVATE",
             workspaceId: owner.workspaceId,
@@ -318,9 +319,9 @@ describe("editing and deleting videos", () => {
         const admin = await person("wsadmin")
         const member = await person("member")
         const viewer = await person("viewer")
-        await join_(owner.workspaceId, admin, "ADMIN")
-        await join_(owner.workspaceId, member, "MEMBER")
-        await join_(owner.workspaceId, viewer, "VIEWER")
+        await join_(owner.workspaceId, admin, WorkspaceRole.ADMIN)
+        await join_(owner.workspaceId, member, WorkspaceRole.MEMBER)
+        await join_(owner.workspaceId, viewer, WorkspaceRole.VIEWER)
         const ownersVideo = await video(owner, "owners")
         const membersVideo = await video({ ...member, workspaceId: owner.workspaceId }, "members")
 
@@ -377,8 +378,8 @@ describe("uploadVideo", () => {
         const other = await person("other")
         const member = await person("member")
         const viewer = await person("viewer")
-        await join_(owner.workspaceId, member, "MEMBER")
-        await join_(owner.workspaceId, viewer, "VIEWER")
+        await join_(owner.workspaceId, member, WorkspaceRole.MEMBER)
+        await join_(owner.workspaceId, viewer, WorkspaceRole.VIEWER)
         const foreign = await folder(other, "foreign")
         const ownersOnly = await folder(owner, "owners-only")
 

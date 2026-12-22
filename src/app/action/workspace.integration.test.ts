@@ -1,3 +1,4 @@
+import { WorkspaceRole } from "@/lib/workspace-roles"
 import { Role } from "@/lib/permission-map"
 import { createHash } from "node:crypto"
 import { existsSync, mkdirSync, writeFileSync } from "node:fs"
@@ -34,7 +35,7 @@ vi.mock("@/lib/minio-client", () => ({
 }))
 
 type Db = typeof import("@/lib/db-client")["db"]
-type Member = "ADMIN" | "MEMBER" | "VIEWER"
+type Member = Exclude<WorkspaceRole, typeof WorkspaceRole.OWNER>
 type TestUser = { id: string; email: string }
 
 let testDb: { root: string; cleanup: () => void }
@@ -107,10 +108,10 @@ async function team() {
     const admin2 = await user("admin2")
     const member = await user("member")
     const viewer = await user("viewer")
-    await addMember(ws, admin, "ADMIN")
-    await addMember(ws, admin2, "ADMIN")
-    await addMember(ws, member, "MEMBER")
-    await addMember(ws, viewer, "VIEWER")
+    await addMember(ws, admin, WorkspaceRole.ADMIN)
+    await addMember(ws, admin2, WorkspaceRole.ADMIN)
+    await addMember(ws, member, WorkspaceRole.MEMBER)
+    await addMember(ws, viewer, WorkspaceRole.VIEWER)
     return { owner, ws, admin, admin2, member, viewer }
 }
 
@@ -119,13 +120,13 @@ describe("invites", () => {
         await user("owner")
         const ws = await personalWorkspace({ id: "owner", email: "owner@example.test" })
         const admin = await user("admin")
-        await addMember(ws, admin, "ADMIN")
+        await addMember(ws, admin, WorkspaceRole.ADMIN)
         signIn(admin, ws)
 
-        expect(await invites.createWorkspaceInvite({ role: "OWNER" })).toEqual({
+        expect(await invites.createWorkspaceInvite({ role: WorkspaceRole.OWNER })).toEqual({
             error: "You cannot invite people with that role",
         })
-        for (const role of ["VIEWER", "MEMBER", "ADMIN"]) {
+        for (const role of [WorkspaceRole.VIEWER, WorkspaceRole.MEMBER, WorkspaceRole.ADMIN]) {
             expect(await invites.createWorkspaceInvite({ role })).toMatchObject({ ok: true })
         }
     })
@@ -133,7 +134,7 @@ describe("invites", () => {
     it("does not let members create invites", async () => {
         const t = await team()
         signIn(t.member, t.ws)
-        expect(await invites.createWorkspaceInvite({ role: "VIEWER" })).toEqual({
+        expect(await invites.createWorkspaceInvite({ role: WorkspaceRole.VIEWER })).toEqual({
             error: "You cannot invite people with that role",
         })
     })
@@ -141,7 +142,7 @@ describe("invites", () => {
     it("stores only a hash of the invite token, expiring in 7 days", async () => {
         const t = await team()
         signIn(t.owner, t.ws)
-        const link = await createInvite({ role: "VIEWER" })
+        const link = await createInvite({ role: WorkspaceRole.VIEWER })
 
         const row = await db.workspaceInvite.findUniqueOrThrow({ where: { id: link.id } })
         expect(row.tokenHash).toBe(createHash("sha256").update(link.token).digest("hex"))
@@ -156,12 +157,12 @@ describe("invites", () => {
     it("lets several people use a link invite until it is revoked", async () => {
         const t = await team()
         signIn(t.owner, t.ws)
-        const link = await createInvite({ role: "VIEWER" })
+        const link = await createInvite({ role: WorkspaceRole.VIEWER })
 
         const first = await user("first")
         signIn(first)
         expect(await invites.acceptWorkspaceInvite(link.token)).toMatchObject({ ok: true })
-        expect(await membershipRole(t.ws, first.id)).toBe("VIEWER")
+        expect(await membershipRole(t.ws, first.id)).toBe(WorkspaceRole.VIEWER)
 
         const second = await user("second")
         signIn(second)
@@ -181,7 +182,7 @@ describe("invites", () => {
         const t = await team()
         const invitee = await user("invitee", { email: "invitee@example.test" })
         signIn(t.owner, t.ws)
-        const link = await createInvite({ role: "MEMBER", email: invitee.email })
+        const link = await createInvite({ role: WorkspaceRole.MEMBER, email: invitee.email })
 
         const stranger = await user("stranger")
         signIn(stranger)
@@ -191,7 +192,7 @@ describe("invites", () => {
 
         signIn(invitee)
         expect(await invites.acceptWorkspaceInvite(link.token)).toMatchObject({ ok: true })
-        expect(await membershipRole(t.ws, invitee.id)).toBe("MEMBER")
+        expect(await membershipRole(t.ws, invitee.id)).toBe(WorkspaceRole.MEMBER)
         expect(await invites.acceptWorkspaceInvite(link.token)).toEqual({
             error: "This invite is invalid or has already been used",
         })
@@ -200,7 +201,7 @@ describe("invites", () => {
     it("rejects expired invites", async () => {
         const t = await team()
         signIn(t.owner, t.ws)
-        const link = await createInvite({ role: "VIEWER" })
+        const link = await createInvite({ role: WorkspaceRole.VIEWER })
         await db.workspaceInvite.update({
             where: { id: link.id },
             data: { expiresAt: new Date(Date.now() - 1000) },
@@ -217,7 +218,7 @@ describe("invites", () => {
     it("asks signed-out visitors to sign in before accepting", async () => {
         const t = await team()
         signIn(t.owner, t.ws)
-        const link = await createInvite({ role: "VIEWER" })
+        const link = await createInvite({ role: WorkspaceRole.VIEWER })
         state.session = null
         expect(await invites.acceptWorkspaceInvite(link.token)).toEqual({ error: "Sign in to accept this invite" })
     })
@@ -227,32 +228,32 @@ describe("changing roles and removing members", () => {
     it("does not let admins promote anyone to owner", async () => {
         const t = await team()
         signIn(t.admin, t.ws)
-        expect(await invites.changeWorkspaceMemberRole(t.member.id, "OWNER")).toEqual({
+        expect(await invites.changeWorkspaceMemberRole(t.member.id, WorkspaceRole.OWNER)).toEqual({
             error: "You can only change members below your role, up to your own role",
         })
-        expect(await membershipRole(t.ws, t.member.id)).toBe("MEMBER")
+        expect(await membershipRole(t.ws, t.member.id)).toBe(WorkspaceRole.MEMBER)
     })
 
     it("lets admins promote members up to admin", async () => {
         const t = await team()
         signIn(t.admin, t.ws)
-        expect(await invites.changeWorkspaceMemberRole(t.member.id, "ADMIN")).toMatchObject({ ok: true })
-        expect(await membershipRole(t.ws, t.member.id)).toBe("ADMIN")
+        expect(await invites.changeWorkspaceMemberRole(t.member.id, WorkspaceRole.ADMIN)).toMatchObject({ ok: true })
+        expect(await membershipRole(t.ws, t.member.id)).toBe(WorkspaceRole.ADMIN)
     })
 
     it("does not let admins change another admin", async () => {
         const t = await team()
         signIn(t.admin, t.ws)
-        expect(await invites.changeWorkspaceMemberRole(t.admin2.id, "VIEWER")).toEqual({
+        expect(await invites.changeWorkspaceMemberRole(t.admin2.id, WorkspaceRole.VIEWER)).toEqual({
             error: "You can only change members below your role, up to your own role",
         })
-        expect(await membershipRole(t.ws, t.admin2.id)).toBe("ADMIN")
+        expect(await membershipRole(t.ws, t.admin2.id)).toBe(WorkspaceRole.ADMIN)
     })
 
     it("does not let members change roles", async () => {
         const t = await team()
         signIn(t.member, t.ws)
-        expect(await invites.changeWorkspaceMemberRole(t.viewer.id, "MEMBER")).toEqual({
+        expect(await invites.changeWorkspaceMemberRole(t.viewer.id, WorkspaceRole.MEMBER)).toEqual({
             error: "You can only change members below your role, up to your own role",
         })
     })
@@ -330,7 +331,7 @@ describe("deleting a workspace", () => {
         await db.video.create({
             data: { title: "Clip", filename: "clip.mp4", path: `/video/${t.ws}/x.json/master.m3u8`, workspaceId: t.ws, ownerId: t.owner.id, folderID: created.folder.id, isProcessing: false },
         })
-        await createInvite({ role: "VIEWER" })
+        await createInvite({ role: WorkspaceRole.VIEWER })
 
         expect(await invites.deleteWorkspace(await nameOf(t.ws))).toMatchObject({ ok: true })
 

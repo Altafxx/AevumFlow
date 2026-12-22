@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import {
+    WorkspaceRole,
     assignableWorkspaceRoles,
     canChangeWorkspaceRole,
     canRemoveWorkspaceMember,
@@ -11,32 +12,32 @@ import {
 describe("workspaceRoleHas", () => {
     it("gives the owner every permission", () => {
         for (const permission of ["CONTENT_CREATE", "CONTENT_MANAGE_ANY", "MEMBER_MANAGE", "INVITE_MANAGE", "WORKSPACE_RENAME", "WORKSPACE_DELETE", "STATISTICS_VIEW"] as const) {
-            expect(workspaceRoleHas("OWNER", permission)).toBe(true)
+            expect(workspaceRoleHas(WorkspaceRole.OWNER, permission)).toBe(true)
         }
     })
 
     it("shows workspace statistics to owners and admins only", () => {
-        expect(workspaceRoleHas("ADMIN", "STATISTICS_VIEW")).toBe(true)
-        expect(workspaceRoleHas("MEMBER", "STATISTICS_VIEW")).toBe(false)
-        expect(workspaceRoleHas("VIEWER", "STATISTICS_VIEW")).toBe(false)
+        expect(workspaceRoleHas(WorkspaceRole.ADMIN, "STATISTICS_VIEW")).toBe(true)
+        expect(workspaceRoleHas(WorkspaceRole.MEMBER, "STATISTICS_VIEW")).toBe(false)
+        expect(workspaceRoleHas(WorkspaceRole.VIEWER, "STATISTICS_VIEW")).toBe(false)
     })
 
     it("lets admins manage content and people but not delete the workspace", () => {
-        expect(workspaceRoleHas("ADMIN", "CONTENT_MANAGE_ANY")).toBe(true)
-        expect(workspaceRoleHas("ADMIN", "INVITE_MANAGE")).toBe(true)
-        expect(workspaceRoleHas("ADMIN", "WORKSPACE_RENAME")).toBe(true)
-        expect(workspaceRoleHas("ADMIN", "WORKSPACE_DELETE")).toBe(false)
+        expect(workspaceRoleHas(WorkspaceRole.ADMIN, "CONTENT_MANAGE_ANY")).toBe(true)
+        expect(workspaceRoleHas(WorkspaceRole.ADMIN, "INVITE_MANAGE")).toBe(true)
+        expect(workspaceRoleHas(WorkspaceRole.ADMIN, "WORKSPACE_RENAME")).toBe(true)
+        expect(workspaceRoleHas(WorkspaceRole.ADMIN, "WORKSPACE_DELETE")).toBe(false)
     })
 
     it("lets members create content but not manage other people's items", () => {
-        expect(workspaceRoleHas("MEMBER", "CONTENT_CREATE")).toBe(true)
-        expect(workspaceRoleHas("MEMBER", "CONTENT_MANAGE_ANY")).toBe(false)
-        expect(workspaceRoleHas("MEMBER", "MEMBER_MANAGE")).toBe(false)
+        expect(workspaceRoleHas(WorkspaceRole.MEMBER, "CONTENT_CREATE")).toBe(true)
+        expect(workspaceRoleHas(WorkspaceRole.MEMBER, "CONTENT_MANAGE_ANY")).toBe(false)
+        expect(workspaceRoleHas(WorkspaceRole.MEMBER, "MEMBER_MANAGE")).toBe(false)
     })
 
     it("gives viewers no management or creation permissions", () => {
-        expect(workspaceRoleHas("VIEWER", "CONTENT_CREATE")).toBe(false)
-        expect(workspaceRoleHas("VIEWER", "CONTENT_MANAGE_ANY")).toBe(false)
+        expect(workspaceRoleHas(WorkspaceRole.VIEWER, "CONTENT_CREATE")).toBe(false)
+        expect(workspaceRoleHas(WorkspaceRole.VIEWER, "CONTENT_MANAGE_ANY")).toBe(false)
     })
 
     it("grants nothing without a membership role", () => {
@@ -47,62 +48,62 @@ describe("workspaceRoleHas", () => {
 
 describe("assignableWorkspaceRoles", () => {
     it("lets the owner hand out Viewer, Member and Admin, never Owner", () => {
-        expect(assignableWorkspaceRoles("OWNER")).toEqual(["VIEWER", "MEMBER", "ADMIN"])
+        expect(assignableWorkspaceRoles(WorkspaceRole.OWNER)).toEqual([WorkspaceRole.VIEWER, WorkspaceRole.MEMBER, WorkspaceRole.ADMIN])
     })
 
     it("caps an admin at their own level", () => {
-        expect(assignableWorkspaceRoles("ADMIN")).toEqual(["VIEWER", "MEMBER", "ADMIN"])
+        expect(assignableWorkspaceRoles(WorkspaceRole.ADMIN)).toEqual([WorkspaceRole.VIEWER, WorkspaceRole.MEMBER, WorkspaceRole.ADMIN])
     })
 
     it("gives members, viewers and non-members nothing to assign", () => {
-        expect(assignableWorkspaceRoles("MEMBER")).toEqual([])
-        expect(assignableWorkspaceRoles("VIEWER")).toEqual([])
+        expect(assignableWorkspaceRoles(WorkspaceRole.MEMBER)).toEqual([])
+        expect(assignableWorkspaceRoles(WorkspaceRole.VIEWER)).toEqual([])
         expect(assignableWorkspaceRoles(null)).toEqual([])
     })
 })
 
 describe("canChangeWorkspaceRole", () => {
     it("lets an owner move an admin down to member", () => {
-        expect(canChangeWorkspaceRole("OWNER", "ADMIN", "MEMBER")).toBe(true)
+        expect(canChangeWorkspaceRole(WorkspaceRole.OWNER, WorkspaceRole.ADMIN, WorkspaceRole.MEMBER)).toBe(true)
     })
 
     it("lets an admin promote a member up to admin, the actor's own level", () => {
-        expect(canChangeWorkspaceRole("ADMIN", "MEMBER", "ADMIN")).toBe(true)
+        expect(canChangeWorkspaceRole(WorkspaceRole.ADMIN, WorkspaceRole.MEMBER, WorkspaceRole.ADMIN)).toBe(true)
     })
 
     it("stops an admin from changing another admin", () => {
-        expect(canChangeWorkspaceRole("ADMIN", "ADMIN", "VIEWER")).toBe(false)
+        expect(canChangeWorkspaceRole(WorkspaceRole.ADMIN, WorkspaceRole.ADMIN, WorkspaceRole.VIEWER)).toBe(false)
     })
 
     it("stops anyone from assigning Owner", () => {
-        expect(canChangeWorkspaceRole("OWNER", "MEMBER", "OWNER")).toBe(false)
-        expect(canChangeWorkspaceRole("ADMIN", "MEMBER", "OWNER")).toBe(false)
+        expect(canChangeWorkspaceRole(WorkspaceRole.OWNER, WorkspaceRole.MEMBER, WorkspaceRole.OWNER)).toBe(false)
+        expect(canChangeWorkspaceRole(WorkspaceRole.ADMIN, WorkspaceRole.MEMBER, WorkspaceRole.OWNER)).toBe(false)
     })
 
     it("stops anyone from changing the Owner", () => {
-        expect(canChangeWorkspaceRole("OWNER", "OWNER", "ADMIN")).toBe(false)
+        expect(canChangeWorkspaceRole(WorkspaceRole.OWNER, WorkspaceRole.OWNER, WorkspaceRole.ADMIN)).toBe(false)
     })
 
     it("stops members and viewers from changing roles", () => {
-        expect(canChangeWorkspaceRole("MEMBER", "VIEWER", "MEMBER")).toBe(false)
-        expect(canChangeWorkspaceRole("VIEWER", "VIEWER", "MEMBER")).toBe(false)
+        expect(canChangeWorkspaceRole(WorkspaceRole.MEMBER, WorkspaceRole.VIEWER, WorkspaceRole.MEMBER)).toBe(false)
+        expect(canChangeWorkspaceRole(WorkspaceRole.VIEWER, WorkspaceRole.VIEWER, WorkspaceRole.MEMBER)).toBe(false)
     })
 })
 
 describe("canRemoveWorkspaceMember", () => {
     it("lets an admin remove members but not admins", () => {
-        expect(canRemoveWorkspaceMember("ADMIN", "MEMBER")).toBe(true)
-        expect(canRemoveWorkspaceMember("ADMIN", "VIEWER")).toBe(true)
-        expect(canRemoveWorkspaceMember("ADMIN", "ADMIN")).toBe(false)
+        expect(canRemoveWorkspaceMember(WorkspaceRole.ADMIN, WorkspaceRole.MEMBER)).toBe(true)
+        expect(canRemoveWorkspaceMember(WorkspaceRole.ADMIN, WorkspaceRole.VIEWER)).toBe(true)
+        expect(canRemoveWorkspaceMember(WorkspaceRole.ADMIN, WorkspaceRole.ADMIN)).toBe(false)
     })
 
     it("lets the owner remove admins but never another owner", () => {
-        expect(canRemoveWorkspaceMember("OWNER", "ADMIN")).toBe(true)
-        expect(canRemoveWorkspaceMember("OWNER", "OWNER")).toBe(false)
+        expect(canRemoveWorkspaceMember(WorkspaceRole.OWNER, WorkspaceRole.ADMIN)).toBe(true)
+        expect(canRemoveWorkspaceMember(WorkspaceRole.OWNER, WorkspaceRole.OWNER)).toBe(false)
     })
 
     it("stops members from removing anyone", () => {
-        expect(canRemoveWorkspaceMember("MEMBER", "VIEWER")).toBe(false)
+        expect(canRemoveWorkspaceMember(WorkspaceRole.MEMBER, WorkspaceRole.VIEWER)).toBe(false)
     })
 })
 
@@ -114,8 +115,8 @@ describe("isWorkspaceRole and formatWorkspaceRole", () => {
     })
 
     it("formats roles for display", () => {
-        expect(formatWorkspaceRole("OWNER")).toBe("Owner")
-        expect(formatWorkspaceRole("VIEWER")).toBe("Viewer")
+        expect(formatWorkspaceRole(WorkspaceRole.OWNER)).toBe("Owner")
+        expect(formatWorkspaceRole(WorkspaceRole.VIEWER)).toBe("Viewer")
         expect(formatWorkspaceRole(null)).toBe("Viewer")
     })
 })

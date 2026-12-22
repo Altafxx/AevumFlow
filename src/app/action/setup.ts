@@ -1,4 +1,5 @@
 "use server"
+import { WorkspaceRole } from "@/lib/workspace-roles"
 import { Role } from "@/lib/permission-map"
 
 import { db } from "@/lib/db-client"
@@ -152,7 +153,7 @@ export async function createInitialAdmin(input: {
                 data: {
                     name: personalWorkspaceName(created),
                     ownerId: created.id,
-                    members: { create: { userId: created.id, role: "OWNER" } },
+                    members: { create: { userId: created.id, role: WorkspaceRole.OWNER } },
                 },
             })
 

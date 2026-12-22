@@ -1,3 +1,4 @@
+import { WorkspaceRole } from "@/lib/workspace-roles"
 import { Role } from "@/lib/permission-map"
 import { existsSync } from "node:fs"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
@@ -35,7 +36,7 @@ vi.mock("@/lib/minio-client", () => ({
 
 type Db = typeof import("@/lib/db-client")["db"]
 type TestUser = { id: string; email: string }
-type Member = "ADMIN" | "MEMBER" | "VIEWER"
+type Member = Exclude<WorkspaceRole, typeof WorkspaceRole.OWNER>
 
 let testDb: { root: string; cleanup: () => void }
 let db: Db
@@ -121,7 +122,7 @@ describe("creating folders", () => {
         const owner = await user("owner")
         const ws = await personalWorkspace(owner)
         const viewer = await user("viewer")
-        await addMember(ws, viewer, "VIEWER")
+        await addMember(ws, viewer, WorkspaceRole.VIEWER)
 
         signIn(viewer, ws)
         expect(await folders.createFolder("Nope")).toEqual({
@@ -168,8 +169,8 @@ describe("listing folders", () => {
         const ws = await personalWorkspace(owner)
         const admin = await user("admin")
         const member = await user("member")
-        await addMember(ws, admin, "ADMIN")
-        await addMember(ws, member, "MEMBER")
+        await addMember(ws, admin, WorkspaceRole.ADMIN)
+        await addMember(ws, member, WorkspaceRole.MEMBER)
         const adminsFolder = await createFolderAs(admin, ws, "Admin's folder")
 
         signIn(member, ws)
@@ -198,8 +199,8 @@ describe("folder members", () => {
         const creator = await user("creator")
         const teammate = await user("teammate")
         const outsider = await user("outsider")
-        await addMember(ws, creator, "MEMBER")
-        await addMember(ws, teammate, "MEMBER")
+        await addMember(ws, creator, WorkspaceRole.MEMBER)
+        await addMember(ws, teammate, WorkspaceRole.MEMBER)
         const folder = await createFolderAs(creator, ws, "Team")
 
         signIn(owner, ws)
@@ -231,7 +232,7 @@ describe("folder members", () => {
         const owner = await user("owner")
         const ws = await personalWorkspace(owner)
         const leaver = await user("leaver")
-        await addMember(ws, leaver, "MEMBER")
+        await addMember(ws, leaver, WorkspaceRole.MEMBER)
         const folder = await createFolderAs(owner, ws, "Shared")
         signIn(owner, ws)
         expect(await folders.addFolderMember(folder.id, leaver.id)).toEqual({ ok: true })
@@ -248,8 +249,8 @@ describe("deleting and editing folders", () => {
         const ws = await personalWorkspace(owner)
         const first = await user("first")
         const second = await user("second")
-        await addMember(ws, first, "MEMBER")
-        await addMember(ws, second, "MEMBER")
+        await addMember(ws, first, WorkspaceRole.MEMBER)
+        await addMember(ws, second, WorkspaceRole.MEMBER)
 
         const folder = await createFolderAs(first, ws, "First's folder")
         signIn(second, ws)
@@ -264,8 +265,8 @@ describe("deleting and editing folders", () => {
         const ws = await personalWorkspace(owner)
         const member = await user("member")
         const admin = await user("admin")
-        await addMember(ws, member, "MEMBER")
-        await addMember(ws, admin, "ADMIN")
+        await addMember(ws, member, WorkspaceRole.MEMBER)
+        await addMember(ws, admin, WorkspaceRole.ADMIN)
 
         const folder = await createFolderAs(member, ws, "Member's folder")
         signIn(admin, ws)

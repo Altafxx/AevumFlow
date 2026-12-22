@@ -9,7 +9,7 @@ import { minioClient } from "@/lib/minio-client"
 import { thumbnailBucket } from "@/lib/thumbnail-storage"
 import { roleHasPermission, type Permission } from "@/lib/permission-map"
 import type { VisibilityViewer } from "@/lib/video-visibility"
-import { workspaceRoleHas, type WorkspaceRole } from "@/lib/workspace-roles"
+import { workspaceRoleHas, WorkspaceRole } from "@/lib/workspace-roles"
 
 export const WORKSPACE_COOKIE = "aevumflow-workspace"
 
@@ -37,7 +37,7 @@ export async function createPersonalWorkspace(userId: string) {
         data: {
             name: personalWorkspaceName(user),
             ownerId: userId,
-            members: { create: { userId, role: "OWNER" } },
+            members: { create: { userId, role: WorkspaceRole.OWNER } },
         },
         select: { id: true },
     })
@@ -123,14 +123,14 @@ export async function leaveWorkspaceRows(workspaceId: string, userId: string) {
 
 /** Members open a folder. The workspace Owner also sees it in lists, locked. Nobody else sees it. */
 export function folderListWhere(workspaceId: string, userId: string, role: WorkspaceRole | null): Prisma.FolderWhereInput {
-    if (role === "OWNER") return { workspaceId }
+    if (role === WorkspaceRole.OWNER) return { workspaceId }
     return { workspaceId, members: { some: { userId } } }
 }
 
 /** The folder creator and the workspace Owner can delete a folder. Its videos move to the workspace root. */
 export function canDeleteFolder(actor: Actor, folder: { ownerId: string | null }, role: WorkspaceRole | null) {
     if (!actor.id || !roleHasPermission(actor.role, "FOLDER_DELETE")) return false
-    return folder.ownerId === actor.id || role === "OWNER"
+    return folder.ownerId === actor.id || role === WorkspaceRole.OWNER
 }
 
 export async function workspaceRoleFor(userId: string | null, workspaceId: string): Promise<WorkspaceRole | null> {
