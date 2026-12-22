@@ -99,6 +99,7 @@ export async function deleteFolder(id: number) {
         if ("error" in released) return failure(released.error)
 
         revalidatePath(ROUTES.folders)
+        revalidatePath(ROUTES.folder(released.folderPublicId))
         revalidatePath(ROUTES.home)
         revalidatePath(ROUTES.explore)
         revalidatePath(ROUTES.admin)
@@ -160,7 +161,7 @@ async function folderForMembers(folderId: number) {
     if (!actor.id) return { error: "Sign in to manage folder members" }
     const folder = await db.folder.findUnique({
         where: { id: folderId },
-        select: { id: true, ownerId: true, workspaceId: true },
+        select: { id: true, publicId: true, ownerId: true, workspaceId: true },
     })
     if (!folder || !(await isFolderMember(actor.id, folder.id))) return { error: "Folder not found" }
     const isCreator = folder.ownerId === actor.id && (await workspaceRoleFor(actor.id, folder.workspaceId)) != null
@@ -208,6 +209,7 @@ export async function addFolderMember(folderId: number, userId: string) {
         create: { folderId, userId },
     })
     revalidatePath(ROUTES.folders)
+    revalidatePath(ROUTES.folder(found.folder.publicId))
     revalidatePath(ROUTES.home)
     return { ok: true as const }
 }
@@ -220,6 +222,7 @@ export async function removeFolderMember(folderId: number, userId: string) {
 
     await db.folderMember.deleteMany({ where: { folderId, userId } })
     revalidatePath(ROUTES.folders)
+    revalidatePath(ROUTES.folder(found.folder.publicId))
     revalidatePath(ROUTES.home)
     return { ok: true as const }
 }

@@ -9,7 +9,7 @@ import { VideoVisibility } from "@/lib/video-visibility"
  * keyed by workspace and video, so playback paths do not change. Videos uploaded under the older
  * `<workspace>/<folder>/<video>` layout keep that path, which is why folder directories stay.
  */
-export async function deleteFolderAndReleaseVideos(folderId: number): Promise<{ error: string } | { ok: true; videoPublicIds: string[] }> {
+export async function deleteFolderAndReleaseVideos(folderId: number): Promise<{ error: string } | { ok: true; folderPublicId: string; videoPublicIds: string[] }> {
     const folder = await db.folder.findUnique({
         where: { id: folderId },
         include: { Video: { select: { id: true, publicId: true } } },
@@ -32,7 +32,7 @@ export async function deleteFolderAndReleaseVideos(folderId: number): Promise<{ 
         return { error: "Could not delete the folder" as const }
     }
 
-    return { ok: true as const, videoPublicIds: folder.Video.map((video) => video.publicId) }
+    return { ok: true as const, folderPublicId: folder.publicId, videoPublicIds: folder.Video.map((video) => video.publicId) }
 }
 
 export async function removeStoredVideo(path: string) {

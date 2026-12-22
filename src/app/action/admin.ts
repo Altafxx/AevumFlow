@@ -360,12 +360,14 @@ export async function updateAdminFolder(folderId: number, name: string) {
             data: { name: nextName },
         })
     } catch (error) {
+        if (isPrismaError(error, "P2025")) return { error: "Folder not found" }
         console.error("Could not update folder", error)
         return { error: "Could not update the folder" }
     }
 
     revalidatePath(ROUTES.admin)
     revalidatePath(ROUTES.folders)
+    revalidatePath(ROUTES.folder(folder.publicId))
     revalidatePath(ROUTES.home)
     return { ok: true as const }
 }
@@ -406,6 +408,7 @@ export async function deleteAdminFolder(folderId: number) {
     revalidatePath(ROUTES.admin)
     revalidatePath(ROUTES.adminStatistics)
     revalidatePath(ROUTES.folders)
+    revalidatePath(ROUTES.folder(released.folderPublicId))
     revalidatePath(ROUTES.explore)
     revalidatePath(ROUTES.home)
     for (const publicId of released.videoPublicIds) revalidatePath(ROUTES.video(publicId))

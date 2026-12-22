@@ -74,23 +74,31 @@ export async function fetchWorkspaceHome() {
         db.folder.findMany({
             where: folderListWhere(workspaceId, actorId, context.current.role),
             orderBy: { updatedAt: 'desc' },
-            select: { id: true, publicId: true, name: true, members: { where: { userId: actorId }, select: { userId: true } } },
+            select: { id: true, publicId: true, name: true, updatedAt: true, members: { where: { userId: actorId }, select: { userId: true } } },
         }),
     ])
 
     const openFolderIds = new Set(folders.filter((folder) => folder.members.length > 0).map((folder) => folder.id))
+    const mappedFolders = folders.map((folder) => {
+        const folderVideos = openFolderIds.has(folder.id) ? videos.filter((video) => video.folderID === folder.id) : []
+        const latestActivity = folderVideos[0]?.createdAt.getTime() ?? folder.updatedAt.getTime()
+        return {
+            id: folder.id,
+            publicId: folder.publicId,
+            name: folder.name,
+            locked: !openFolderIds.has(folder.id),
+            videos: folderVideos,
+            latestActivity,
+        }
+    })
+    mappedFolders.sort((left, right) => right.latestActivity - left.latestActivity)
+
     return {
         workspace: { id: workspaceId, name: context.current.name, role: context.current.role },
         canUpload: canCreateInWorkspace(actor, context.current.role, Permission.VIDEO_CREATE),
         // A video in a folder the viewer cannot open still shows, without its folder.
         videos: videos.filter((video) => video.folderID == null || !openFolderIds.has(video.folderID)),
-        folders: folders.map((folder) => ({
-            id: folder.id,
-            publicId: folder.publicId,
-            name: folder.name,
-            locked: !openFolderIds.has(folder.id),
-            videos: openFolderIds.has(folder.id) ? videos.filter((video) => video.folderID === folder.id) : [],
-        })),
+        folders: mappedFolders.map(({ latestActivity: _latestActivity, ...folder }) => folder),
     }
 }
 
