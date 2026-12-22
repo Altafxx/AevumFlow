@@ -27,6 +27,8 @@ export function AdminPanelV1({
     requireEmailChangeCode,
     requirePasswordChangeCode,
     homeHoverPreview,
+    encodeWorkerConcurrency,
+    thumbnailWorkerConcurrency,
     smtp,
     queue,
 }: {
@@ -37,6 +39,8 @@ export function AdminPanelV1({
     requireEmailChangeCode: boolean
     requirePasswordChangeCode: boolean
     homeHoverPreview: HomeHoverPreview
+    encodeWorkerConcurrency: number
+    thumbnailWorkerConcurrency: number
     smtp: SmtpAdminView
     queue: VideoQueueJob[]
 }) {
@@ -133,6 +137,8 @@ export function AdminPanelV1({
                                 requireEmailChangeCode={requireEmailChangeCode}
                                 requirePasswordChangeCode={requirePasswordChangeCode}
                                 homeHoverPreview={homeHoverPreview}
+                                encodeWorkerConcurrency={encodeWorkerConcurrency}
+                                thumbnailWorkerConcurrency={thumbnailWorkerConcurrency}
                                 smtpEnabled={smtp.enabled}
                             />
                         </CardContent>

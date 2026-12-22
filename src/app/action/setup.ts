@@ -6,6 +6,7 @@ import { db } from "@/lib/db-client"
 import { normalizeEmail } from "@/lib/email-verification"
 import { isHomeHoverPreview, type HomeHoverPreview } from "@/lib/hover-preview"
 import { hasSuperAdmin } from "@/lib/setup"
+import { isValidWorkerConcurrency, WORKER_CONCURRENCY_MAX, WORKER_CONCURRENCY_MIN } from "@/lib/worker-concurrency"
 import { personalWorkspaceName } from "@/lib/workspace"
 import { composeSmtpSettings, deliverMail, mailErrorMessage } from "@/lib/smtp"
 import { hash } from "bcrypt"
@@ -70,6 +71,8 @@ export async function createInitialAdmin(input: {
     email: string
     password: string
     homeHoverPreview: HomeHoverPreview
+    encodeWorkerConcurrency?: number
+    thumbnailWorkerConcurrency?: number
     skipSmtp: boolean
     smtp: SmtpInput
 }) {
@@ -85,6 +88,14 @@ export async function createInitialAdmin(input: {
 
     if (!isHomeHoverPreview(input.homeHoverPreview)) {
         return { error: "Choose a hover style" }
+    }
+
+    const concurrencyRange = `Worker count must be between ${WORKER_CONCURRENCY_MIN} and ${WORKER_CONCURRENCY_MAX}`
+    if (input.encodeWorkerConcurrency !== undefined && !isValidWorkerConcurrency(input.encodeWorkerConcurrency)) {
+        return { error: concurrencyRange }
+    }
+    if (input.thumbnailWorkerConcurrency !== undefined && !isValidWorkerConcurrency(input.thumbnailWorkerConcurrency)) {
+        return { error: concurrencyRange }
     }
 
     const closed = await assertSetupOpen()
@@ -103,6 +114,8 @@ export async function createInitialAdmin(input: {
     const settings: {
         homeHoverPreview: HomeHoverPreview
         requireEmailVerification: false
+        encodeWorkerConcurrency?: number
+        thumbnailWorkerConcurrency?: number
         smtpHost?: string
         smtpPort?: number
         smtpSecure?: boolean
@@ -114,6 +127,8 @@ export async function createInitialAdmin(input: {
     } = {
         homeHoverPreview: input.homeHoverPreview,
         requireEmailVerification: false,
+        ...(input.encodeWorkerConcurrency !== undefined ? { encodeWorkerConcurrency: input.encodeWorkerConcurrency } : {}),
+        ...(input.thumbnailWorkerConcurrency !== undefined ? { thumbnailWorkerConcurrency: input.thumbnailWorkerConcurrency } : {}),
     }
 
     if (!input.skipSmtp) {

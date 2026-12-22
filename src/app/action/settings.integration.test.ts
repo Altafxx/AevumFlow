@@ -147,6 +147,8 @@ describe("site settings", () => {
             requireEmailChangeCode: true,
             requirePasswordChangeCode: true,
             homeHoverPreview: "zoom",
+            encodeWorkerConcurrency: 1,
+            thumbnailWorkerConcurrency: 1,
         })
         expect(await db.siteSettings.count()).toBe(1)
     })
@@ -163,6 +165,8 @@ describe("site settings", () => {
             requireEmailChangeCode: false,
             requirePasswordChangeCode: false,
             homeHoverPreview: "video" as const,
+            encodeWorkerConcurrency: 3,
+            thumbnailWorkerConcurrency: 4,
         }
         expect(await actions.updateSiteSettings(input)).toEqual({ error: expect.stringContaining("permission") })
         await signInAs(Role.USER)
@@ -170,6 +174,8 @@ describe("site settings", () => {
 
         await signInAs(Role.ADMIN)
         expect(await actions.updateSiteSettings({ ...input, homeHoverPreview: "spin" as never })).toEqual({ error: "Choose a hover style" })
+        expect(await actions.updateSiteSettings({ ...input, encodeWorkerConcurrency: 0 })).toEqual({ error: "Worker count must be between 1 and 64" })
+        expect(await actions.updateSiteSettings({ ...input, thumbnailWorkerConcurrency: 65 })).toEqual({ error: "Worker count must be between 1 and 64" })
         expect(await actions.updateSiteSettings(input)).toEqual({ ok: true })
         expect(await siteSettings.getSiteSettings()).toEqual(input)
     })

@@ -7,6 +7,7 @@ import { db } from "@/lib/db-client"
 import { normalizeEmail } from "@/lib/email-verification"
 import { isHomeHoverPreview, type HomeHoverPreview } from "@/lib/hover-preview"
 import { isStaffRole } from "@/lib/permission-map"
+import { isValidWorkerConcurrency, WORKER_CONCURRENCY_MAX, WORKER_CONCURRENCY_MIN } from "@/lib/site-settings"
 import { composeSmtpSettings, deliverMail, isSmtpEnabled, mailErrorMessage } from "@/lib/smtp"
 
 export async function updateSiteSettings(input: {
@@ -15,6 +16,8 @@ export async function updateSiteSettings(input: {
     requireEmailChangeCode: boolean
     requirePasswordChangeCode: boolean
     homeHoverPreview: HomeHoverPreview
+    encodeWorkerConcurrency?: number
+    thumbnailWorkerConcurrency?: number
 }) {
     const actor = await getActor()
     if (!actor.id || !isStaffRole(actor.role)) {
@@ -25,6 +28,14 @@ export async function updateSiteSettings(input: {
         return { error: "Choose a hover style" }
     }
 
+    const concurrencyRange = `Worker count must be between ${WORKER_CONCURRENCY_MIN} and ${WORKER_CONCURRENCY_MAX}`
+    if (input.encodeWorkerConcurrency !== undefined && !isValidWorkerConcurrency(input.encodeWorkerConcurrency)) {
+        return { error: concurrencyRange }
+    }
+    if (input.thumbnailWorkerConcurrency !== undefined && !isValidWorkerConcurrency(input.thumbnailWorkerConcurrency)) {
+        return { error: concurrencyRange }
+    }
+
     await db.siteSettings.upsert({
         where: { id: 1 },
         update: {
@@ -33,6 +44,8 @@ export async function updateSiteSettings(input: {
             requireEmailChangeCode: input.requireEmailChangeCode,
             requirePasswordChangeCode: input.requirePasswordChangeCode,
             homeHoverPreview: input.homeHoverPreview,
+            ...(input.encodeWorkerConcurrency !== undefined ? { encodeWorkerConcurrency: input.encodeWorkerConcurrency } : {}),
+            ...(input.thumbnailWorkerConcurrency !== undefined ? { thumbnailWorkerConcurrency: input.thumbnailWorkerConcurrency } : {}),
         },
         create: {
             id: 1,
@@ -41,6 +54,8 @@ export async function updateSiteSettings(input: {
             requireEmailChangeCode: input.requireEmailChangeCode,
             requirePasswordChangeCode: input.requirePasswordChangeCode,
             homeHoverPreview: input.homeHoverPreview,
+            encodeWorkerConcurrency: input.encodeWorkerConcurrency ?? WORKER_CONCURRENCY_MIN,
+            thumbnailWorkerConcurrency: input.thumbnailWorkerConcurrency ?? WORKER_CONCURRENCY_MIN,
         },
     })
 

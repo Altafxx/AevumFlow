@@ -313,4 +313,6 @@ model SiteSettings {
   smtpFromName                String?
   smtpTlsRejectUnauthorized   Boolean  @default(true)
   smtpEnabled                 Boolean  @default(true)
+  encodeWorkerConcurrency     Int      @default(1)
+  thumbnailWorkerConcurrency  Int      @default(1)
 }

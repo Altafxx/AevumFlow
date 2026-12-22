@@ -1,6 +1,7 @@
 import "dotenv/config"
 import { access } from "fs/promises"
 import { db } from "@/lib/db-client"
+import { getSiteSettings } from "@/lib/site-settings"
 import {
     claimNextJob,
     completeJob,
@@ -66,10 +67,17 @@ async function runJob(job: ClaimedJob) {
     }
 }
 
+async function desiredConcurrency(type: ProcessingJobType) {
+    const settings = await getSiteSettings()
+    return type === ProcessingJobType.ENCODE
+        ? settings.encodeWorkerConcurrency
+        : settings.thumbnailWorkerConcurrency
+}
+
 export async function startWorker(type: ProcessingJobType) {
     let stopping = false
     const onSignal = (signal: string) => {
-        console.log(`[${type}] Received ${signal}, stopping after current job...`)
+        console.log(`[${type}] Received ${signal}, stopping after active jobs finish...`)
         stopping = true
     }
     process.on("SIGTERM", () => onSignal("SIGTERM"))
@@ -85,19 +93,35 @@ export async function startWorker(type: ProcessingJobType) {
     }
 
     const pollMs = pollIntervalMs()
-    console.log(`[${type}] Worker ready (poll=${pollMs}ms)`)
+    const activeJobs = new Set<Promise<void>>()
+    let lastConcurrency = await desiredConcurrency(type)
+    console.log(`[${type}] Worker ready (poll=${pollMs}ms, concurrency=${lastConcurrency})`)
 
     while (!stopping) {
         try {
-            const job = await claimNextJob(type)
-            if (job) {
-                await runJob(job)
-                continue
+            const concurrency = await desiredConcurrency(type)
+            if (concurrency !== lastConcurrency) {
+                console.log(`[${type}] Concurrency updated: ${lastConcurrency} -> ${concurrency}`)
+                lastConcurrency = concurrency
+            }
+
+            while (!stopping && activeJobs.size < concurrency) {
+                const job = await claimNextJob(type)
+                if (!job) break
+                const task = runJob(job).finally(() => {
+                    activeJobs.delete(task)
+                })
+                activeJobs.add(task)
             }
         } catch (error) {
             console.error(`[${type}] Poll loop error:`, error)
         }
         if (!stopping) await sleep(pollMs)
+    }
+
+    if (activeJobs.size > 0) {
+        console.log(`[${type}] Waiting for ${activeJobs.size} active job(s) to finish...`)
+        await Promise.allSettled(activeJobs)
     }
 
     await db.$disconnect()

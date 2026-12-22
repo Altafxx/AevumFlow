@@ -67,6 +67,8 @@ services:
         # System Configuration
         - USING_ARM=${USING_ARM:-false}
         - LOCALHOST=${LOCALHOST:-false}
+        - ENCODE_WORKER_CONCURRENCY=${ENCODE_WORKER_CONCURRENCY:-1}
+        - THUMBNAIL_WORKER_CONCURRENCY=${THUMBNAIL_WORKER_CONCURRENCY:-1}
       volumes:
         - ./data/json:/app/data/json
         - ./data/vod:/app/data/vod
@@ -95,6 +97,8 @@ services:
         - APP_INTERNAL_URL=http://app:3000
         - NEXTAUTH_SECRET=${NEXTAUTH_SECRET}
         - WORKER_POLL_MS=${WORKER_POLL_MS:-2000}
+        - ENCODE_WORKER_CONCURRENCY=${ENCODE_WORKER_CONCURRENCY:-1}
+        - THUMBNAIL_WORKER_CONCURRENCY=${THUMBNAIL_WORKER_CONCURRENCY:-1}
       volumes:
         - ./data/json:/app/data/json
         - ./data/vod:/app/data/vod
@@ -117,6 +121,8 @@ services:
         - APP_INTERNAL_URL=http://app:3000
         - NEXTAUTH_SECRET=${NEXTAUTH_SECRET}
         - WORKER_POLL_MS=${WORKER_POLL_MS:-2000}
+        - ENCODE_WORKER_CONCURRENCY=${ENCODE_WORKER_CONCURRENCY:-1}
+        - THUMBNAIL_WORKER_CONCURRENCY=${THUMBNAIL_WORKER_CONCURRENCY:-1}
         - MINIO_ENDPOINT=${MINIO_ENDPOINT:-minio}
         - MINIO_PORT=${MINIO_PORT:-9000}
         - MINIO_ACCESS_KEY=${MINIO_ACCESS_KEY:-root}

@@ -22,7 +22,12 @@ export default async function SetupPage() {
 
     return (
         <main className="flex min-h-screen items-start justify-center px-6 py-10">
-            <SetupForm smtp={smtp} homeHoverPreview={settings.homeHoverPreview} />
+            <SetupForm
+                smtp={smtp}
+                homeHoverPreview={settings.homeHoverPreview}
+                encodeWorkerConcurrency={settings.encodeWorkerConcurrency}
+                thumbnailWorkerConcurrency={settings.thumbnailWorkerConcurrency}
+            />
         </main>
     )
 }

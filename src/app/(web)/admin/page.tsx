@@ -26,6 +26,8 @@ export default async function AdminPage() {
             requireEmailChangeCode={settings.requireEmailChangeCode}
             requirePasswordChangeCode={settings.requirePasswordChangeCode}
             homeHoverPreview={settings.homeHoverPreview}
+            encodeWorkerConcurrency={settings.encodeWorkerConcurrency}
+            thumbnailWorkerConcurrency={settings.thumbnailWorkerConcurrency}
             smtp={smtp}
             queue={queue}
         />

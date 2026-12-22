@@ -2,10 +2,17 @@
 
 import { updateSiteSettings } from "@/app/action/settings"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { HOME_HOVER_OPTIONS, isHomeHoverPreview, type HomeHoverPreview } from "@/lib/hover-preview"
+import {
+    clampWorkerConcurrency,
+    WORKER_CONCURRENCY_MAX,
+    WORKER_CONCURRENCY_MIN,
+    WORKER_CONCURRENCY_SLIDER_MAX,
+} from "@/lib/worker-concurrency"
 import { useState } from "react"
 import { toast } from "sonner"
 
@@ -15,6 +22,8 @@ export function SiteSettingsForm({
     requireEmailChangeCode,
     requirePasswordChangeCode,
     homeHoverPreview,
+    encodeWorkerConcurrency,
+    thumbnailWorkerConcurrency,
     smtpEnabled,
 }: {
     requireEmailVerification: boolean
@@ -22,6 +31,8 @@ export function SiteSettingsForm({
     requireEmailChangeCode: boolean
     requirePasswordChangeCode: boolean
     homeHoverPreview: HomeHoverPreview
+    encodeWorkerConcurrency: number
+    thumbnailWorkerConcurrency: number
     smtpEnabled: boolean
 }) {
     const [requireVerification, setRequireVerification] = useState(requireEmailVerification)
@@ -29,6 +40,8 @@ export function SiteSettingsForm({
     const [requireEmailCode, setRequireEmailCode] = useState(requireEmailChangeCode)
     const [requirePasswordCode, setRequirePasswordCode] = useState(requirePasswordChangeCode)
     const [hoverPreview, setHoverPreview] = useState<HomeHoverPreview>(homeHoverPreview)
+    const [encodeWorkers, setEncodeWorkers] = useState(encodeWorkerConcurrency)
+    const [thumbnailWorkers, setThumbnailWorkers] = useState(thumbnailWorkerConcurrency)
     const [isSaving, setIsSaving] = useState(false)
     const selected = HOME_HOVER_OPTIONS.find((option) => option.value === hoverPreview)
 
@@ -41,6 +54,8 @@ export function SiteSettingsForm({
                 requireEmailChangeCode: requireEmailCode,
                 requirePasswordChangeCode: requirePasswordCode,
                 homeHoverPreview: hoverPreview,
+                encodeWorkerConcurrency: encodeWorkers,
+                thumbnailWorkerConcurrency: thumbnailWorkers,
             })
 
             if ("error" in result && result.error) {
@@ -140,6 +155,77 @@ export function SiteSettingsForm({
                     </SelectContent>
                 </Select>
                 <p className="text-sm text-muted-foreground">{selected?.description}</p>
+            </div>
+
+            <div className="space-y-4">
+                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 max-w-2xl">
+                    <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                            <Label htmlFor="encode-workers">Encoder workers</Label>
+                            <span className="text-xs text-muted-foreground tabular-nums">
+                                {encodeWorkers} {encodeWorkers === 1 ? "worker" : "workers"}
+                            </span>
+                        </div>
+                        <div className="flex items-center gap-3">
+                            <input
+                                id="encode-workers"
+                                type="range"
+                                min={WORKER_CONCURRENCY_MIN}
+                                max={WORKER_CONCURRENCY_SLIDER_MAX}
+                                value={Math.min(encodeWorkers, WORKER_CONCURRENCY_SLIDER_MAX)}
+                                onChange={(e) => setEncodeWorkers(Number(e.target.value))}
+                                className="w-full accent-primary cursor-pointer"
+                            />
+                            <Input
+                                aria-label="Custom encoder workers"
+                                type="number"
+                                min={WORKER_CONCURRENCY_MIN}
+                                max={WORKER_CONCURRENCY_MAX}
+                                value={encodeWorkers}
+                                onChange={(e) => {
+                                    const parsed = Number(e.target.value)
+                                    if (Number.isFinite(parsed)) setEncodeWorkers(clampWorkerConcurrency(parsed))
+                                }}
+                                className="w-20 tabular-nums"
+                            />
+                        </div>
+                    </div>
+
+                    <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                            <Label htmlFor="thumbnail-workers">Thumbnail / GIF workers</Label>
+                            <span className="text-xs text-muted-foreground tabular-nums">
+                                {thumbnailWorkers} {thumbnailWorkers === 1 ? "worker" : "workers"}
+                            </span>
+                        </div>
+                        <div className="flex items-center gap-3">
+                            <input
+                                id="thumbnail-workers"
+                                type="range"
+                                min={WORKER_CONCURRENCY_MIN}
+                                max={WORKER_CONCURRENCY_SLIDER_MAX}
+                                value={Math.min(thumbnailWorkers, WORKER_CONCURRENCY_SLIDER_MAX)}
+                                onChange={(e) => setThumbnailWorkers(Number(e.target.value))}
+                                className="w-full accent-primary cursor-pointer"
+                            />
+                            <Input
+                                aria-label="Custom thumbnail workers"
+                                type="number"
+                                min={WORKER_CONCURRENCY_MIN}
+                                max={WORKER_CONCURRENCY_MAX}
+                                value={thumbnailWorkers}
+                                onChange={(e) => {
+                                    const parsed = Number(e.target.value)
+                                    if (Number.isFinite(parsed)) setThumbnailWorkers(clampWorkerConcurrency(parsed))
+                                }}
+                                className="w-20 tabular-nums"
+                            />
+                        </div>
+                    </div>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                    How many videos each worker service processes at the same time (1–{WORKER_CONCURRENCY_MAX}). Drag the slider or enter a custom count. Changes take effect live without restarting containers.
+                </p>
             </div>
 
             <div>
