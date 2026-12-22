@@ -1,5 +1,6 @@
 import { WorkspaceRole } from "@/lib/workspace-roles"
 import { Role } from "@/lib/permission-map"
+import { ROUTES } from "@/lib/routes"
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
@@ -283,7 +284,7 @@ describe("editing and deleting videos", () => {
         signIn(owner)
         expect(await videos.updateVideoDetails(v.id, "x")).toEqual(failed("Title must be at least 2 characters"))
         expect(await videos.updateVideoDetails(v.id, " Better ", "  ")).toMatchObject({ video: { title: "Better", description: null } })
-        expect(state.revalidated).toContain(`/${v.publicId}`)
+        expect(state.revalidated).toContain(ROUTES.video(v.publicId))
         expect(state.revalidated).not.toContain(`/${v.id}`)
         expect(await videos.updateVideoPermissions(v.id, VideoVisibility.PRIVATE, [stranger.id, stranger.id])).toMatchObject({ video: { visibility: VideoVisibility.PRIVATE, allowedUsers: JSON.stringify([stranger.id]) } })
         expect(await videos.updateVideoPermissions(v.id, VideoVisibility.PUBLIC, [stranger.id])).toMatchObject({ video: { visibility: VideoVisibility.PUBLIC, allowedUsers: null } })
@@ -343,7 +344,7 @@ describe("editing and deleting videos", () => {
         signIn(member, owner.workspaceId)
         expect(await videos.deleteVideo(ownersVideo.id)).toEqual(failed("Permission denied"))
         expect(await videos.deleteVideo(membersVideo.id)).toEqual({ message: "Video deleted" })
-        expect(state.revalidated).toContain(`/${membersVideo.publicId}`)
+        expect(state.revalidated).toContain(ROUTES.video(membersVideo.publicId))
         expect(state.revalidated).not.toContain(`/${membersVideo.id}`)
         signIn(admin, owner.workspaceId)
         expect(await videos.deleteVideo(ownersVideo.id)).toEqual({ message: "Video deleted" })

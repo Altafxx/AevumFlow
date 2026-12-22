@@ -1,5 +1,6 @@
 import { WorkspaceRole } from "@/lib/workspace-roles"
 import { Role } from "@/lib/permission-map"
+import { ROUTES } from "@/lib/routes"
 import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
@@ -122,8 +123,8 @@ describe("admin access", () => {
         expect(await redirectOf(() => admin.fetchAdminDirectory())).toBe("/admin/login?from=%2Fadmin")
         expect(await redirectOf(() => admin.fetchUsageStatistics())).toBe("/admin/login?from=%2Fadmin%2Fstatistics")
         signIn(await account("user", Role.USER))
-        expect(await redirectOf(() => admin.fetchAdminDirectory())).toBe("/home")
-        expect(await redirectOf(() => admin.fetchVideoQueue())).toBe("/home")
+        expect(await redirectOf(() => admin.fetchAdminDirectory())).toBe(ROUTES.home)
+        expect(await redirectOf(() => admin.fetchVideoQueue())).toBe(ROUTES.home)
     })
 
     it("lists videos, folders with their workspace, and users for staff", async () => {

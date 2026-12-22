@@ -12,4 +12,3 @@ alwaysApply: false
 - Exceptions where literal route strings are expected:
   - `export const config = { matcher: [...] }` in `src/proxy.ts` (Next.js requires static string literals at build time).
   - `src/components/navbar.tsx` (the retired v1 header, kept as is).
-  - Test files (`*.test.ts`).
