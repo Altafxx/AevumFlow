@@ -22,6 +22,15 @@ import { getActor } from "@/lib/access"
 import { deleteAvatarFiles, saveAvatarFile } from "@/lib/avatar-storage"
 import { db } from "@/lib/db-client"
 import { ROUTES } from "@/lib/routes"
+import {
+    beginTotpSetup,
+    confirmTotpSetup,
+    disableEmailTwoFactor,
+    disableTotp,
+    enableEmailTwoFactor,
+    sendLoginTwoFactorEmail,
+} from "@/lib/two-factor"
+import bcrypt from "bcrypt"
 import { revalidatePath } from "next/cache"
 
 type AccountResult = { error: string; settings?: AccountSettingsView } | { ok: true; settings: AccountSettingsView }
@@ -152,4 +161,58 @@ export async function removeAccountAvatar(): Promise<{ ok: true } | { error: str
         console.error("remove avatar failed:", error instanceof Error ? error.message : error)
         return { error: "Could not remove profile picture" }
     }
+}
+
+export async function startTotpSetup() {
+    const actor = await getActor()
+    if (!actor.id) return { error: "Sign in to set up two-factor authentication" as const }
+    return beginTotpSetup(actor.id)
+}
+
+export async function verifyTotpSetup(code: string) {
+    const actor = await getActor()
+    if (!actor.id) return { error: "Sign in to set up two-factor authentication" as const }
+    const result = await confirmTotpSetup(actor.id, code)
+    if ("ok" in result) revalidatePath(ROUTES.settings)
+    return result
+}
+
+export async function turnOffTotp(currentPassword: string) {
+    const actor = await getActor()
+    if (!actor.id) return { error: "Sign in to update two-factor authentication" as const }
+    const result = await disableTotp(actor.id, currentPassword)
+    if ("ok" in result) revalidatePath(ROUTES.settings)
+    return result
+}
+
+export async function turnOnEmailTwoFactor() {
+    const actor = await getActor()
+    if (!actor.id) return { error: "Sign in to update two-factor authentication" as const }
+    const result = await enableEmailTwoFactor(actor.id)
+    if ("ok" in result) revalidatePath(ROUTES.settings)
+    return result
+}
+
+export async function turnOffEmailTwoFactor(currentPassword: string) {
+    const actor = await getActor()
+    if (!actor.id) return { error: "Sign in to update two-factor authentication" as const }
+    const result = await disableEmailTwoFactor(actor.id, currentPassword)
+    if ("ok" in result) revalidatePath(ROUTES.settings)
+    return result
+}
+
+export async function sendLoginEmailTwoFactorCode(identifier: string, password: string): Promise<{ ok: true } | { error: string }> {
+    const raw = identifier.trim()
+    if (!raw || !password) return { error: "Invalid credentials" }
+    const isUsername = raw.startsWith("@") || !raw.includes("@")
+    const user = isUsername
+        ? await db.user.findUnique({ where: { username: raw.replace(/^@/, "").toLowerCase() } })
+        : await db.user.findUnique({ where: { email: raw.toLowerCase() } })
+    if (!user?.hashedPassword || !(await bcrypt.compare(password, user.hashedPassword))) {
+        return { error: "Invalid credentials" }
+    }
+    if (!user.emailTwoFactorEnabled) {
+        return { error: "Email 2FA is not enabled for this account" }
+    }
+    return sendLoginTwoFactorEmail(user.id)
 }

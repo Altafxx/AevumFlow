@@ -249,6 +249,9 @@ model User {
   hashedPassword String? // Make sure this line exists
   emailVerified  DateTime?
   image          String?
+  totpEnabled    Boolean   @default(false)
+  totpSecret     String?
+  emailTwoFactorEnabled Boolean @default(false)
   role           Role      @default(VIEWER)
   accounts       Account[]
   sessions       Session[]
@@ -258,6 +261,7 @@ model User {
   videoAccess    VideoAllowedUser[]
   apiKeys        ApiKey[]
   accountChangeChallenges AccountChangeChallenge[]
+  loginTwoFactorChallenges LoginTwoFactorChallenge[]
   previousUsernames PreviousUsername[]
   ownedWorkspaces Workspace[]      @relation("WorkspaceOwner")
   workspaces      WorkspaceMember[]
@@ -273,6 +277,18 @@ model PreviousUsername {
 
   @@index([userId])
   @@index([releasedAt])
+}
+
+model LoginTwoFactorChallenge {
+  id        String   @id @default(cuid())
+  userId    String
+  codeHash  String
+  expiresAt DateTime
+  attempts  Int      @default(0)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model AccountChangeChallenge {

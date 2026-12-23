@@ -1,0 +1,175 @@
+import { createHash, randomInt, timingSafeEqual } from "crypto"
+import bcrypt from "bcrypt"
+import QRCode from "qrcode"
+import { db } from "@/lib/db-client"
+import { mailDeliveryAvailable, sendMail } from "@/lib/smtp"
+import { buildOtpAuthUri, generateTotpSecret, verifyTotpCode } from "@/lib/totp"
+
+const EMAIL_CODE_TTL_MS = 10 * 60 * 1000 // 10 minutes
+const MAX_EMAIL_ATTEMPTS = 5
+
+function hashCode(code: string): string {
+    return createHash("sha256").update(code.trim()).digest("hex")
+}
+
+function generateSixDigitCode(): string {
+    return String(randomInt(0, 1_000_000)).padStart(6, "0")
+}
+
+export async function beginTotpSetup(userId: string): Promise<
+    | { ok: true; secret: string; otpauthUri: string; qrDataUrl: string }
+    | { error: string }
+> {
+    const user = await db.user.findUnique({
+        where: { id: userId },
+        select: { id: true, email: true, username: true },
+    })
+    if (!user) return { error: "Account not found" }
+
+    const secret = generateTotpSecret()
+    const accountName = user.email || `@${user.username}`
+    const otpauthUri = buildOtpAuthUri({ secret, accountName })
+    const qrDataUrl = await QRCode.toDataURL(otpauthUri, { width: 220, margin: 1 })
+
+    await db.user.update({
+        where: { id: user.id },
+        data: { totpSecret: secret, totpEnabled: false },
+    })
+
+    return { ok: true, secret, otpauthUri, qrDataUrl }
+}
+
+export async function confirmTotpSetup(userId: string, code: string): Promise<{ ok: true } | { error: string }> {
+    const user = await db.user.findUnique({
+        where: { id: userId },
+        select: { id: true, totpSecret: true },
+    })
+    if (!user || !user.totpSecret) {
+        return { error: "Start authenticator setup first" }
+    }
+    if (!verifyTotpCode(user.totpSecret, code)) {
+        return { error: "Invalid 6-digit code. Check your authenticator app and try again." }
+    }
+
+    await db.user.update({
+        where: { id: user.id },
+        data: { totpEnabled: true },
+    })
+    return { ok: true }
+}
+
+export async function disableTotp(userId: string, currentPassword: string): Promise<{ ok: true } | { error: string }> {
+    const user = await db.user.findUnique({
+        where: { id: userId },
+        select: { id: true, hashedPassword: true },
+    })
+    if (!user) return { error: "Account not found" }
+    if (user.hashedPassword) {
+        const valid = await bcrypt.compare(currentPassword, user.hashedPassword)
+        if (!valid) return { error: "Current password is incorrect" }
+    }
+
+    await db.user.update({
+        where: { id: user.id },
+        data: { totpEnabled: false, totpSecret: null },
+    })
+    return { ok: true }
+}
+
+export async function enableEmailTwoFactor(userId: string): Promise<{ ok: true } | { error: string }> {
+    const user = await db.user.findUnique({
+        where: { id: userId },
+        select: { id: true, email: true, emailVerified: true },
+    })
+    if (!user) return { error: "Account not found" }
+    if (!user.email) return { error: "Add an email address before enabling email 2FA" }
+    if (!(await mailDeliveryAvailable())) {
+        return { error: "Email delivery (SMTP) is currently turned off by the site administrator" }
+    }
+
+    await db.user.update({
+        where: { id: user.id },
+        data: { emailTwoFactorEnabled: true },
+    })
+    return { ok: true }
+}
+
+export async function disableEmailTwoFactor(userId: string, currentPassword: string): Promise<{ ok: true } | { error: string }> {
+    const user = await db.user.findUnique({
+        where: { id: userId },
+        select: { id: true, hashedPassword: true },
+    })
+    if (!user) return { error: "Account not found" }
+    if (user.hashedPassword) {
+        const valid = await bcrypt.compare(currentPassword, user.hashedPassword)
+        if (!valid) return { error: "Current password is incorrect" }
+    }
+
+    await db.loginTwoFactorChallenge.deleteMany({ where: { userId: user.id } })
+    await db.user.update({
+        where: { id: user.id },
+        data: { emailTwoFactorEnabled: false },
+    })
+    return { ok: true }
+}
+
+export async function sendLoginTwoFactorEmail(userId: string): Promise<{ ok: true } | { error: string }> {
+    const user = await db.user.findUnique({
+        where: { id: userId },
+        select: { id: true, email: true, name: true },
+    })
+    if (!user?.email) return { error: "No email address on this account" }
+    if (!(await mailDeliveryAvailable())) {
+        return { error: "Email delivery is unavailable right now" }
+    }
+
+    const code = generateSixDigitCode()
+    const expiresAt = new Date(Date.now() + EMAIL_CODE_TTL_MS)
+
+    await db.loginTwoFactorChallenge.deleteMany({ where: { userId: user.id } })
+    await db.loginTwoFactorChallenge.create({
+        data: {
+            userId: user.id,
+            codeHash: hashCode(code),
+            expiresAt,
+        },
+    })
+
+    try {
+        await sendMail({
+            to: user.email,
+            subject: "Your AevumFlow sign-in code",
+            text: `Your AevumFlow 2FA sign-in code is: ${code}\n\nThis code expires in 10 minutes. If you did not try to sign in, you can ignore this email.`,
+            html: `<p>Your AevumFlow 2FA sign-in code is:</p><p style="font-size:24px;font-weight:bold;letter-spacing:4px;">${code}</p><p>This code expires in 10 minutes. If you did not try to sign in, you can ignore this email.</p>`,
+        })
+        return { ok: true }
+    } catch (error) {
+        return { error: error instanceof Error ? error.message : "Could not send sign-in code" }
+    }
+}
+
+export async function verifyLoginTwoFactorEmail(userId: string, code: string): Promise<boolean> {
+    const normalized = code.replace(/\s+/g, "")
+    if (!/^\d{6}$/.test(normalized)) return false
+
+    const challenge = await db.loginTwoFactorChallenge.findFirst({
+        where: { userId, expiresAt: { gt: new Date() } },
+        orderBy: { createdAt: "desc" },
+    })
+    if (!challenge || challenge.attempts >= MAX_EMAIL_ATTEMPTS) return false
+
+    const expected = Buffer.from(challenge.codeHash)
+    const provided = Buffer.from(hashCode(normalized))
+    const matches = expected.length === provided.length && timingSafeEqual(expected, provided)
+
+    if (!matches) {
+        await db.loginTwoFactorChallenge.update({
+            where: { id: challenge.id },
+            data: { attempts: { increment: 1 } },
+        })
+        return false
+    }
+
+    await db.loginTwoFactorChallenge.deleteMany({ where: { userId } })
+    return true
+}

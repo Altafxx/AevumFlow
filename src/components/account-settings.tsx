@@ -18,6 +18,7 @@ import {
 } from "@/app/action/account"
 import type { AccountSettingsView } from "@/lib/account-settings"
 import { AvatarUploader } from "@/components/avatar-uploader"
+import { TwoFactorSettings } from "@/components/two-factor-settings"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -477,6 +478,14 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                     ) : null}
                 </CardContent>
             </Card>
+
+            <TwoFactorSettings
+                initialTotpEnabled={settings.totpEnabled}
+                initialEmailTwoFactorEnabled={settings.emailTwoFactorEnabled}
+                hasEmail={Boolean(settings.email)}
+                hasPassword={settings.hasPassword}
+                smtpAvailable={settings.smtpAvailable}
+            />
         </div>
     )
 }

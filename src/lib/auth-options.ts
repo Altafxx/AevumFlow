@@ -5,6 +5,9 @@ import GithubProvider from "next-auth/providers/github"
 import CredentialsProvider from "next-auth/providers/credentials"
 import { db } from "@/lib/db-client"
 import { getSiteSettings } from "@/lib/site-settings"
+import { mailDeliveryAvailable } from "@/lib/smtp"
+import { verifyTotpCode } from "@/lib/totp"
+import { sendLoginTwoFactorEmail, verifyLoginTwoFactorEmail } from "@/lib/two-factor"
 import { compare } from "bcrypt"
 
 export const authOptions: NextAuthOptions = {
@@ -18,7 +21,9 @@ export const authOptions: NextAuthOptions = {
       name: "credentials",
       credentials: {
         email: { label: "Email or username", type: "text" },
-        password: { label: "Password", type: "password" }
+        password: { label: "Password", type: "password" },
+        twoFactorCode: { label: "2FA code", type: "text" },
+        twoFactorMethod: { label: "2FA method", type: "text" },
       },
       async authorize(credentials) {
         const rawIdentifier = credentials?.email?.trim()
@@ -51,6 +56,36 @@ export const authOptions: NextAuthOptions = {
         const settings = await getSiteSettings()
         if (settings.requireEmailVerification && !user.emailVerified) {
           throw new Error('EMAIL_NOT_VERIFIED');
+        }
+
+        const hasTotp = Boolean(user.totpEnabled && user.totpSecret)
+        const hasEmail2fa = Boolean(user.emailTwoFactorEnabled && user.email && (await mailDeliveryAvailable()))
+
+        if (hasTotp || hasEmail2fa) {
+          const code = credentials.twoFactorCode?.trim()
+          const method = credentials.twoFactorMethod?.trim().toUpperCase()
+
+          if (!code) {
+            if (hasTotp && hasEmail2fa) {
+              throw new Error("TWO_FACTOR_REQUIRED:BOTH")
+            }
+            if (hasEmail2fa) {
+              await sendLoginTwoFactorEmail(user.id)
+              throw new Error("TWO_FACTOR_REQUIRED:EMAIL")
+            }
+            throw new Error("TWO_FACTOR_REQUIRED:TOTP")
+          }
+
+          const useEmail = method === "EMAIL" || (!hasTotp && hasEmail2fa)
+          if (useEmail) {
+            if (!hasEmail2fa || !(await verifyLoginTwoFactorEmail(user.id, code))) {
+              throw new Error("INVALID_TWO_FACTOR_CODE")
+            }
+          } else {
+            if (!user.totpSecret || !verifyTotpCode(user.totpSecret, code)) {
+              throw new Error("INVALID_TWO_FACTOR_CODE")
+            }
+          }
         }
 
         return user;

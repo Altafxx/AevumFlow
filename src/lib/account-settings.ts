@@ -17,4 +17,7 @@ export type AccountSettingsView = {
     emailStep: EmailStep
     pendingEmail: string | null
     passwordStep: PasswordStep
+    totpEnabled: boolean
+    emailTwoFactorEnabled: boolean
+    smtpAvailable: boolean
 }

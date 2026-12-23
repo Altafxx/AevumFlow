@@ -7,7 +7,7 @@ import { normalizeEmail } from "@/lib/email-verification"
 import { accountNameSchema, fullNameFromParts, passwordChangeSchema, usernameSchema, userProfileDetailsSchema } from "@/lib/schemas/account"
 import { zodError } from "@/lib/schemas/result"
 import { getSiteSettings } from "@/lib/site-settings"
-import { sendMail, smtpConfigurationError } from "@/lib/smtp"
+import { mailDeliveryAvailable, sendMail, smtpConfigurationError } from "@/lib/smtp"
 import type { AccountSettingsView, EmailStep, PasswordStep } from "@/lib/account-settings"
 
 const CODE_TTL_MS = 10 * 60 * 1000
@@ -103,6 +103,8 @@ export async function accountSettingsFor(userId: string): Promise<AccountSetting
             usernameChangedAt: true,
             email: true,
             hashedPassword: true,
+            totpEnabled: true,
+            emailTwoFactorEnabled: true,
         },
     })
     if (!user) return null
@@ -148,6 +150,9 @@ export async function accountSettingsFor(userId: string): Promise<AccountSetting
         emailStep,
         pendingEmail: pending?.target ?? null,
         passwordStep,
+        totpEnabled: user.totpEnabled,
+        emailTwoFactorEnabled: user.emailTwoFactorEnabled,
+        smtpAvailable: await mailDeliveryAvailable(),
     }
 }
 
