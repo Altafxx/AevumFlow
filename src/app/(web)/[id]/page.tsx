@@ -78,9 +78,8 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
     const settings = await getSiteSettings()
     const publicPlaybackNeedsKey = settings.requireApiKeyForPublic && video.visibility === VideoVisibility.PUBLIC
     const folderName = video.folder && (await isFolderMember(userId ?? null, video.folder.id)) ? video.folder.name : null
-    const guestNeedsKey = publicPlaybackNeedsKey && !userId
-    const playerSrc = video.path && publicPlaybackNeedsKey && userId
-        ? `${video.path}?key=${encodeURIComponent(createPlaybackToken(userId, video.path))}`
+    const playerSrc = video.path && publicPlaybackNeedsKey
+        ? `${video.path}?key=${encodeURIComponent(createPlaybackToken(userId ?? null, video.path))}`
         : video.path
 
     return (
@@ -89,15 +88,8 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
                 <div className="lg:col-span-3 space-y-6">
                     {/* Video Player Section */}
                     <div className="rounded-xl overflow-hidden bg-card/50 backdrop-blur-xs border">
-                        {playerSrc && !video.isProcessing && !guestNeedsKey ? (
+                        {playerSrc && !video.isProcessing ? (
                             <VideoPlayerSlot src={playerSrc} title={video.title} availableResolutions={availableResolutions} />
-                        ) : guestNeedsKey ? (
-                            <div className="aspect-video bg-card/50 flex items-center justify-center px-6 text-center">
-                                <p className="max-w-md text-sm text-muted-foreground">
-                                    This public video needs an API key. Sign in to watch it here, or add{" "}
-                                    <span className="font-mono text-foreground">?key=</span> to the playback URL.
-                                </p>
-                            </div>
                         ) : (
                             <div className="aspect-video bg-card/50 backdrop-blur-xs relative">
                                 <Image
