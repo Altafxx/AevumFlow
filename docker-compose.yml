@@ -1,3 +1,5 @@
+name: aevumflow
+
 services:
     video:
       image: ghcr.io/altafxx/aevumflow/video-engine:latest
