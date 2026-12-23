@@ -28,7 +28,10 @@ import { toast } from "sonner";
 type FolderRow = Awaited<ReturnType<typeof fetchFoldersWithStats>>["folders"][number];
 type MemberList = Exclude<Awaited<ReturnType<typeof fetchFolderMembers>>, { error: string }>;
 
-function personLabel(person: { name: string | null; email: string | null; id: string }) {
+function personLabel(person: { name: string | null; username?: string | null; email: string | null; id: string }) {
+    if (person.username) {
+        return person.name ? `${person.name} (@${person.username})` : `@${person.username}`
+    }
     return person.name || person.email || person.id
 }
 
@@ -37,6 +40,7 @@ function FolderPrivacyDialog({ folder, onChanged }: { folder: FolderRow; onChang
     const [visibility, setVisibility] = useState<FolderVisibility>(folder.visibility)
     const [list, setList] = useState<MemberList | null>(null)
     const [picked, setPicked] = useState("")
+    const [usernameInput, setUsernameInput] = useState("")
     const [busy, setBusy] = useState(false)
     const [confirmRemove, setConfirmRemove] = useState<MemberList["members"][number] | null>(null)
 
@@ -74,16 +78,18 @@ function FolderPrivacyDialog({ folder, onChanged }: { folder: FolderRow; onChang
         }
     }
 
-    const add = async () => {
-        if (!picked) return
+    const add = async (target?: string) => {
+        const value = (target ?? picked).trim()
+        if (!value) return
         setBusy(true)
         try {
-            const result = await addFolderMember(folder.id, picked)
+            const result = await addFolderMember(folder.id, value)
             if ("error" in result) {
                 toast.error(result.error)
                 return
             }
             toast.success("Member invited")
+            setUsernameInput("")
             await load()
             onChanged()
         } finally {
@@ -180,20 +186,34 @@ function FolderPrivacyDialog({ folder, onChanged }: { folder: FolderRow; onChang
                                         ))}
                                     </ul>
                                     {list.canManage && (
-                                        <div className="flex gap-2">
-                                            <Select value={picked} onValueChange={setPicked} disabled={list.candidates.length === 0 || busy}>
-                                                <SelectTrigger aria-label="Workspace member to invite">
-                                                    <SelectValue placeholder={list.candidates.length === 0 ? "Everyone in the workspace is invited" : "Invite a workspace member"} />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    {list.candidates.map((person) => (
-                                                        <SelectItem key={person.id} value={person.id}>{personLabel(person)}</SelectItem>
-                                                    ))}
-                                                </SelectContent>
-                                            </Select>
-                                            <Button type="button" onClick={() => void add()} disabled={!picked || busy}>
-                                                Invite
-                                            </Button>
+                                        <div className="space-y-2">
+                                            <div className="flex gap-2">
+                                                <Select value={picked} onValueChange={setPicked} disabled={list.candidates.length === 0 || busy}>
+                                                    <SelectTrigger aria-label="Workspace member to invite">
+                                                        <SelectValue placeholder={list.candidates.length === 0 ? "Everyone in the workspace is invited" : "Invite a workspace member"} />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        {list.candidates.map((person) => (
+                                                            <SelectItem key={person.id} value={person.id}>{personLabel(person)}</SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                                <Button type="button" onClick={() => void add()} disabled={!picked || busy}>
+                                                    Invite
+                                                </Button>
+                                            </div>
+                                            <div className="flex gap-2">
+                                                <Input
+                                                    placeholder="Or enter @username"
+                                                    value={usernameInput}
+                                                    onChange={(e) => setUsernameInput(e.target.value)}
+                                                    onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), void add(usernameInput))}
+                                                    disabled={busy}
+                                                />
+                                                <Button type="button" variant="outline" onClick={() => void add(usernameInput)} disabled={!usernameInput.trim() || busy}>
+                                                    Find &amp; Invite
+                                                </Button>
+                                            </div>
                                         </div>
                                     )}
                                 </div>

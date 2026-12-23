@@ -3,6 +3,12 @@ export type PasswordStep = "idle" | "verify-code" | "choose-password"
 
 export type AccountSettingsView = {
     name: string
+    firstName: string
+    middleName: string
+    lastName: string
+    username: string
+    dateOfBirth: string
+    usernameNextChangeAt: string | null
     email: string
     emailCodeRequired: boolean
     passwordCodeRequired: boolean

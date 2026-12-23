@@ -350,6 +350,12 @@ describe("folder privacy (WORKSPACE / PRIVATE / INVITATION)", () => {
         if ("error" in created) throw new Error(created.error)
         const folderId = created.folder.id
         expect(await folders.addFolderMember(folderId, invited.id)).toEqual({ ok: true })
+        // Can also invite by @username
+        const byHandle = await user("byhandle")
+        await db.user.update({ where: { id: byHandle.id }, data: { username: "cool_handle" } })
+        await addMember(ws, byHandle, WorkspaceRole.MEMBER)
+        expect(await folders.addFolderMember(folderId, "@cool_handle")).toEqual({ ok: true })
+        expect(await folders.removeFolderMember(folderId, byHandle.id)).toEqual({ ok: true })
 
         const vid = await db.video.create({
             data: {

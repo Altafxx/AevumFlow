@@ -4,7 +4,7 @@ import { Prisma } from "@/generated/prisma/client"
 import { db } from "@/lib/db-client"
 import { getActor } from "@/lib/access"
 import { normalizeEmail } from "@/lib/email-verification"
-import { accountNameSchema, passwordChangeSchema } from "@/lib/schemas/account"
+import { accountNameSchema, fullNameFromParts, passwordChangeSchema, usernameSchema, userProfileDetailsSchema } from "@/lib/schemas/account"
 import { zodError } from "@/lib/schemas/result"
 import { getSiteSettings } from "@/lib/site-settings"
 import { sendMail, smtpConfigurationError } from "@/lib/smtp"
@@ -14,6 +14,8 @@ const CODE_TTL_MS = 10 * 60 * 1000
 const UNLOCK_TTL_MS = 15 * 60 * 1000
 const RESEND_COOLDOWN_MS = 60 * 1000
 const MAX_ATTEMPTS = 5
+export const USERNAME_CHANGE_COOLDOWN_MS = 24 * 60 * 60 * 1000
+export const USERNAME_HOLD_MS = 7 * 24 * 60 * 60 * 1000
 
 const EMAIL_CURRENT = "email-current"
 const EMAIL_NEW = "email-new"
@@ -90,7 +92,17 @@ export async function accountSettingsFor(userId: string): Promise<AccountSetting
     await clearExpired(userId)
     const user = await db.user.findUnique({
         where: { id: userId },
-        select: { name: true, email: true, hashedPassword: true },
+        select: {
+            name: true,
+            firstName: true,
+            middleName: true,
+            lastName: true,
+            username: true,
+            dateOfBirth: true,
+            usernameChangedAt: true,
+            email: true,
+            hashedPassword: true,
+        },
     })
     if (!user) return null
 
@@ -115,8 +127,18 @@ export async function accountSettingsFor(userId: string): Promise<AccountSetting
         else if (purposes.has(PASSWORD)) passwordStep = "verify-code"
     }
 
+    const nextChangeAt = user.usernameChangedAt
+        ? new Date(user.usernameChangedAt.getTime() + USERNAME_CHANGE_COOLDOWN_MS)
+        : null
+
     return {
         name: user.name ?? "",
+        firstName: user.firstName ?? "",
+        middleName: user.middleName ?? "",
+        lastName: user.lastName ?? "",
+        username: user.username,
+        dateOfBirth: user.dateOfBirth ? user.dateOfBirth.toISOString().slice(0, 10) : "",
+        usernameNextChangeAt: nextChangeAt && nextChangeAt > new Date() ? nextChangeAt.toISOString() : null,
         email: user.email ?? "",
         emailCodeRequired: codes.email,
         passwordCodeRequired: codes.password,
@@ -138,8 +160,103 @@ async function signedInUser() {
     if (!actor.id) return null
     return db.user.findUnique({
         where: { id: actor.id },
-        select: { id: true, name: true, email: true, hashedPassword: true },
+        select: { id: true, name: true, username: true, usernameChangedAt: true, email: true, hashedPassword: true },
     })
+}
+
+export async function updateAccountProfileDetails(input: {
+    firstName: string
+    middleName?: string
+    lastName: string
+    dateOfBirth?: string
+}): Promise<Result> {
+    const user = await signedInUser()
+    if (!user) return { error: "Sign in to update your profile" }
+
+    const parsed = userProfileDetailsSchema.safeParse(input)
+    if (!parsed.success) return fail(user.id, zodError(parsed.error))
+
+    const { firstName, middleName, lastName, dateOfBirth } = parsed.data
+    const fullName = fullNameFromParts({ firstName, middleName, lastName })
+
+    await db.user.update({
+        where: { id: user.id },
+        data: {
+            firstName,
+            middleName: middleName || null,
+            lastName,
+            name: fullName,
+            dateOfBirth: dateOfBirth ? new Date(`${dateOfBirth}T00:00:00.000Z`) : null,
+        },
+    })
+
+    const settings = await accountSettingsFor(user.id)
+    return settings ? { ok: true, settings } : { error: "Account not found" }
+}
+
+export async function updateAccountUsername(rawUsername: string): Promise<Result> {
+    const user = await signedInUser()
+    if (!user) return { error: "Sign in to update your username" }
+
+    const parsed = usernameSchema.safeParse(rawUsername)
+    if (!parsed.success) return fail(user.id, zodError(parsed.error))
+
+    const next = parsed.data
+    if (next === user.username) {
+        const settings = await accountSettingsFor(user.id)
+        return settings ? { ok: true, settings } : { error: "Account not found" }
+    }
+
+    const now = new Date()
+    if (user.usernameChangedAt && now.getTime() - user.usernameChangedAt.getTime() < USERNAME_CHANGE_COOLDOWN_MS) {
+        return fail(user.id, "Username can only be changed once per day")
+    }
+
+    const existing = await db.user.findUnique({ where: { username: next }, select: { id: true } })
+    if (existing && existing.id !== user.id) {
+        return fail(user.id, "That username is already taken")
+    }
+
+    const held = await db.previousUsername.findUnique({
+        where: { username: next },
+        select: { userId: true, releasedAt: true },
+    })
+    if (held && held.userId !== user.id && held.releasedAt > now) {
+        return fail(user.id, "That username was recently used by another account and can be claimed after 7 days")
+    }
+
+    try {
+        await db.$transaction([
+            db.previousUsername.deleteMany({ where: { username: next } }),
+            db.previousUsername.upsert({
+                where: { username: user.username },
+                create: {
+                    username: user.username,
+                    userId: user.id,
+                    releasedAt: new Date(now.getTime() + USERNAME_HOLD_MS),
+                },
+                update: {
+                    userId: user.id,
+                    releasedAt: new Date(now.getTime() + USERNAME_HOLD_MS),
+                },
+            }),
+            db.user.update({
+                where: { id: user.id },
+                data: {
+                    username: next,
+                    usernameChangedAt: now,
+                },
+            }),
+        ])
+    } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+            return fail(user.id, "That username is already taken")
+        }
+        throw error
+    }
+
+    const settings = await accountSettingsFor(user.id)
+    return settings ? { ok: true, settings } : { error: "Account not found" }
 }
 
 async function fail(userId: string, error: string): Promise<Result> {

@@ -214,13 +214,13 @@ export async function fetchFolderMembers(folderId: number) {
         db.folderMember.findMany({
             where: { folderId },
             orderBy: { createdAt: "asc" },
-            select: { user: { select: { id: true, name: true, email: true } } },
+            select: { user: { select: { id: true, name: true, username: true, email: true } } },
         }),
         found.isCreator
             ? db.workspaceMember.findMany({
                 where: { workspaceId: found.folder.workspaceId, user: { folderMemberships: { none: { folderId } } } },
                 orderBy: { createdAt: "asc" },
-                select: { user: { select: { id: true, name: true, email: true } } },
+                select: { user: { select: { id: true, name: true, username: true, email: true } } },
             })
             : Promise.resolve([]),
     ])
@@ -232,13 +232,24 @@ export async function fetchFolderMembers(folderId: number) {
     }
 }
 
-export async function addFolderMember(folderId: number, userId: string) {
+export async function addFolderMember(folderId: number, userIdOrUsername: string) {
     const found = await folderForMembers(folderId)
     if (found.error != null) return failure(found.error)
     if (!found.isCreator) return failure("Only the folder creator can change its members")
     if (found.folder.visibility !== FolderVisibility.INVITATION) {
         return failure("Switch folder privacy to Invitation to invite workspace members")
     }
+
+    const trimmed = userIdOrUsername.trim()
+    if (!trimmed) return failure("Choose a workspace member or enter a username")
+
+    const normalizedUsername = trimmed.replace(/^@/, "").toLowerCase()
+    const target = await db.user.findFirst({
+        where: { OR: [{ id: trimmed }, { username: normalizedUsername }] },
+        select: { id: true },
+    })
+    if (!target) return failure("User not found")
+    const userId = target.id
 
     const inWorkspace = await workspaceRoleFor(userId, found.folder.workspaceId)
     if (!inWorkspace) return failure("Only members of this workspace can join its folders")

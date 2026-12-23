@@ -233,12 +233,12 @@ export function WorkspaceManager({ initial }: { initial: Settings }) {
                         <div key={member.userId} className="flex items-center gap-3 py-3">
                             <div className="min-w-0 flex-1">
                                 <p className="truncate font-medium">
-                                    {member.name || member.email || "Unnamed account"}
+                                    {member.name || (member.username ? `@${member.username}` : member.email) || "Unnamed account"}
                                     {member.isYou && <span className="ml-2 text-xs text-muted-foreground">(you)</span>}
                                 </p>
-                                {member.name && member.email && (
-                                    <p className="truncate text-sm text-muted-foreground">{member.email}</p>
-                                )}
+                                <p className="truncate text-sm text-muted-foreground">
+                                    {[member.username ? `@${member.username}` : null, member.email].filter(Boolean).join(" · ")}
+                                </p>
                             </div>
                             {member.canChangeRole ? (
                                 <Select value={member.role} onValueChange={(value) => void changeRole(member.userId, value)}>
@@ -299,11 +299,11 @@ export function WorkspaceManager({ initial }: { initial: Settings }) {
                             }}
                         >
                             <div className="flex flex-1 flex-col gap-2">
-                                <Label htmlFor="invite-email">Email (optional)</Label>
+                                <Label htmlFor="invite-email">Email or @username (optional)</Label>
                                 <Input
                                     id="invite-email"
-                                    type="email"
-                                    placeholder="name@example.com"
+                                    type="text"
+                                    placeholder="name@example.com or @username"
                                     value={inviteEmail}
                                     onChange={(event) => setInviteEmail(event.target.value)}
                                 />

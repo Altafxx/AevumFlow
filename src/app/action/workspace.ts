@@ -101,7 +101,7 @@ export async function fetchWorkspaceSettings() {
         db.workspaceMember.findMany({
             where: { workspaceId: workspace.id },
             orderBy: { createdAt: "asc" },
-            select: { role: true, createdAt: true, user: { select: { id: true, name: true, email: true } } },
+            select: { role: true, createdAt: true, user: { select: { id: true, name: true, username: true, email: true } } },
         }),
         workspaceRoleHas(role, "INVITE_MANAGE")
             ? db.workspaceInvite.findMany({
@@ -122,6 +122,7 @@ export async function fetchWorkspaceSettings() {
         members: members.map((member) => ({
             userId: member.user.id,
             name: member.user.name,
+            username: member.user.username,
             email: member.user.email,
             role: member.role,
             joinedAt: member.createdAt.toISOString(),
@@ -247,9 +248,19 @@ export async function createWorkspaceInvite(input: { role: string; email?: strin
         return failure("You cannot invite people with that role")
     }
 
-    const rawEmail = input.email?.trim() ?? ""
-    const email = rawEmail ? normalizeEmail(rawEmail) : null
-    if (rawEmail && !email) return failure("Enter a valid email")
+    const rawTarget = input.email?.trim() ?? ""
+    let email: string | null = null
+    if (rawTarget) {
+        if (rawTarget.startsWith("@") || !rawTarget.includes("@")) {
+            const handle = rawTarget.replace(/^@/, "").toLowerCase()
+            const target = await db.user.findUnique({ where: { username: handle }, select: { email: true } })
+            if (!target?.email) return failure(`No account found with username @${handle}`)
+            email = normalizeEmail(target.email)
+        } else {
+            email = normalizeEmail(rawTarget)
+        }
+    }
+    if (rawTarget && !email) return failure("Enter a valid email")
 
     if (email) {
         const existing = await db.workspaceMember.findFirst({

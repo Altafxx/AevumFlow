@@ -239,6 +239,12 @@ model RolePermission {
 model User {
   id             String    @id @default(cuid())
   name           String?
+  firstName      String?
+  middleName     String?
+  lastName       String?
+  username       String    @unique @default(uuid())
+  dateOfBirth    DateTime?
+  usernameChangedAt DateTime?
   email          String?   @unique
   hashedPassword String? // Make sure this line exists
   emailVerified  DateTime?
@@ -252,8 +258,21 @@ model User {
   videoAccess    VideoAllowedUser[]
   apiKeys        ApiKey[]
   accountChangeChallenges AccountChangeChallenge[]
+  previousUsernames PreviousUsername[]
   ownedWorkspaces Workspace[]      @relation("WorkspaceOwner")
   workspaces      WorkspaceMember[]
+}
+
+model PreviousUsername {
+  id         Int      @id @default(autoincrement())
+  username   String   @unique
+  userId     String
+  releasedAt DateTime
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([releasedAt])
 }
 
 model AccountChangeChallenge {

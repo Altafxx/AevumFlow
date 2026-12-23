@@ -6,6 +6,7 @@ declare module "next-auth" {
     user: {
       id: string
       name?: string | null
+      username?: string | null
       email?: string | null
       image?: string | null
       role?: Role
@@ -20,5 +21,6 @@ declare module "next-auth" {
 declare module "next-auth/jwt" {
   interface JWT {
     role?: Role
+    username?: string | null
   }
 }

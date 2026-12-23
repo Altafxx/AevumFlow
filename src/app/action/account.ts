@@ -7,6 +7,8 @@ import {
     sendNewEmailCode,
     sendPasswordCode,
     updateAccountName,
+    updateAccountProfileDetails,
+    updateAccountUsername,
     updateEmailWithPassword,
     updatePasswordAfterCode,
     updatePasswordWithCurrent,
@@ -30,6 +32,19 @@ async function run(action: () => Promise<AccountResult>): Promise<AccountResult>
 
 export async function saveAccountName(name: string) {
     return run(() => updateAccountName(name))
+}
+
+export async function saveAccountProfileDetails(input: {
+    firstName: string
+    middleName?: string
+    lastName: string
+    dateOfBirth?: string
+}) {
+    return run(() => updateAccountProfileDetails(input))
+}
+
+export async function saveAccountUsername(username: string) {
+    return run(() => updateAccountUsername(username))
 }
 
 export async function requestCurrentEmailCode() {

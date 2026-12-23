@@ -54,7 +54,7 @@ export function AuthStatus({ workspaceRole = null }: { workspaceRole?: Workspace
         {isOpen && (
           <div className="absolute right-0 mt-2 w-52 py-1.5 bg-background border rounded-md shadow-lg">
             <div className="px-4 py-2 text-sm font-medium truncate">
-              {session.user?.name || session.user?.email}
+              {session.user?.username ? `@${session.user.username}` : (session.user?.name || session.user?.email)}
             </div>
 
             <div className="my-1 border-t" />

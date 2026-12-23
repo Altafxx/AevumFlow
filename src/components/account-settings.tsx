@@ -10,7 +10,8 @@ import {
     requestCurrentEmailCode,
     requestNewEmailCode,
     requestPasswordCode,
-    saveAccountName,
+    saveAccountProfileDetails,
+    saveAccountUsername,
     saveEmailWithPassword,
     savePasswordAfterCode,
     savePasswordWithCurrent,
@@ -24,7 +25,7 @@ import { LoaderPinwheel } from "lucide-react"
 import { useSession } from "next-auth/react"
 import { useState } from "react"
 import { toast } from "sonner"
-import { accountNameSchema, emailSchema, passwordChangeSchema } from "@/lib/schemas/account"
+import { emailSchema, passwordChangeSchema, usernameSchema, userProfileDetailsSchema } from "@/lib/schemas/account"
 import { zodError } from "@/lib/schemas/result"
 
 function CodeField({
@@ -55,7 +56,11 @@ function CodeField({
 export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
     const { update } = useSession()
     const [settings, setSettings] = useState(initial)
-    const [name, setName] = useState(initial.name)
+    const [firstName, setFirstName] = useState(initial.firstName)
+    const [middleName, setMiddleName] = useState(initial.middleName)
+    const [lastName, setLastName] = useState(initial.lastName)
+    const [dateOfBirth, setDateOfBirth] = useState(initial.dateOfBirth)
+    const [username, setUsername] = useState(initial.username)
     const [email, setEmail] = useState("")
     const [emailCode, setEmailCode] = useState("")
     const [emailPassword, setEmailPassword] = useState("")
@@ -99,28 +104,89 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
 
             <Card>
                 <CardHeader>
-                    <CardTitle>Name</CardTitle>
-                    <CardDescription>This name is shown on your account.</CardDescription>
+                    <CardTitle>Profile</CardTitle>
+                    <CardDescription>Update your name and date of birth.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="account-first-name">First name</Label>
+                            <Input id="account-first-name" value={firstName} onChange={(event) => setFirstName(event.target.value)} maxLength={40} />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="account-middle-name">Middle name (optional)</Label>
+                            <Input id="account-middle-name" value={middleName} onChange={(event) => setMiddleName(event.target.value)} maxLength={40} />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="account-last-name">Last name</Label>
+                            <Input id="account-last-name" value={lastName} onChange={(event) => setLastName(event.target.value)} maxLength={40} />
+                        </div>
+                    </div>
                     <div className="space-y-2">
-                        <Label htmlFor="account-name">Name</Label>
-                        <Input id="account-name" value={name} onChange={(event) => setName(event.target.value)} maxLength={80} />
+                        <Label htmlFor="account-dob">Date of birth</Label>
+                        <Input
+                            id="account-dob"
+                            type="date"
+                            value={dateOfBirth}
+                            onChange={(event) => setDateOfBirth(event.target.value)}
+                            max={new Date().toISOString().slice(0, 10)}
+                        />
                     </div>
                     <Button
                         type="button"
                         disabled={busy !== null}
                         onClick={() => {
-                            const parsed = accountNameSchema.safeParse(name)
+                            const parsed = userProfileDetailsSchema.safeParse({ firstName, middleName, lastName, dateOfBirth })
                             if (!parsed.success) {
                                 toast.error(zodError(parsed.error))
                                 return
                             }
-                            apply("name", () => saveAccountName(parsed.data), "Name updated")
+                            apply("profile", () => saveAccountProfileDetails(parsed.data), "Profile updated")
                         }}
                     >
-                        {busy === "name" ? <LoaderPinwheel className="h-4 w-4 animate-spin" /> : null}
-                        Save name
+                        {busy === "profile" ? <LoaderPinwheel className="h-4 w-4 animate-spin" /> : null}
+                        Save profile
+                    </Button>
+                </CardContent>
+            </Card>
+
+            <Card>
+                <CardHeader>
+                    <CardTitle>Username</CardTitle>
+                    <CardDescription>
+                        Your unique handle. You can change your username once per day, and your previous username cannot be claimed by others for 7 days.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    <div className="space-y-2">
+                        <Label htmlFor="account-username">Username</Label>
+                        <Input
+                            id="account-username"
+                            value={username}
+                            onChange={(event) => setUsername(event.target.value.toLowerCase())}
+                            maxLength={36}
+                            disabled={busy !== null || settings.usernameNextChangeAt !== null}
+                        />
+                        {settings.usernameNextChangeAt ? (
+                            <p className="text-xs text-muted-foreground">
+                                You can change your username again after {new Date(settings.usernameNextChangeAt).toLocaleString()}.
+                            </p>
+                        ) : null}
+                    </div>
+                    <Button
+                        type="button"
+                        disabled={busy !== null || settings.usernameNextChangeAt !== null || username.trim().toLowerCase() === settings.username}
+                        onClick={() => {
+                            const parsed = usernameSchema.safeParse(username)
+                            if (!parsed.success) {
+                                toast.error(zodError(parsed.error))
+                                return
+                            }
+                            apply("username", () => saveAccountUsername(parsed.data), "Username updated")
+                        }}
+                    >
+                        {busy === "username" ? <LoaderPinwheel className="h-4 w-4 animate-spin" /> : null}
+                        Save username
                     </Button>
                 </CardContent>
             </Card>
