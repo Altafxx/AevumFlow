@@ -17,6 +17,7 @@ import {
     savePasswordWithCurrent,
 } from "@/app/action/account"
 import type { AccountSettingsView } from "@/lib/account-settings"
+import { AvatarUploader } from "@/components/avatar-uploader"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -105,9 +106,15 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
             <Card>
                 <CardHeader>
                     <CardTitle>Profile</CardTitle>
-                    <CardDescription>Update your name and date of birth.</CardDescription>
+                    <CardDescription>Update your photo, name, and date of birth.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
+                    <AvatarUploader
+                        name={settings.name}
+                        username={settings.username}
+                        initialImage={settings.image}
+                        size="lg"
+                    />
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <div className="space-y-2">
                             <Label htmlFor="account-first-name">First name</Label>

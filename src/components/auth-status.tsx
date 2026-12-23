@@ -6,6 +6,7 @@ import { Button } from "./ui/button"
 import { signOut } from "next-auth/react"
 import Link from "next/link"
 import { LogOut, LogIn, UserPlus, User, Loader2, KeyRound, Settings, BarChart3, FolderIcon, Shield } from "lucide-react"
+import { UserAvatar } from "./user-avatar"
 import { hasOwnStatistics, isStaffRole } from "@/lib/permission-map"
 import { workspaceRoleHas, type WorkspaceRole } from "@/lib/workspace-roles"
 import { useState, useRef, useEffect } from "react"
@@ -48,7 +49,16 @@ export function AuthStatus({ workspaceRole = null }: { workspaceRole?: Workspace
           aria-label="Account menu"
           onClick={() => setIsOpen(!isOpen)}
         >
-          <User size={18} />
+          {session.user?.image ? (
+            <UserAvatar
+              name={session.user.name}
+              username={session.user.username}
+              image={session.user.image}
+              size="sm"
+            />
+          ) : (
+            <User size={18} />
+          )}
         </Button>
 
         {isOpen && (
@@ -104,6 +114,14 @@ export function AuthStatus({ workspaceRole = null }: { workspaceRole?: Workspace
             ) : null}
 
             <div className="my-1 border-t" />
+            {session.user?.username ? (
+              <Button asChild variant="ghost" size="sm" className="w-full justify-start px-4">
+                <Link href={ROUTES.profile(session.user.username)} onClick={() => setIsOpen(false)}>
+                  <User size={18} />
+                  <span className="ml-2">Profile</span>
+                </Link>
+              </Button>
+            ) : null}
             <Button asChild variant="ghost" size="sm" className="w-full justify-start px-4">
               <Link href={ROUTES.settings} onClick={() => setIsOpen(false)}>
                 <Settings size={18} />

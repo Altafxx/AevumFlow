@@ -25,6 +25,11 @@ export const ROUTES = {
 
     video: (publicId: string) => `/${publicId}`,
     folder: (publicId: string) => `/folders/${publicId}`,
+    profile: (username: string) => `/u/${encodeURIComponent(username)}`,
+    avatar: (userId: string, version?: string | number) => {
+        const base = `/avatars/${encodeURIComponent(userId)}`
+        return version ? `${base}?v=${encodeURIComponent(String(version))}` : base
+    },
     invite: (token: string) => `/invite/${token}`,
     loginFrom: (from: string) => `/login?from=${encodeURIComponent(from)}`,
     adminLoginFrom: (from: string) => `/admin/login?from=${encodeURIComponent(from)}`,

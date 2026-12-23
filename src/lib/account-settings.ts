@@ -7,6 +7,7 @@ export type AccountSettingsView = {
     middleName: string
     lastName: string
     username: string
+    image: string | null
     dateOfBirth: string
     usernameNextChangeAt: string | null
     email: string

@@ -18,6 +18,11 @@ import {
     verifyPasswordCode,
 } from "@/lib/account-change"
 import type { AccountSettingsView } from "@/lib/account-settings"
+import { getActor } from "@/lib/access"
+import { deleteAvatarFiles, saveAvatarFile } from "@/lib/avatar-storage"
+import { db } from "@/lib/db-client"
+import { ROUTES } from "@/lib/routes"
+import { revalidatePath } from "next/cache"
 
 type AccountResult = { error: string; settings?: AccountSettingsView } | { ok: true; settings: AccountSettingsView }
 
@@ -93,4 +98,58 @@ export async function abandonEmailChange() {
 
 export async function abandonPasswordReset() {
     return run(() => cancelPasswordReset())
+}
+
+export async function uploadAccountAvatar(formData: FormData): Promise<{ ok: true; image: string } | { error: string }> {
+    const actor = await getActor()
+    if (!actor.id) {
+        return { error: "Sign in to update your profile picture" }
+    }
+
+    const file = formData.get("file")
+    if (!(file instanceof File) || file.size === 0) {
+        return { error: "Choose an image file to upload" }
+    }
+
+    try {
+        const bytes = new Uint8Array(await file.arrayBuffer())
+        await saveAvatarFile(actor.id, bytes)
+        const image = ROUTES.avatar(actor.id, Date.now())
+        const updated = await db.user.update({
+            where: { id: actor.id },
+            data: { image },
+            select: { username: true },
+        })
+        revalidatePath(ROUTES.settings)
+        revalidatePath(ROUTES.profile(updated.username))
+        revalidatePath(ROUTES.home)
+        revalidatePath(ROUTES.landing)
+        return { ok: true, image }
+    } catch (error) {
+        return { error: error instanceof Error ? error.message : "Could not upload profile picture" }
+    }
+}
+
+export async function removeAccountAvatar(): Promise<{ ok: true } | { error: string }> {
+    const actor = await getActor()
+    if (!actor.id) {
+        return { error: "Sign in to update your profile picture" }
+    }
+
+    try {
+        await deleteAvatarFiles(actor.id)
+        const updated = await db.user.update({
+            where: { id: actor.id },
+            data: { image: null },
+            select: { username: true },
+        })
+        revalidatePath(ROUTES.settings)
+        revalidatePath(ROUTES.profile(updated.username))
+        revalidatePath(ROUTES.home)
+        revalidatePath(ROUTES.landing)
+        return { ok: true }
+    } catch (error) {
+        console.error("remove avatar failed:", error instanceof Error ? error.message : error)
+        return { error: "Could not remove profile picture" }
+    }
 }

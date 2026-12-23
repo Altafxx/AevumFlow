@@ -72,7 +72,7 @@ export const authOptions: NextAuthOptions = {
 
       const row = await db.user.findUnique({
         where: { id: token.sub },
-        select: { role: true, name: true, username: true, email: true },
+        select: { role: true, name: true, username: true, email: true, image: true },
       })
       // next-auth clears the session cookie when this callback throws, so a deleted account is signed out.
       if (!row) throw new Error("SESSION_USER_NOT_FOUND")
@@ -80,6 +80,7 @@ export const authOptions: NextAuthOptions = {
       token.name = row.name ?? null
       token.username = row.username
       token.email = row.email ?? null
+      token.picture = row.image ?? null
       return token
     },
     async session({ session, token }) {
@@ -93,6 +94,7 @@ export const authOptions: NextAuthOptions = {
         session.user.name = token.name ?? null
         session.user.username = token.username ?? null
         session.user.email = token.email ?? null
+        session.user.image = token.picture ?? null
       }
       return session;
     },
