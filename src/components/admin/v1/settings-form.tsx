@@ -9,6 +9,11 @@ import { Switch } from "@/components/ui/switch"
 import { SettingsSection } from "@/components/settings-section"
 import { HOME_HOVER_OPTIONS, isHomeHoverPreview, type HomeHoverPreview } from "@/lib/hover-preview"
 import {
+    clampMaxUploadSizeMb,
+    MAX_UPLOAD_SIZE_MB_MAX,
+    MAX_UPLOAD_SIZE_MB_MIN,
+} from "@/lib/upload-limit"
+import {
     clampWorkerConcurrency,
     WORKER_CONCURRENCY_MAX,
     WORKER_CONCURRENCY_MIN,
@@ -25,6 +30,7 @@ export function SiteSettingsForm({
     homeHoverPreview,
     encodeWorkerConcurrency,
     thumbnailWorkerConcurrency,
+    maxUploadSizeMb,
     smtpEnabled,
 }: {
     requireEmailVerification: boolean
@@ -34,6 +40,7 @@ export function SiteSettingsForm({
     homeHoverPreview: HomeHoverPreview
     encodeWorkerConcurrency: number
     thumbnailWorkerConcurrency: number
+    maxUploadSizeMb: number
     smtpEnabled: boolean
 }) {
     const [requireVerification, setRequireVerification] = useState(requireEmailVerification)
@@ -43,6 +50,7 @@ export function SiteSettingsForm({
     const [hoverPreview, setHoverPreview] = useState<HomeHoverPreview>(homeHoverPreview)
     const [encodeWorkers, setEncodeWorkers] = useState(encodeWorkerConcurrency)
     const [thumbnailWorkers, setThumbnailWorkers] = useState(thumbnailWorkerConcurrency)
+    const [uploadLimitMb, setUploadLimitMb] = useState(maxUploadSizeMb)
     const [isSaving, setIsSaving] = useState(false)
     const selected = HOME_HOVER_OPTIONS.find((option) => option.value === hoverPreview)
 
@@ -57,6 +65,7 @@ export function SiteSettingsForm({
                 homeHoverPreview: hoverPreview,
                 encodeWorkerConcurrency: encodeWorkers,
                 thumbnailWorkerConcurrency: thumbnailWorkers,
+                maxUploadSizeMb: uploadLimitMb,
             })
 
             if ("error" in result && result.error) {
@@ -165,6 +174,22 @@ export function SiteSettingsForm({
                 </Select>
                 <p className="text-sm text-muted-foreground">
                     {selected?.description} A GIF or muted preview is made for new uploads. Videos without one yet zoom instead.
+                </p>
+            </div>
+
+            <div className="space-y-2">
+                <Label htmlFor="max-upload-size-mb">Max upload size (MB)</Label>
+                <Input
+                    id="max-upload-size-mb"
+                    type="number"
+                    min={MAX_UPLOAD_SIZE_MB_MIN}
+                    max={MAX_UPLOAD_SIZE_MB_MAX}
+                    value={uploadLimitMb}
+                    onChange={(e) => setUploadLimitMb(clampMaxUploadSizeMb(e.target.value))}
+                    className="max-w-xs"
+                />
+                <p className="text-sm text-muted-foreground">
+                    Largest video file accepted on upload, from {MAX_UPLOAD_SIZE_MB_MIN} MB to {MAX_UPLOAD_SIZE_MB_MAX} MB.
                 </p>
             </div>
             </div>

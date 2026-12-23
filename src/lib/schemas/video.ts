@@ -1,7 +1,6 @@
 import { z } from "zod"
+import { DEFAULT_MAX_UPLOAD_SIZE_MB, mbToBytes } from "@/lib/upload-limit"
 import { VIDEO_VISIBILITIES } from "@/lib/video-visibility"
-
-const MAX_UPLOAD_BYTES = 100 * 1024 * 1024
 
 export function isUploadedFile(value: unknown): value is File {
     if (typeof File === "function" && value instanceof File) return true
@@ -21,17 +20,30 @@ export const uploadDetailsSchema = z.object({
     folder: z.string().optional(),
 })
 
-export const uploadFileSchema = z.custom<File>(isUploadedFile, {
-    message: "Please upload a video.",
-}).refine((file) => file.size > 0, "Please upload at least one video.").refine((file) => file.type.startsWith("video/"), "Please upload a valid video file.").refine((file) => file.size <= MAX_UPLOAD_BYTES, "Video size must be less than 100MB.")
+export function createUploadFileSchema(maxUploadSizeMb = DEFAULT_MAX_UPLOAD_SIZE_MB) {
+    const maxBytes = mbToBytes(maxUploadSizeMb)
+    return z.custom<File>(isUploadedFile, {
+        message: "Please upload a video.",
+    })
+        .refine((file) => file.size > 0, "Please upload at least one video.")
+        .refine((file) => file.type.startsWith("video/"), "Please upload a valid video file.")
+        .refine((file) => file.size <= maxBytes, `Video size must be less than ${maxUploadSizeMb}MB.`)
+}
 
-export const uploadFormSchema = uploadDetailsSchema.extend({
-    video: z.any()
-        .refine((files) => files instanceof FileList, { message: "Please upload a video." })
-        .refine((files) => files?.length > 0, { message: "Please upload at least one video." })
-        .refine((files) => files[0]?.type.startsWith("video/"), { message: "Please upload a valid video file." })
-        .refine((files) => files[0]?.size <= MAX_UPLOAD_BYTES, { message: "Video size must be less than 100MB." }),
-})
+export const uploadFileSchema = createUploadFileSchema(DEFAULT_MAX_UPLOAD_SIZE_MB)
+
+export function createUploadFormSchema(maxUploadSizeMb = DEFAULT_MAX_UPLOAD_SIZE_MB) {
+    const maxBytes = mbToBytes(maxUploadSizeMb)
+    return uploadDetailsSchema.extend({
+        video: z.any()
+            .refine((files) => files instanceof FileList, { message: "Please upload a video." })
+            .refine((files) => files?.length > 0, { message: "Please upload at least one video." })
+            .refine((files) => files[0]?.type.startsWith("video/"), { message: "Please upload a valid video file." })
+            .refine((files) => files[0]?.size <= maxBytes, { message: `Video size must be less than ${maxUploadSizeMb}MB.` }),
+    })
+}
+
+export const uploadFormSchema = createUploadFormSchema(DEFAULT_MAX_UPLOAD_SIZE_MB)
 
 export const adminVideoSchema = z.object({
     title: z.string().trim().min(2, "Title must be 2 to 120 characters").max(120, "Title must be 2 to 120 characters"),

@@ -11,7 +11,9 @@ import { toast } from "sonner";
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm, useFormState, useWatch } from "react-hook-form"
 import { z } from "zod";
-import { uploadFormSchema } from "@/lib/schemas/video";
+import { fetchMaxUploadSizeMb } from "@/app/action/settings";
+import { createUploadFormSchema, uploadFormSchema } from "@/lib/schemas/video";
+import { DEFAULT_MAX_UPLOAD_SIZE_MB } from "@/lib/upload-limit";
 import { uploadVideo } from "@/app/action/video";
 import { createFolder, fetchFolders } from "@/app/action/folder";
 import { useRouter } from 'next/navigation'
@@ -72,12 +74,19 @@ export default function Upload() {
             .catch(() => setAccess({ canUpload: false, canCreateFolder: false, workspaceName: null }));
     }, []);
 
+    const [maxUploadSizeMb, setMaxUploadSizeMb] = useState(DEFAULT_MAX_UPLOAD_SIZE_MB);
+
     useEffect(() => {
         fetchFolders()
             .then((folderData) => {
                 if (Array.isArray(folderData)) setFolders(folderData);
             })
             .catch((error) => console.error("Error fetching folders:", error));
+        fetchMaxUploadSizeMb()
+            .then((limit) => {
+                if (typeof limit === "number" && limit > 0) setMaxUploadSizeMb(limit);
+            })
+            .catch((error) => console.error("Error fetching upload limit:", error));
     }, []);
 
     const previewUrl = useMemo(() => (selectedFile ? URL.createObjectURL(selectedFile) : null), [selectedFile]);
@@ -85,8 +94,10 @@ export default function Upload() {
         if (previewUrl) URL.revokeObjectURL(previewUrl);
     }, [previewUrl]);
 
+    const activeUploadFormSchema = useMemo(() => createUploadFormSchema(maxUploadSizeMb), [maxUploadSizeMb]);
+
     const form = useForm<z.input<typeof uploadFormSchema>, unknown, z.output<typeof uploadFormSchema>>({
-        resolver: zodResolver(uploadFormSchema),
+        resolver: zodResolver(activeUploadFormSchema),
         defaultValues: {
             title: "",
             description: "",
@@ -215,7 +226,7 @@ export default function Upload() {
                 <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Upload video</h1>
                 <p className="mt-2 text-muted-foreground">
                     {access.workspaceName ? <>To <span className="font-medium text-foreground">{access.workspaceName}</span>. </> : null}
-                    MP4, MOV, or WebM up to 100 MB. Encoding starts as soon as the upload finishes.
+                    MP4, MOV, or WebM up to {maxUploadSizeMb} MB. Encoding starts as soon as the upload finishes.
                 </p>
             </header>
 

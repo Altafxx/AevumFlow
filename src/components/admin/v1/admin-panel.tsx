@@ -32,6 +32,7 @@ export function AdminPanelV1({
     homeHoverPreview,
     encodeWorkerConcurrency,
     thumbnailWorkerConcurrency,
+    maxUploadSizeMb,
     smtp,
     queue,
     initialTab = "videos",
@@ -45,6 +46,7 @@ export function AdminPanelV1({
     homeHoverPreview: HomeHoverPreview
     encodeWorkerConcurrency: number
     thumbnailWorkerConcurrency: number
+    maxUploadSizeMb: number
     smtp: SmtpAdminView
     queue: VideoQueueJob[]
     initialTab?: AdminTab
@@ -184,6 +186,7 @@ export function AdminPanelV1({
                             homeHoverPreview={homeHoverPreview}
                             encodeWorkerConcurrency={encodeWorkerConcurrency}
                             thumbnailWorkerConcurrency={thumbnailWorkerConcurrency}
+                            maxUploadSizeMb={maxUploadSizeMb}
                             smtpEnabled={smtp.enabled}
                         />
                         <SmtpSettingsForm {...smtp} />

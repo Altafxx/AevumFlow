@@ -365,4 +365,5 @@ model SiteSettings {
   smtpEnabled                 Boolean  @default(true)
   encodeWorkerConcurrency     Int      @default(1)
   thumbnailWorkerConcurrency  Int      @default(1)
+  maxUploadSizeMb             Int      @default(100)
 }

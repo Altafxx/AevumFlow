@@ -14,9 +14,9 @@ const nextConfig: NextConfig = {
   /* config options here */
   output: "standalone",
   experimental: {
-    proxyClientMaxBodySize: "100mb",
+    proxyClientMaxBodySize: "8000mb",
     serverActions: {
-      bodySizeLimit: "100mb",
+      bodySizeLimit: "8000mb",
       allowedOrigins: allowedOrigins() as string[],
     },
   },

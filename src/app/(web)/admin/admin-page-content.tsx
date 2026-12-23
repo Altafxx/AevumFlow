@@ -23,6 +23,7 @@ export async function AdminPageContent({ tab }: { tab: AdminTab }) {
             homeHoverPreview={settings.homeHoverPreview}
             encodeWorkerConcurrency={settings.encodeWorkerConcurrency}
             thumbnailWorkerConcurrency={settings.thumbnailWorkerConcurrency}
+            maxUploadSizeMb={settings.maxUploadSizeMb}
             smtp={smtp}
             queue={queue}
             initialTab={tab}

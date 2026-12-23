@@ -7,8 +7,22 @@ import { db } from "@/lib/db-client"
 import { normalizeEmail } from "@/lib/email-verification"
 import { isHomeHoverPreview, type HomeHoverPreview } from "@/lib/hover-preview"
 import { isStaffRole } from "@/lib/permission-map"
-import { isValidWorkerConcurrency, WORKER_CONCURRENCY_MAX, WORKER_CONCURRENCY_MIN } from "@/lib/site-settings"
+import {
+    DEFAULT_MAX_UPLOAD_SIZE_MB,
+    getSiteSettings,
+    isValidMaxUploadSizeMb,
+    isValidWorkerConcurrency,
+    MAX_UPLOAD_SIZE_MB_MAX,
+    MAX_UPLOAD_SIZE_MB_MIN,
+    WORKER_CONCURRENCY_MAX,
+    WORKER_CONCURRENCY_MIN,
+} from "@/lib/site-settings"
 import { composeSmtpSettings, deliverMail, isSmtpEnabled, mailErrorMessage } from "@/lib/smtp"
+
+export async function fetchMaxUploadSizeMb(): Promise<number> {
+    const settings = await getSiteSettings()
+    return settings.maxUploadSizeMb
+}
 
 export async function updateSiteSettings(input: {
     requireEmailVerification: boolean
@@ -18,6 +32,7 @@ export async function updateSiteSettings(input: {
     homeHoverPreview: HomeHoverPreview
     encodeWorkerConcurrency?: number
     thumbnailWorkerConcurrency?: number
+    maxUploadSizeMb?: number
 }) {
     const actor = await getActor()
     if (!actor.id || !isStaffRole(actor.role)) {
@@ -35,6 +50,9 @@ export async function updateSiteSettings(input: {
     if (input.thumbnailWorkerConcurrency !== undefined && !isValidWorkerConcurrency(input.thumbnailWorkerConcurrency)) {
         return { error: concurrencyRange }
     }
+    if (input.maxUploadSizeMb !== undefined && !isValidMaxUploadSizeMb(input.maxUploadSizeMb)) {
+        return { error: `Max upload size must be between ${MAX_UPLOAD_SIZE_MB_MIN} and ${MAX_UPLOAD_SIZE_MB_MAX} MB` }
+    }
 
     await db.siteSettings.upsert({
         where: { id: 1 },
@@ -46,6 +64,7 @@ export async function updateSiteSettings(input: {
             homeHoverPreview: input.homeHoverPreview,
             ...(input.encodeWorkerConcurrency !== undefined ? { encodeWorkerConcurrency: input.encodeWorkerConcurrency } : {}),
             ...(input.thumbnailWorkerConcurrency !== undefined ? { thumbnailWorkerConcurrency: input.thumbnailWorkerConcurrency } : {}),
+            ...(input.maxUploadSizeMb !== undefined ? { maxUploadSizeMb: input.maxUploadSizeMb } : {}),
         },
         create: {
             id: 1,
@@ -56,6 +75,7 @@ export async function updateSiteSettings(input: {
             homeHoverPreview: input.homeHoverPreview,
             encodeWorkerConcurrency: input.encodeWorkerConcurrency ?? WORKER_CONCURRENCY_MIN,
             thumbnailWorkerConcurrency: input.thumbnailWorkerConcurrency ?? WORKER_CONCURRENCY_MIN,
+            maxUploadSizeMb: input.maxUploadSizeMb ?? DEFAULT_MAX_UPLOAD_SIZE_MB,
         },
     })
 

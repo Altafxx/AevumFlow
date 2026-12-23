@@ -1,7 +1,9 @@
 import { db } from "@/lib/db-client"
 import { isHomeHoverPreview, type HomeHoverPreview } from "@/lib/hover-preview"
+import { clampMaxUploadSizeMb, DEFAULT_MAX_UPLOAD_SIZE_MB, isValidMaxUploadSizeMb, MAX_UPLOAD_SIZE_MB_MAX, MAX_UPLOAD_SIZE_MB_MIN } from "@/lib/upload-limit"
 import { clampWorkerConcurrency, envWorkerConcurrency, isValidWorkerConcurrency, WORKER_CONCURRENCY_MAX, WORKER_CONCURRENCY_MIN } from "@/lib/worker-concurrency"
 
+export { clampMaxUploadSizeMb, DEFAULT_MAX_UPLOAD_SIZE_MB, isValidMaxUploadSizeMb, MAX_UPLOAD_SIZE_MB_MAX, MAX_UPLOAD_SIZE_MB_MIN }
 export { clampWorkerConcurrency, envWorkerConcurrency, isValidWorkerConcurrency, WORKER_CONCURRENCY_MAX, WORKER_CONCURRENCY_MIN }
 
 export type SiteSettings = {
@@ -12,6 +14,7 @@ export type SiteSettings = {
     homeHoverPreview: HomeHoverPreview
     encodeWorkerConcurrency: number
     thumbnailWorkerConcurrency: number
+    maxUploadSizeMb: number
 }
 
 const DEFAULT_SETTINGS: SiteSettings = {
@@ -22,6 +25,7 @@ const DEFAULT_SETTINGS: SiteSettings = {
     homeHoverPreview: "zoom",
     encodeWorkerConcurrency: 1,
     thumbnailWorkerConcurrency: 1,
+    maxUploadSizeMb: DEFAULT_MAX_UPLOAD_SIZE_MB,
 }
 
 export async function getSiteSettings(): Promise<SiteSettings> {
@@ -43,6 +47,7 @@ export async function getSiteSettings(): Promise<SiteSettings> {
             homeHoverPreview: "zoom",
             encodeWorkerConcurrency: clampWorkerConcurrency(created.encodeWorkerConcurrency),
             thumbnailWorkerConcurrency: clampWorkerConcurrency(created.thumbnailWorkerConcurrency),
+            maxUploadSizeMb: clampMaxUploadSizeMb(created.maxUploadSizeMb),
         }
     }
 
@@ -54,5 +59,6 @@ export async function getSiteSettings(): Promise<SiteSettings> {
         homeHoverPreview: isHomeHoverPreview(row.homeHoverPreview) ? row.homeHoverPreview : "zoom",
         encodeWorkerConcurrency: clampWorkerConcurrency(row.encodeWorkerConcurrency),
         thumbnailWorkerConcurrency: clampWorkerConcurrency(row.thumbnailWorkerConcurrency),
+        maxUploadSizeMb: clampMaxUploadSizeMb(row.maxUploadSizeMb),
     }
 }

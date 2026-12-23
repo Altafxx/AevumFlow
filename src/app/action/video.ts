@@ -27,7 +27,8 @@ import {
 import { enqueueVideoJobs } from "@/lib/video-queue";
 import { Permission, roleHasPermission } from "@/lib/permission-map";
 import { zodError } from "@/lib/schemas/result";
-import { ownerVideoSchema, uploadDetailsSchema, uploadFileSchema } from "@/lib/schemas/video";
+import { createUploadFileSchema, ownerVideoSchema, uploadDetailsSchema } from "@/lib/schemas/video";
+import { getSiteSettings } from "@/lib/site-settings";
 import { isPrismaError } from "@/lib/prisma-errors";
 import { allowedUserIdsFor, DEFAULT_VIDEO_VISIBILITY, visibilityError, visibleVideoWhere, VideoVisibility } from "@/lib/video-visibility";
 
@@ -383,7 +384,8 @@ export async function uploadVideo(
 ) {
     const details = uploadDetailsSchema.safeParse({ title, description, folder: folderID })
     if (!details.success) return failure(zodError(details.error))
-    const uploaded = uploadFileSchema.safeParse(file)
+    const { maxUploadSizeMb } = await getSiteSettings()
+    const uploaded = createUploadFileSchema(maxUploadSizeMb).safeParse(file)
     if (!uploaded.success) return failure(zodError(uploaded.error))
     title = details.data.title
     description = details.data.description
