@@ -5,13 +5,15 @@ description: Verifies AevumFlow UI and server-action changes on the local Docker
 
 # Verify the local app
 
-## Rebuild
+## Start or rebuild
 
-`next start` serves the compiled `.next` build. After a UI, route, or server-action change, rebuild before checking behavior:
+Use the development compose overlay for hot reload (`src`, `content`, and `public` are mounted, so UI, route, and server-action edits apply without rebuilding):
 
 ```bash
-env -u DATABASE_URL docker compose up -d --build app
+env -u DATABASE_URL docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d app
 ```
+
+Only add `--build` (or run `env -u DATABASE_URL docker compose up -d --build app` for a production build) when `package.json`, a Dockerfile, or the Prisma schema/client changes.
 
 Unset `DATABASE_URL` first. Wait until the changed route responds, normally through `http://127.0.0.1:3000`.
 
