@@ -1,3 +1,10 @@
+export const ADMIN_TABS = ["videos", "folders", "users", "queue", "settings"] as const
+export type AdminTab = (typeof ADMIN_TABS)[number]
+
+export function isAdminTab(value: string): value is AdminTab {
+    return (ADMIN_TABS as readonly string[]).includes(value)
+}
+
 /**
  * Single source of truth for all application URL routes.
  * Import `ROUTES` instead of hardcoding path strings in links, redirects, and revalidations.
@@ -15,6 +22,7 @@ export const ROUTES = {
     statistics: "/statistics",
     workspaceStatistics: "/statistics/workspace",
     admin: "/admin",
+    adminTab: (tab: AdminTab) => `/admin/${tab}`,
     adminStatistics: "/admin/statistics",
     adminLogin: "/admin/login",
     login: "/login",

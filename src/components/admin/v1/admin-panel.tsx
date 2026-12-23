@@ -1,9 +1,10 @@
-import { ROUTES } from "@/lib/routes"
+import { ROUTES, type AdminTab } from "@/lib/routes"
 import Link from "next/link"
 import { BarChart3 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { AdminTabs } from "./admin-tabs"
 import { FolderVisibility } from "@/lib/folder-visibility"
 import { VideoVisibility } from "@/lib/video-visibility"
 import { FoldersTableV1 } from "./folders-table"
@@ -32,6 +33,7 @@ export function AdminPanelV1({
     thumbnailWorkerConcurrency,
     smtp,
     queue,
+    initialTab = "videos",
 }: {
     directory: AdminDirectory
     actorRole: Role
@@ -44,6 +46,7 @@ export function AdminPanelV1({
     thumbnailWorkerConcurrency: number
     smtp: SmtpAdminView
     queue: VideoQueueJob[]
+    initialTab?: AdminTab
 }) {
     const canManage = isSuperAdminRole(actorRole)
     const publicVideos = directory.videos.filter((video) => video.visibility === VideoVisibility.PUBLIC).length
@@ -100,7 +103,7 @@ export function AdminPanelV1({
 
                 <TotalsStrip totals={totals} />
 
-                <Tabs defaultValue="videos" className="border-t pt-10">
+                <AdminTabs initialTab={initialTab}>
                     <TabsList className="h-auto flex-wrap justify-start">
                         <TabsTrigger value="videos" className="gap-2">
                             Videos
@@ -168,7 +171,7 @@ export function AdminPanelV1({
                         />
                         <SmtpSettingsForm {...smtp} />
                     </TabsContent>
-                </Tabs>
+                </AdminTabs>
             </QueueLive>
         </main>
     )
