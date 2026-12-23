@@ -9,6 +9,9 @@ import {
 } from "@/lib/user-sessions"
 import { getServerSession } from "next-auth"
 import { revalidatePath } from "next/cache"
+import { createLogger } from "@/lib/logger"
+
+const log = createLogger("action:sessions")
 
 export type UserSessionItem = Awaited<ReturnType<typeof listActiveUserSessions>>[number]
 
@@ -26,6 +29,7 @@ export async function revokeSession(sessionId: string) {
     const revoked = await revokeUserSessionById(session.user.id, sessionId)
     if (!revoked) return { error: "Session not found" }
 
+    log.info("Session revoked", { event: "session.revoked", userId: session.user.id, sessionId })
     revalidatePath(ROUTES.settings)
     return { ok: true as const }
 }
@@ -35,6 +39,7 @@ export async function revokeOtherSessions() {
     if (!session?.user?.id) return { error: "Sign in to manage sessions" }
 
     const count = await revokeOtherUserSessions(session.user.id, session.sessionId ?? null)
+    log.info("Other sessions revoked", { event: "session.revoked_others", userId: session.user.id, count })
     revalidatePath(ROUTES.settings)
     return { ok: true as const, count }
 }

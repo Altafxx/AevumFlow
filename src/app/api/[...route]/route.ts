@@ -2,6 +2,9 @@ import { fetchExploreVideos } from '@/app/action/video'
 import { fetchVideoByIDWithAuth } from '@/lib/video-queries'
 import { fetchFolders } from '@/app/action/folder'
 import { Hono } from 'hono'
+import { createLogger } from '@/lib/logger'
+
+const log = createLogger('api')
 import { handle } from '@hono/vercel'
 import { revalidatePath } from 'next/cache'
 import { INTERNAL_TOKEN_HEADER, isInternalRequest } from '@/lib/internal-request'
@@ -9,7 +12,7 @@ import { INTERNAL_TOKEN_HEADER, isInternalRequest } from '@/lib/internal-request
 const app = new Hono().basePath('/api')
 
 app.onError((error, c) => {
-    console.error('[api]', error)
+    log.error('Unhandled API error', { err: error })
     return c.json({ error: 'Internal server error' }, 500)
 })
 

@@ -1,7 +1,10 @@
 "use server"
 import { ROUTES } from "@/lib/routes"
 
-import { db } from "@/lib/db-client";
+import { db } from "@/lib/db-client"
+import { createLogger } from "@/lib/logger"
+
+const log = createLogger("action:video");
 import { randomUUID } from "crypto";
 import { createWriteStream } from "fs";
 import { mkdir, rm, writeFile } from "fs/promises";
@@ -199,6 +202,7 @@ export async function updateVideoDetails(videoId: number, title: string, descrip
         throw error
     }
 
+    log.info("Video updated", { event: "video.updated", userId: actor.id, videoId, workspaceId: video.workspaceId })
     revalidateVideoLists()
     revalidatePath(ROUTES.video(video.publicId))
     return { message: 'Video updated', video: updated }
@@ -227,6 +231,7 @@ export async function deleteVideo(videoId: number) {
         throw error
     }
 
+    log.info("Video moved to trash", { event: "video.trashed", userId: actor.id, videoId, workspaceId: video.workspaceId })
     revalidateVideoLists()
     revalidatePath(ROUTES.video(video.publicId))
     return { message: 'Moved to trash' }
@@ -252,6 +257,7 @@ export async function restoreVideo(videoId: number) {
         throw error
     }
 
+    log.info("Video restored", { event: "video.restored", userId: actor.id, videoId, workspaceId: video.workspaceId })
     revalidateVideoLists()
     revalidatePath(ROUTES.video(video.publicId))
     return { message: 'Video restored' }
@@ -273,6 +279,7 @@ export async function permanentlyDeleteVideo(videoId: number) {
     const removed = await purgeVideoPermanently(video)
     if (!removed) return failure('Video not found')
 
+    log.info("Video permanently deleted", { event: "video.deleted", userId: actor.id, videoId, workspaceId: video.workspaceId })
     revalidateVideoLists()
     revalidatePath(ROUTES.video(video.publicId))
     return { message: 'Video permanently deleted' }
@@ -369,6 +376,7 @@ export async function updateVideoPermissions(videoId: number, visibility: VideoV
         throw error
     }
 
+    log.info("Video permissions updated", { event: "video.permissions_updated", userId: actor.id, videoId, visibility })
     revalidateVideoLists()
     revalidatePath(ROUTES.video(video.publicId))
     return { message: 'Video permissions updated', video: updatedVideo };
@@ -469,12 +477,20 @@ export async function uploadVideo(
         await db.video.delete({ where: { id: video.id } }).catch(() => undefined)
         await rm(storedFolder, { recursive: true, force: true }).catch(() => undefined)
         await rm(jsonpath, { force: true }).catch(() => undefined)
-        console.error("Could not store the upload", error)
+        log.error("Could not store the upload", { err: error })
         return failure("Could not store the upload")
     }
 
     await enqueueVideoJobs(video.id)
 
+    log.info("Video uploaded and queued", {
+        event: "video.uploaded",
+        userId: actor.id,
+        workspaceId: video.workspaceId,
+        videoId: video.id,
+        visibility: video.visibility,
+        folderId: video.folderID,
+    })
     revalidateVideoLists()
 
     return {

@@ -7,6 +7,9 @@ import type { AdminDirectory, UsageStatistics, VideoQueueJob } from "@/component
 import { readVideoQueueActivity } from "@/lib/video-queue"
 import { getActor } from "@/lib/access"
 import { db } from "@/lib/db-client"
+import { createLogger } from "@/lib/logger"
+
+const log = createLogger("action:admin")
 import { isStaffRole, isSuperAdminRole, type Role } from "@/lib/permission-map"
 import { deleteFolderAndReleaseVideos } from "@/lib/folder-release"
 import { purgeExpiredTrashedVideos, purgeVideoPermanently } from "@/lib/trash"
@@ -323,7 +326,7 @@ export async function updateUserProfile(
             },
         })
     } catch (error) {
-        console.error("Could not update account", error)
+        log.error("Could not update account", { err: error })
         return { error: "That email is already used, or the account was not found" }
     }
 
@@ -393,7 +396,7 @@ export async function updateAdminFolder(folderId: number, name: string) {
         })
     } catch (error) {
         if (isPrismaError(error, "P2025")) return { error: "Folder not found" }
-        console.error("Could not update folder", error)
+        log.error("Could not update folder", { err: error })
         return { error: "Could not update the folder" }
     }
 
@@ -509,6 +512,7 @@ export async function disableApiKey(id: string) {
     })
     if (result.count === 0) return { error: "That API key is already disabled" }
 
+    log.info("Admin disabled API key", { event: "admin.api_key_disabled", actorId: actor.id, apiKeyId: id })
     revalidatePath(ROUTES.adminStatistics)
     revalidatePath(ROUTES.apiKeys)
     revalidatePath(ROUTES.workspace)

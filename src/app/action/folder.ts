@@ -1,6 +1,9 @@
 "use server"
 import { ROUTES } from "@/lib/routes"
-import { db } from "@/lib/db-client";
+import { db } from "@/lib/db-client"
+import { createLogger } from "@/lib/logger"
+
+const log = createLogger("action:folder");
 import { revalidatePath } from "next/cache";
 import { randomUUID } from "crypto";
 import { getActor } from "@/lib/access";
@@ -91,6 +94,7 @@ export async function createFolder(name: string, visibility: FolderVisibility = 
         select: folderFields,
     })
 
+    log.info("Folder created", { event: "folder.created", userId: actor.id, workspaceId, folderId: folder.id, visibility })
     revalidatePath(ROUTES.folders)
     revalidatePath(ROUTES.home)
     return { message: "Folder created", folder: toFolderRecord(folder) }
@@ -125,6 +129,7 @@ export async function updateFolderVisibility(folderId: number, visibility: Folde
         data: { visibility },
     })
 
+    log.info("Folder visibility updated", { event: "folder.updated", userId: actor.id, folderId, visibility })
     revalidatePath(ROUTES.folders)
     revalidatePath(ROUTES.folder(folder.publicId))
     revalidatePath(ROUTES.home)
@@ -144,6 +149,7 @@ export async function deleteFolder(id: number) {
         const released = await deleteFolderAndReleaseVideos(id)
         if ("error" in released) return failure(released.error)
 
+        log.info("Folder deleted", { event: "folder.deleted", userId: actor.id, folderId: id })
         revalidatePath(ROUTES.folders)
         revalidatePath(ROUTES.folder(released.folderPublicId))
         revalidatePath(ROUTES.home)
@@ -156,7 +162,7 @@ export async function deleteFolder(id: number) {
                 : "Folder deleted successfully",
         }
     } catch (error) {
-        console.error("Failed to delete folder:", error)
+        log.error("Failed to delete folder", { err: error })
         return failure("Failed to delete folder")
     }
 }
@@ -294,6 +300,7 @@ export async function addFolderMember(
         update: found.isCreator ? { role } : {},
         create: { folderId, userId, role },
     })
+    log.info("Folder member added", { event: "folder.member_added", actorId: found.actorId, folderId, targetUserId: userId, role })
     revalidatePath(ROUTES.folders)
     revalidatePath(ROUTES.folder(found.folder.publicId))
     revalidatePath(ROUTES.home)
@@ -318,6 +325,7 @@ export async function setFolderMemberRole(folderId: number, userId: string, role
         where: { folderId_userId: { folderId, userId } },
         data: { role },
     })
+    log.info("Folder member role updated", { event: "folder.member_role_changed", actorId: found.actorId, folderId, targetUserId: userId, role })
     revalidatePath(ROUTES.folders)
     revalidatePath(ROUTES.folder(found.folder.publicId))
     return { ok: true as const, role }
@@ -340,6 +348,7 @@ export async function removeFolderMember(folderId: number, userId: string) {
     }
 
     await db.folderMember.deleteMany({ where: { folderId, userId } })
+    log.info("Folder member removed", { event: "folder.member_removed", actorId: found.actorId, folderId, targetUserId: userId })
     revalidatePath(ROUTES.folders)
     revalidatePath(ROUTES.folder(found.folder.publicId))
     revalidatePath(ROUTES.home)

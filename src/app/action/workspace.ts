@@ -4,6 +4,9 @@ import { ROUTES } from "@/lib/routes"
 import { createHash, randomBytes } from "crypto"
 import { revalidatePath } from "next/cache"
 import { db } from "@/lib/db-client"
+import { createLogger } from "@/lib/logger"
+
+const log = createLogger("action:workspace")
 import { getActor } from "@/lib/access"
 import { normalizeEmail } from "@/lib/email-verification"
 import { mailDeliveryAvailable, sendMail } from "@/lib/smtp"
@@ -88,6 +91,7 @@ export async function switchWorkspace(workspaceId: string) {
     const role = await workspaceRoleFor(actor.id, workspaceId)
     if (!role) return failure("You are not a member of that workspace")
     await setCurrentWorkspaceCookie(workspaceId)
+    log.info("Workspace switched", { event: "workspace.switched", userId: actor.id, workspaceId })
     revalidateWorkspacePages()
     return { ok: true as const }
 }
@@ -163,6 +167,7 @@ export async function renameWorkspace(name: string) {
         if (isPrismaError(error, "P2025")) return failure("Workspace not found")
         throw error
     }
+    log.info("Workspace renamed", { event: "workspace.renamed", userId: current.actor.id, workspaceId: current.workspace.id })
     revalidateWorkspacePages()
     return { ok: true as const, message: "Workspace renamed" }
 }
@@ -190,6 +195,7 @@ export async function changeWorkspaceMemberRole(userId: string, nextRole: string
         if (isPrismaError(error, "P2025")) return failure("That member was not found")
         throw error
     }
+    log.info("Workspace member role updated", { event: "workspace.member_role_changed", actorId: current.actor.id, workspaceId: current.workspace.id, targetUserId: userId, role: nextRole })
     revalidatePath(ROUTES.workspace)
     return { ok: true as const, message: "Role updated" }
 }
@@ -208,6 +214,7 @@ export async function removeWorkspaceMember(userId: string) {
     }
 
     await leaveWorkspaceRows(workspaceId, userId)
+    log.info("Workspace member removed", { event: "workspace.member_removed", actorId: current.actor.id, workspaceId, targetUserId: userId })
     revalidatePath(ROUTES.workspace)
     return { ok: true as const, message: "Member removed" }
 }
@@ -221,6 +228,7 @@ export async function leaveWorkspace() {
 
     await leaveWorkspaceRows(current.workspace.id, current.actor.id)
     await clearCurrentWorkspaceCookie()
+    log.info("Workspace left", { event: "workspace.left", userId: current.actor.id, workspaceId: current.workspace.id })
     revalidateWorkspacePages()
     return { ok: true as const, message: `You left ${current.workspace.name}` }
 }
@@ -240,6 +248,7 @@ export async function deleteWorkspace(confirmName: string) {
     if ("error" in deleted) return failure(deleted.error)
 
     await clearCurrentWorkspaceCookie()
+    log.info("Workspace deleted", { event: "workspace.deleted", userId: current.actor.id, workspaceId: current.workspace.id })
     revalidateWorkspacePages()
     return { ok: true as const, message: `${workspace.name} was deleted` }
 }
@@ -315,10 +324,11 @@ export async function createWorkspaceInvite(input: { role: string; email?: strin
             })
             emailed = true
         } catch (error) {
-            console.error("workspace invite email failed:", error instanceof Error ? error.message : error)
+            log.error("Workspace invite email failed", { err: error })
         }
     }
 
+    log.info("Workspace invite created", { event: "workspace.invite_created", actorId: current.actor.id, workspaceId: current.workspace.id, inviteId: invite.id, role: input.role, emailed })
     revalidatePath(ROUTES.workspace)
     return { ok: true as const, id: invite.id, link, emailed }
 }
@@ -333,6 +343,7 @@ export async function revokeWorkspaceInvite(inviteId: string) {
         data: { revokedAt: new Date() },
     })
     if (revoked.count === 0) return failure("That invite was not found")
+    log.info("Workspace invite revoked", { event: "workspace.invite_revoked", actorId: current.actor.id, workspaceId: current.workspace.id, inviteId })
     revalidatePath(ROUTES.workspace)
     return { ok: true as const, message: "Invite revoked" }
 }
@@ -408,11 +419,12 @@ export async function acceptWorkspaceInvite(rawToken: string) {
             }
         })
     } catch (error) {
-        console.error("Could not accept invite", error instanceof Error ? error.message : error)
+        log.error("Could not accept invite", { err: error })
         return failure("This invite is invalid or has already been used")
     }
 
     await setCurrentWorkspaceCookie(invite.workspace.id)
+    log.info("Workspace invite accepted", { event: "workspace.invite_accepted", userId: actor.id, workspaceId: invite.workspace.id, role: invite.role })
     revalidateWorkspacePages()
     return { ok: true as const, workspaceName: invite.workspace.name }
 }

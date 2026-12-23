@@ -17,8 +17,11 @@ import {
     type ClaimedJob,
 } from "@/lib/video-queue"
 import { initializeMinio } from "@/lib/thumbnail-storage"
+import { createLogger } from "@/lib/logger"
 import { processVideoResolutions } from "@/workers/resolution-worker"
 import { processVideoThumbnail } from "@/workers/thumbnail-worker"
+
+const log = createLogger("worker")
 
 const DEFAULT_POLL_MS = 2000
 
@@ -41,7 +44,7 @@ async function runJob(job: ClaimedJob) {
     try {
         await access(source.videopath)
     } catch {
-        console.error(`[${job.type}] Upload file missing for video ${job.videoId}: ${source.videopath}`)
+        log.error("Upload file missing for video", { jobType: job.type, videoId: job.videoId, videopath: source.videopath })
         await completeJob(job, ProcessingJobStatus.FAILED, "Upload file missing")
         return
     }
@@ -50,9 +53,9 @@ async function runJob(job: ClaimedJob) {
     const reportStage = (stage: string) => {
         if (lastStage === stage) return
         lastStage = stage
-        console.log(`[${job.type}] Video ${job.videoId}: ${stage}`)
+        log.info("Job stage updated", { jobType: job.type, videoId: job.videoId, stage })
         void updateJobStage(job.id, stage, { videoId: job.videoId, type: job.type }).catch((error) => {
-            console.error(`[${job.type}] Failed to update stage for video ${job.videoId}:`, error)
+            log.error("Failed to update stage for video", { jobType: job.type, videoId: job.videoId, err: error })
         })
     }
 
@@ -63,10 +66,10 @@ async function runJob(job: ClaimedJob) {
             await processVideoResolutions(source, reportStage)
         }
         await completeJob(job, ProcessingJobStatus.COMPLETED)
-        console.log(`[${job.type}] Video ${job.videoId} completed`)
+        log.info("Job completed", { jobType: job.type, videoId: job.videoId })
     } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
-        console.error(`[${job.type}] Video ${job.videoId} failed:`, error)
+        log.error("Job failed", { jobType: job.type, videoId: job.videoId, err: error })
         await completeJob(job, ProcessingJobStatus.FAILED, message)
     }
 }
@@ -81,7 +84,7 @@ async function desiredConcurrency(type: ProcessingJobType) {
 export async function startWorker(type: ProcessingJobType) {
     let stopping = false
     const onSignal = (signal: string) => {
-        console.log(`[${type}] Received ${signal}, stopping after active jobs finish...`)
+        log.info("Received shutdown signal, stopping after active jobs finish", { jobType: type, signal })
         stopping = true
     }
     process.on("SIGTERM", () => onSignal("SIGTERM"))
@@ -93,7 +96,7 @@ export async function startWorker(type: ProcessingJobType) {
 
     const recovered = await resetStaleRunningJobs(type)
     if (recovered > 0) {
-        console.log(`[${type}] Re-queued ${recovered} interrupted job(s)`)
+        log.info("Re-queued interrupted jobs", { jobType: type, recovered })
     }
 
     const pollMs = pollIntervalMs()
@@ -103,7 +106,7 @@ export async function startWorker(type: ProcessingJobType) {
     let lastTrashPurgeAt = 0
     const TRASH_PURGE_INTERVAL_MS = 60 * 60 * 1000
     let lastConcurrency = await desiredConcurrency(type)
-    console.log(`[${type}] Worker ready (backend=${queueBackendName()}, poll=${pollMs}ms, concurrency=${lastConcurrency})`)
+    log.info("Worker ready", { jobType: type, backend: queueBackendName(), pollMs, concurrency: lastConcurrency })
 
     while (!stopping) {
         try {
@@ -114,11 +117,11 @@ export async function startWorker(type: ProcessingJobType) {
             if (type === ProcessingJobType.ENCODE && Date.now() - lastTrashPurgeAt >= TRASH_PURGE_INTERVAL_MS) {
                 lastTrashPurgeAt = Date.now()
                 const purged = await purgeExpiredTrashedVideos()
-                if (purged > 0) console.log(`[${type}] Purged ${purged} expired trashed video(s)`)
+                if (purged > 0) log.info("Purged expired trashed videos", { jobType: type, purged })
             }
             const concurrency = await desiredConcurrency(type)
             if (concurrency !== lastConcurrency) {
-                console.log(`[${type}] Concurrency updated: ${lastConcurrency} -> ${concurrency}`)
+                log.info("Concurrency updated", { jobType: type, from: lastConcurrency, to: concurrency })
                 lastConcurrency = concurrency
             }
 
@@ -131,17 +134,17 @@ export async function startWorker(type: ProcessingJobType) {
                 activeJobs.add(task)
             }
         } catch (error) {
-            console.error(`[${type}] Poll loop error:`, error)
+            log.error("Poll loop error", { jobType: type, err: error })
         }
         if (!stopping) await sleep(pollMs)
     }
 
     if (activeJobs.size > 0) {
-        console.log(`[${type}] Waiting for ${activeJobs.size} active job(s) to finish...`)
+        log.info("Waiting for active jobs to finish", { jobType: type, active: activeJobs.size })
         await Promise.allSettled(activeJobs)
     }
 
     await closeValkey()
     await db.$disconnect()
-    console.log(`[${type}] Worker stopped`)
+    log.info("Worker stopped", { jobType: type })
 }

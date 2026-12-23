@@ -4,6 +4,9 @@ import { Prisma } from "@/generated/prisma/client"
 import { hash } from "bcrypt"
 import { redirect } from "next/navigation"
 import { db } from "@/lib/db-client"
+import { createLogger } from "@/lib/logger"
+
+const log = createLogger("action:auth")
 import {
     consumeVerificationToken,
     issueVerificationEmail,
@@ -19,7 +22,7 @@ import { zodError } from "@/lib/schemas/result"
 const SEND_FAILURE = "Could not send the verification email. Check the SMTP settings and try again."
 
 function logMailFailure(error: unknown) {
-    console.error("verification email failed:", error instanceof Error ? error.message : error)
+    log.error("Verification email failed", { err: error })
 }
 
 export async function registerUser(email: string, name: string, password: string) {
@@ -55,12 +58,12 @@ export async function registerUser(email: string, name: string, password: string
                 return { error: "Email already exists" }
             }
 
-            console.error("account creation failed:", error instanceof Error ? error.message : error)
+            log.error("Account creation failed", { err: error })
             return { error: "Could not create the account" }
         }
 
         await createPersonalWorkspace(createdId).catch((error) => {
-            console.error("workspace creation failed:", error instanceof Error ? error.message : error)
+            log.error("Workspace creation failed", { err: error })
         })
         return { status: "created" as const }
     }
@@ -101,7 +104,7 @@ export async function registerUser(email: string, name: string, password: string
             return { error: "Email already exists" }
         }
 
-        console.error("account creation failed:", error instanceof Error ? error.message : error)
+        log.error("Account creation failed", { err: error })
         return { error: "Could not create the account" }
     }
 
@@ -114,7 +117,7 @@ export async function registerUser(email: string, name: string, password: string
     }
 
     await createPersonalWorkspace(userId).catch((error) => {
-        console.error("workspace creation failed:", error instanceof Error ? error.message : error)
+        log.error("Workspace creation failed", { err: error })
     })
     return { status: "pending" as const, email: normalizedEmail }
 }

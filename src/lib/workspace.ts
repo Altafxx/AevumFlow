@@ -3,6 +3,9 @@ import { rm } from "fs/promises"
 import { join } from "path"
 import type { Prisma } from "@/generated/prisma/client"
 import { db } from "@/lib/db-client"
+import { createLogger } from "@/lib/logger"
+
+const log = createLogger("workspace")
 import type { Actor } from "@/lib/access"
 import { removeStoredVideo } from "@/lib/folder-release"
 import { minioClient } from "@/lib/minio-client"
@@ -223,7 +226,7 @@ export async function deleteWorkspaceAndContent(workspaceId: string): Promise<{ 
             await tx.workspace.delete({ where: { id: workspaceId } })
         })
     } catch (error) {
-        console.error("Could not delete workspace", error)
+        log.error("Could not delete workspace", { workspaceId, err: error })
         return { error: "Could not delete the workspace" }
     }
 

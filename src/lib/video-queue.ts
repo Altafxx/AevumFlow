@@ -3,6 +3,9 @@ import {
     ProcessingJobType as PrismaProcessingJobType,
 } from "@/generated/prisma/enums"
 import { db } from "@/lib/db-client"
+import { createLogger } from "@/lib/logger"
+
+const log = createLogger("video-queue")
 import { INTERNAL_TOKEN_HEADER, internalRequestToken } from "@/lib/internal-request"
 import { ROUTES } from "@/lib/routes"
 import { getValkeyClient, isValkeyEnabled } from "@/lib/valkey"
@@ -56,7 +59,7 @@ export async function enqueueVideoJobs(videoId: number) {
             try {
                 await valkey.rpush(queueKey(type), String(job.id))
             } catch (error) {
-                console.error(`[valkey] Failed to enqueue ${type} job ${job.id}; DB row saved for worker sync:`, error)
+                log.error("Failed to enqueue job in Valkey; DB row saved for worker sync", { jobType: type, jobId: job.id, err: error })
             }
         }
     }
@@ -90,7 +93,7 @@ export async function syncPendingJobsToValkey(type: ProcessingJobType) {
         }
         return added
     } catch (error) {
-        console.error(`[valkey] Failed to sync pending ${type} jobs:`, error)
+        log.error("Failed to sync pending jobs to Valkey", { jobType: type, err: error })
         return 0
     }
 }
@@ -109,7 +112,7 @@ export async function resetStaleRunningJobs(type: ProcessingJobType) {
                 requeued += 1
             }
         } catch (error) {
-            console.error(`[valkey] Failed to requeue stale ${type} jobs:`, error)
+            log.error("Failed to requeue stale jobs in Valkey", { jobType: type, err: error })
         }
     }
 
@@ -277,7 +280,7 @@ export async function completeJob(
         const source = sourceFileForVideo(job.video)
         if (source) {
             await rm(source.videopath, { force: true }).catch((err) => {
-                console.error(`Could not remove upload file for video ${job.videoId}:`, err)
+                log.error("Could not remove upload file for video", { videoId: job.videoId, err })
             })
         }
     }
@@ -300,7 +303,7 @@ export async function readVideoQueueActivity() {
                 })
                 .filter((item): item is { videoId: number; type: ProcessingJobType; stage: string | null } => item !== null)
         } catch (error) {
-            console.error("[valkey] Failed to read active stages, falling back to DB:", error)
+            log.error("Failed to read active stages from Valkey, falling back to DB", { err: error })
             runningJobs = await db.processingJob.findMany({
                 where: { status: ProcessingJobStatus.RUNNING },
                 orderBy: { startedAt: "asc" },
@@ -353,7 +356,7 @@ async function revalidateVideo(publicId: string) {
                 headers: { [INTERNAL_TOKEN_HEADER]: internalRequestToken() },
             })
         } catch (error) {
-            console.error("Failed to revalidate", page, error)
+            log.error("Failed to revalidate page", { page, err: error })
         }
     }
 }

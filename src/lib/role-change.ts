@@ -1,4 +1,7 @@
 import { db } from "@/lib/db-client"
+import { createLogger } from "@/lib/logger"
+
+const log = createLogger("role-change")
 import { Role, canChangeUserRole, isRole } from "@/lib/permission-map"
 
 export async function changeUserRole(input: {
@@ -37,7 +40,7 @@ export async function changeUserRole(input: {
             return { ok: true, transferred: false }
         })
     } catch (error) {
-        console.error("Could not change role", error)
+        log.error("Could not change role", { err: error })
         return { error: "Could not change that role" }
     }
 }

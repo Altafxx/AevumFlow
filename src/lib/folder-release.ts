@@ -1,6 +1,9 @@
 import { rm } from "fs/promises"
 import { join } from "path"
 import { db } from "@/lib/db-client"
+import { createLogger } from "@/lib/logger"
+
+const log = createLogger("folder-release")
 import { previewGifFile, videoStorageKey } from "@/lib/video-preview-files"
 import { VideoVisibility } from "@/lib/video-visibility"
 
@@ -28,7 +31,7 @@ export async function deleteFolderAndReleaseVideos(folderId: number): Promise<{ 
             await tx.folder.delete({ where: { id: folderId } })
         })
     } catch (error) {
-        console.error("Could not delete folder", error)
+        log.error("Could not delete folder", { folderId, err: error })
         return { error: "Could not delete the folder" as const }
     }
 

@@ -7,7 +7,10 @@ import { mkdir, unlink } from 'fs/promises';
 import { tmpdir } from 'os';
 import { db } from '@/lib/db-client';
 import { thumbnailBucket } from '@/lib/thumbnail-storage';
+import { createLogger } from '@/lib/logger';
 import type { VideoJob } from '@/workers/resolution-worker';
+
+const log = createLogger('worker-thumbnail');
 
 // Initialize Minio client in the worker
 const config = defaultConfig();
@@ -37,7 +40,7 @@ export async function processVideoThumbnail(data: VideoJob, onProgress?: (stage:
                 outputPath: gifFile,
             });
         } catch (error) {
-            console.error('Failed to generate GIF preview:', error);
+            log.error('Failed to generate GIF preview', { videoId: data.videoId, err: error });
             await unlink(gifFile).catch(() => undefined);
         }
 
@@ -69,14 +72,14 @@ export async function processVideoThumbnail(data: VideoJob, onProgress?: (stage:
         });
 
     } catch (error) {
-        console.error('Failed to generate thumbnail:', error);
+        log.error('Failed to generate thumbnail', { videoId: data.videoId, err: error });
         throw error
     } finally {
         // Clean up: Remove temporary thumbnail file
         try {
             await unlink(thumbnailFile);
         } catch (error) {
-            console.error('Failed to clean up thumbnail file:', error);
+            log.warn('Failed to clean up thumbnail file', { videoId: data.videoId, err: error });
         }
 
     }

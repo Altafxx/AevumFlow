@@ -1,5 +1,8 @@
 import { createHash, randomBytes } from "crypto"
 import { db } from "@/lib/db-client"
+import { createLogger } from "@/lib/logger"
+
+const log = createLogger("email-verification")
 import { sendMail, smtpConfigurationError } from "@/lib/smtp"
 import { emailSchema } from "@/lib/schemas/account"
 
@@ -163,7 +166,7 @@ export async function consumeVerificationToken(raw: string) {
             return "verified" as const
         })
     } catch (error) {
-        console.error("email verification failed:", error instanceof Error ? error.message : error)
+        log.error("Email verification failed", { err: error })
         return "invalid" as const
     }
 }

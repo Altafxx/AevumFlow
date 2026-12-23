@@ -4,6 +4,9 @@ import { ROUTES } from "@/lib/routes"
 import { revalidatePath } from "next/cache"
 import { getActor } from "@/lib/access"
 import { db } from "@/lib/db-client"
+import { createLogger } from "@/lib/logger"
+
+const log = createLogger("action:settings")
 import { normalizeEmail } from "@/lib/email-verification"
 import { isHomeHoverPreview, type HomeHoverPreview } from "@/lib/hover-preview"
 import { isStaffRole } from "@/lib/permission-map"
@@ -79,6 +82,7 @@ export async function updateSiteSettings(input: {
         },
     })
 
+    log.info("Site settings updated", { event: "settings.updated", actorId: actor.id })
     revalidatePath(ROUTES.explore)
     revalidatePath(ROUTES.admin)
     revalidatePath(ROUTES.login)
@@ -207,7 +211,7 @@ export async function sendSmtpTest(input: {
             html: "<p>This message confirms that AevumFlow can send mail with the current SMTP settings.</p>",
         })
     } catch (error) {
-        console.error("SMTP test failed:", mailErrorMessage(error, parsed.settings.pass))
+        log.error("SMTP test failed", { detail: mailErrorMessage(error, parsed.settings.pass) })
         return { error: mailErrorMessage(error, parsed.settings.pass) }
     }
 

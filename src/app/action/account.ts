@@ -22,6 +22,9 @@ import type { AccountSettingsView } from "@/lib/account-settings"
 import { getActor } from "@/lib/access"
 import { deleteAvatarFiles, saveAvatarFile } from "@/lib/avatar-storage"
 import { db } from "@/lib/db-client"
+import { createLogger } from "@/lib/logger"
+
+const log = createLogger("action:account")
 import { ROUTES } from "@/lib/routes"
 import {
     beginTotpSetup,
@@ -40,7 +43,7 @@ async function run(action: () => Promise<AccountResult>): Promise<AccountResult>
     try {
         return await action()
     } catch (error) {
-        console.error("account update failed:", error instanceof Error ? error.message : error)
+        log.error("Account update failed", { err: error })
         return { error: "Could not update the account" }
     }
 }
@@ -163,7 +166,7 @@ export async function removeAccountAvatar(): Promise<{ ok: true } | { error: str
         revalidatePath(ROUTES.landing)
         return { ok: true }
     } catch (error) {
-        console.error("remove avatar failed:", error instanceof Error ? error.message : error)
+        log.error("Remove avatar failed", { err: error })
         return { error: "Could not remove profile picture" }
     }
 }

@@ -2,6 +2,9 @@ import { createHash, randomBytes } from "crypto"
 import { db } from "@/lib/db-client"
 import { isApiKeyExpired } from "@/lib/api-key-expiry"
 import { MAX_ACTIVE_API_KEYS as MAX_ACTIVE_KEYS, readApiKeyWrite, type ApiKeyWriteInput } from "@/lib/schemas/api-key"
+import { createLogger } from "@/lib/logger"
+
+const log = createLogger("api-key")
 
 const KEY_PREFIX = "af_"
 const USE_WRITE_INTERVAL_MS = 60_000
@@ -135,7 +138,7 @@ export async function createApiKeyForUser(userId: string, rawName: string, input
         if (error instanceof Error && error.message.includes("LIMIT")) {
             return { error: `You can have up to ${MAX_ACTIVE_KEYS} active API keys` as const }
         }
-        console.error("Could not create API key", error)
+        log.error("Could not create API key", { userId, err: error })
         return { error: "Could not create the API key" as const }
     }
 }
@@ -202,7 +205,7 @@ export async function createApiKeyForWorkspace(
         if (error instanceof Error && error.message.includes("LIMIT")) {
             return { error: `A workspace can have up to ${MAX_ACTIVE_KEYS} active API keys` as const }
         }
-        console.error("Could not create workspace API key", error)
+        log.error("Could not create workspace API key", { workspaceId, err: error })
         return { error: "Could not create the API key" as const }
     }
 }
@@ -257,7 +260,7 @@ export async function viewerForApiKey(secret: string): Promise<ApiKeyViewer | nu
                 data: { lastUsedAt: new Date() },
             })
         } catch (error) {
-            console.error("Could not record API key use", error)
+            log.error("Could not record API key use", { apiKeyId: row.id, err: error })
         }
     }
 

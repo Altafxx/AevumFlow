@@ -2,6 +2,9 @@ import { createHash, randomBytes, randomInt, timingSafeEqual } from "crypto"
 import { hash, compare } from "bcrypt"
 import { Prisma } from "@/generated/prisma/client"
 import { db } from "@/lib/db-client"
+import { createLogger } from "@/lib/logger"
+
+const log = createLogger("account-change")
 import { getActor } from "@/lib/access"
 import { normalizeEmail } from "@/lib/email-verification"
 import { accountNameSchema, fullNameFromParts, passwordChangeSchema, usernameSchema, userProfileDetailsSchema } from "@/lib/schemas/account"
@@ -341,7 +344,7 @@ async function issueCode(input: {
         })
     } catch (error) {
         await db.accountChangeChallenge.delete({ where: { id: created.id } }).catch(() => undefined)
-        console.error("account code email failed:", error instanceof Error ? error.message : error)
+        log.error("Account code email failed", { err: error })
         return { error: "Could not send the code. Check the email settings and try again." as const }
     }
 
@@ -511,7 +514,7 @@ export async function verifyNewEmailCode(code: string): Promise<Result> {
         if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
             return fail(user.id, "That email is already in use")
         }
-        console.error("Could not change email", error instanceof Error ? error.message : error)
+        log.error("Could not change email", { err: error })
         return fail(user.id, "Could not change the email")
     }
 
@@ -544,7 +547,7 @@ export async function updateEmailWithPassword(email: string, currentPassword: st
         if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
             return fail(user.id, "That email is already in use")
         }
-        console.error("Could not change email", error instanceof Error ? error.message : error)
+        log.error("Could not change email", { err: error })
         return fail(user.id, "Could not change the email")
     }
 

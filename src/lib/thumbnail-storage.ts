@@ -1,6 +1,9 @@
 import type { Readable } from "stream"
 import { minioClient } from "@/lib/minio-client"
 import { ROUTES } from "@/lib/routes"
+import { createLogger } from "@/lib/logger"
+
+const log = createLogger("thumbnail-storage")
 
 export function thumbnailBucket() {
     return process.env.MINIO_BUCKET?.trim() || "thumbnails"
@@ -26,7 +29,7 @@ async function prepareThumbnailBucket() {
 export async function initializeMinio() {
     state.thumbnailBucketReady ??= prepareThumbnailBucket().catch((error) => {
         state.thumbnailBucketReady = undefined
-        console.error("Could not prepare the thumbnail bucket", error)
+        log.error("Could not prepare the thumbnail bucket", { err: error })
     })
     await state.thumbnailBucketReady
 }

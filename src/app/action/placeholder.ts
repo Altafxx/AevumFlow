@@ -5,6 +5,9 @@ import { storePlaceholderThumbnail, placeholderThumbnailExists } from "@/lib/pla
 import { isUploadedFile } from "@/lib/schemas/video"
 import { hasSuperAdmin } from "@/lib/setup"
 import { Permission } from "@/lib/permission-map"
+import { createLogger } from "@/lib/logger"
+
+const log = createLogger("action:placeholder")
 
 export async function savePlaceholderThumbnail(formData: FormData) {
     const setupOpen = !(await hasSuperAdmin())
@@ -21,7 +24,7 @@ export async function savePlaceholderThumbnail(formData: FormData) {
     try {
         await storePlaceholderThumbnail(Buffer.from(await file.arrayBuffer()), setupOpen)
     } catch (error) {
-        console.error("Could not store the placeholder thumbnail", error)
+        log.error("Could not store the placeholder thumbnail", { err: error })
         return { error: "Could not store the placeholder thumbnail" }
     }
 

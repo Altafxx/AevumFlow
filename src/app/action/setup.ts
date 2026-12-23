@@ -3,6 +3,9 @@ import { WorkspaceRole } from "@/lib/workspace-roles"
 import { Role } from "@/lib/permission-map"
 
 import { db } from "@/lib/db-client"
+import { createLogger } from "@/lib/logger"
+
+const log = createLogger("action:setup")
 import { normalizeEmail } from "@/lib/email-verification"
 import { isHomeHoverPreview, type HomeHoverPreview } from "@/lib/hover-preview"
 import { hasSuperAdmin } from "@/lib/setup"
@@ -60,7 +63,7 @@ export async function testSetupSmtp(input: SmtpInput & { to: string }) {
             html: "<p>This message confirms that AevumFlow can send mail with the current SMTP settings.</p>",
         })
     } catch (error) {
-        console.error("Setup SMTP test failed:", mailErrorMessage(error, parsed.settings.pass))
+        log.error("Setup SMTP test failed", { detail: mailErrorMessage(error, parsed.settings.pass) })
         return { error: mailErrorMessage(error, parsed.settings.pass) }
     }
 

@@ -1,4 +1,7 @@
 import Redis from "ioredis"
+import { createLogger } from "@/lib/logger"
+
+const log = createLogger("valkey")
 
 const globalForValkey = globalThis as unknown as {
     valkeyClient?: Redis | null
@@ -28,7 +31,7 @@ export function getValkeyClient(): Redis | null {
         lazyConnect: false,
     })
     client.on("error", (error) => {
-        console.error("[valkey] connection error:", error.message)
+        log.error("connection error", { err: error })
     })
     globalForValkey.valkeyClient = client
     globalForValkey.valkeyUrl = url

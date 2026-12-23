@@ -1,6 +1,9 @@
 import { createHash, randomBytes } from "crypto"
 import { hash } from "bcrypt"
 import { db } from "@/lib/db-client"
+import { createLogger } from "@/lib/logger"
+
+const log = createLogger("password-reset")
 import { normalizeEmail } from "@/lib/email-verification"
 import { passwordChangeSchema } from "@/lib/schemas/account"
 import { zodError } from "@/lib/schemas/result"
@@ -97,7 +100,7 @@ export async function requestPasswordReset(email: string): Promise<{ error: stri
         })
     } catch (error) {
         await db.verificationToken.delete({ where: { token: hashed } }).catch(() => undefined)
-        console.error("password reset email failed:", error instanceof Error ? error.message : error)
+        log.error("Password reset email failed", { err: error })
         return { ok: true }
     }
 
@@ -162,7 +165,7 @@ export async function resetPasswordWithToken(raw: string, password: string, conf
             return { ok: true as const }
         })
     } catch (error) {
-        console.error("password reset failed:", error instanceof Error ? error.message : error)
+        log.error("Password reset failed", { err: error })
         return { error: "Could not reset the password" }
     }
 }

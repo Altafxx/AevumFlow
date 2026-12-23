@@ -10,6 +10,9 @@ import {
     getResolutions,
     type Resolution,
 } from '@/lib/video-resolutions';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('worker-encode');
 
 export type VideoJob = {
     fileName: string
@@ -131,7 +134,7 @@ export async function processVideoResolutions(data: VideoJob, onProgress?: (stag
         try {
             await remuxForVod(data.videopath, originalPath);
         } catch (error) {
-            console.error('Failed to remux original rendition, copying it instead:', error);
+            log.warn('Failed to remux original rendition, copying it instead', { videoId: data.videoId, err: error });
             await copyFile(data.videopath, originalPath);
         }
         await copyFile(data.videopath, rawPath);
@@ -173,7 +176,7 @@ export async function processVideoResolutions(data: VideoJob, onProgress?: (stag
                 outputPath: join(vodFolderPath, data.fileName, 'preview.mp4'),
             });
         } catch (error) {
-            console.error('Failed to create hover video preview:', error);
+            log.error('Failed to create hover video preview', { videoId: data.videoId, err: error });
         }
 
         // Update JSON manifest
@@ -188,7 +191,7 @@ export async function processVideoResolutions(data: VideoJob, onProgress?: (stag
         ]);
 
     } catch (error) {
-        console.error('Failed to process video resolutions:', error);
+        log.error('Failed to process video resolutions', { videoId: data.videoId, err: error });
         throw error
     }
 }

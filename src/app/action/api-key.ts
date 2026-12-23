@@ -16,6 +16,9 @@ import {
 } from "@/lib/api-key"
 import { getWorkspaceContext } from "@/lib/workspace"
 import { WorkspaceRole } from "@/lib/workspace-roles"
+import { createLogger } from "@/lib/logger"
+
+const log = createLogger("action:api-key")
 
 async function signedInUserId() {
     const actor = await getActor()
@@ -35,6 +38,7 @@ export async function createApiKey(name: string, input?: ApiKeyExpiryInput | boo
     if (!userId) return { error: "Sign in to create an API key" as const }
     const result = await createApiKeyForUser(userId, name, input)
     if ("error" in result) return result
+    log.info("Personal API key created", { event: "api_key.created", scope: "personal", userId, apiKeyId: result.apiKey.id })
     revalidatePath(ROUTES.apiKeys)
     revalidatePath(ROUTES.statistics)
     revalidatePath(ROUTES.adminStatistics)
@@ -46,6 +50,7 @@ export async function revokeApiKey(id: string) {
     if (!userId) return { error: "Sign in to revoke an API key" as const }
     const result = await revokeApiKeyForUser(userId, id)
     if ("error" in result) return result
+    log.info("Personal API key revoked", { event: "api_key.revoked", scope: "personal", userId, apiKeyId: id })
     revalidatePath(ROUTES.apiKeys)
     revalidatePath(ROUTES.statistics)
     revalidatePath(ROUTES.adminStatistics)
@@ -60,6 +65,7 @@ export async function updateApiKey(id: string, name: string, input: ApiKeyExpiry
         expiresAt: typeof input?.expiresAt === "string" ? input.expiresAt : null,
     })
     if ("error" in result) return result
+    log.info("Personal API key updated", { event: "api_key.updated", scope: "personal", userId, apiKeyId: id })
     revalidatePath(ROUTES.apiKeys)
     revalidatePath(ROUTES.statistics)
     revalidatePath(ROUTES.adminStatistics)
@@ -90,6 +96,13 @@ export async function createWorkspaceApiKey(name: string, input?: ApiKeyExpiryIn
     if ("error" in manager) return { error: manager.error }
     const result = await createApiKeyForWorkspace(manager.workspaceId, manager.userId, name, input)
     if ("error" in result) return result
+    log.info("Workspace API key created", {
+        event: "api_key.created",
+        scope: "workspace",
+        userId: manager.userId,
+        workspaceId: manager.workspaceId,
+        apiKeyId: result.apiKey.id,
+    })
     revalidatePath(ROUTES.workspace)
     revalidatePath(ROUTES.adminStatistics)
     return result
@@ -100,6 +113,13 @@ export async function revokeWorkspaceApiKey(id: string) {
     if ("error" in manager) return { error: manager.error }
     const result = await revokeApiKeyForWorkspace(manager.workspaceId, id)
     if ("error" in result) return result
+    log.info("Workspace API key revoked", {
+        event: "api_key.revoked",
+        scope: "workspace",
+        userId: manager.userId,
+        workspaceId: manager.workspaceId,
+        apiKeyId: id,
+    })
     revalidatePath(ROUTES.workspace)
     revalidatePath(ROUTES.adminStatistics)
     return result
@@ -113,6 +133,13 @@ export async function updateWorkspaceApiKey(id: string, name: string, input: Api
         expiresAt: typeof input?.expiresAt === "string" ? input.expiresAt : null,
     })
     if ("error" in result) return result
+    log.info("Workspace API key updated", {
+        event: "api_key.updated",
+        scope: "workspace",
+        userId: manager.userId,
+        workspaceId: manager.workspaceId,
+        apiKeyId: id,
+    })
     revalidatePath(ROUTES.workspace)
     revalidatePath(ROUTES.adminStatistics)
     return result

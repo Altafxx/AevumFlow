@@ -9,6 +9,9 @@ import { viewerIp } from "@/lib/viewer-ip"
 import { canWatchVideo, watchRole } from "@/lib/watch-access"
 import { VideoVisibility } from "@/lib/video-visibility"
 import { FolderVisibility } from "@/generated/prisma/client"
+import { createLogger } from "@/lib/logger"
+
+const log = createLogger("video-access")
 
 type Viewer = {
     userId: string | null
@@ -98,6 +101,14 @@ async function allow(
     const userId = resolved.via === "workspace-api-key" ? null : resolved.viewer.userId
     if (method === "GET" && isMasterPlaylist(originalUri)) {
         const ip = viewerIp(request.headers)
+        log.info("Playback granted", {
+            event: "playback.granted",
+            videoId: video.id,
+            via: resolved.via,
+            ...(userId ? { userId } : {}),
+            ...(apiKeyId ? { apiKeyId } : {}),
+            ...(resolved.via === "workspace-api-key" ? { workspaceId: resolved.workspaceId } : {}),
+        })
         try {
             await recordPlayback({
                 videoId: video.id,
@@ -109,7 +120,7 @@ async function allow(
                 apiKeyId,
             })
         } catch (error) {
-            console.error("Could not record playback", error)
+            log.error("Could not record playback", { videoId: video.id, err: error })
         }
     }
     const playbackToken =
@@ -246,7 +257,7 @@ export async function GET(request: NextRequest) {
 
         return allow(request, path, video, resolved)
     } catch (error) {
-        console.error("Video access check error:", error)
+        log.error("Video access check error", { err: error })
         return NextResponse.json({ error: "Internal server error" }, { status: 500 })
     }
 }
