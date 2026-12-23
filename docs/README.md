@@ -78,7 +78,7 @@ A view is one start of `master.m3u8` for a viewer. The same viewer counts again 
 
 **Upload** is in the bar for users and staff.
 
-- Drop a video onto the frame or click it to choose one. It must be a video, such as MP4, MOV, or WebM, and under 100MB. The frame previews the file before you upload it, and the title starts as the file name.
+- Drop a video onto the frame or click it to choose one. It must be a video, such as MP4, MOV, or WebM, and under 100MB. Any aspect ratio is supported (16:9, 9:16 vertical, 1:1 square, 4:3, 21:9 ultrawide, etc.) and preserved across all encoded renditions. The frame previews the file before you upload it, and the title starts as the file name.
 - The title must be 2 to 50 characters.
 - Description and folder are optional. **New folder**, next to the folder field, creates a folder with its privacy setting and selects it.
 - **Who can watch** sets the video's scope (defaults to **Workspace**). **Also allow these user IDs** is available when **Private** is selected.

@@ -26,15 +26,20 @@ const defaultHlsConfig = {
     backBufferLength: 30,
 };
 
-function showPlayingQuality(video: HTMLVideoElement, height: number) {
+function levelShortSide(width: number, height: number): number {
+    if (width > 0 && height > 0) return Math.min(width, height);
+    return height;
+}
+
+function showPlayingQuality(video: HTMLVideoElement, quality: number) {
     const root = video.closest('.plyr');
-    if (!root || !height) return;
+    if (!root || !quality) return;
 
     const value = root.querySelector('.plyr__menu__value');
-    if (value) value.textContent = `${height}p`;
+    if (value) value.textContent = `${quality}p`;
 
     root.querySelectorAll('[role="menuitemradio"]').forEach((item) => {
-        item.setAttribute('aria-checked', item.getAttribute('value') === String(height) ? 'true' : 'false');
+        item.setAttribute('aria-checked', item.getAttribute('value') === String(quality) ? 'true' : 'false');
     });
 }
 
@@ -85,7 +90,7 @@ export default function VideoPlayer({ src, availableResolutions = [] }: {
                     onChange: (quality: number) => {
                         if (!acceptSelection) return;
                         if (hls) {
-                            const levelIndex = hls.levels.findIndex((level) => level.height === quality);
+                            const levelIndex = hls.levels.findIndex((level) => levelShortSide(level.width, level.height) === quality);
                             if (levelIndex !== -1) hls.currentLevel = levelIndex;
                         }
                         revealQuality(quality);
@@ -112,13 +117,14 @@ export default function VideoPlayer({ src, availableResolutions = [] }: {
             });
 
             hls.on(Hls.Events.MANIFEST_PARSED, (_event, data) => {
-                const heights = [...new Set(data.levels.map((level) => level.height).filter((height) => height > 0))]
+                const heights = [...new Set(data.levels.map((level) => levelShortSide(level.width, level.height)).filter((height) => height > 0))]
                     .sort((a, b) => b - a);
                 createPlayer(heights);
             });
 
             hls.on(Hls.Events.LEVEL_SWITCHED, (_event, data) => {
-                const height = hls?.levels[data.level]?.height ?? 0;
+                const level = hls?.levels[data.level];
+                const height = level ? levelShortSide(level.width, level.height) : 0;
                 revealQuality(height);
             });
 
@@ -138,7 +144,7 @@ export default function VideoPlayer({ src, availableResolutions = [] }: {
         } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
             video.src = secureUrl;
             createPlayer(fallbackHeights);
-            const onResize = () => revealQuality(video.videoHeight);
+            const onResize = () => revealQuality(levelShortSide(video.videoWidth, video.videoHeight));
             video.addEventListener('resize', onResize);
             return () => {
                 video.removeEventListener('resize', onResize);
@@ -160,7 +166,7 @@ export default function VideoPlayer({ src, availableResolutions = [] }: {
         <div id="player" className='rounded-md overflow-clip'>
             <video
                 data-displaymaxtap
-                className='w-full aspect-video'
+                className='w-full max-h-[80vh] object-contain'
                 ref={videoRef}
                 playsInline
                 preload="auto"
