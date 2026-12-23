@@ -2,6 +2,16 @@
 
 import { SessionProvider } from "next-auth/react"
 
+const SESSION_REFETCH_INTERVAL_SECONDS = 15 * 60 // 15 minutes
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  return <SessionProvider>{children}</SessionProvider>
+  return (
+    <SessionProvider
+      refetchInterval={SESSION_REFETCH_INTERVAL_SECONDS}
+      refetchOnWindowFocus
+      refetchWhenOffline={false}
+    >
+      {children}
+    </SessionProvider>
+  )
 }

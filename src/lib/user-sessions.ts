@@ -49,7 +49,10 @@ export async function validateAndTouchUserSession(sessionId: string, userId: str
     if (now.getTime() - row.lastSeenAt.getTime() >= TOUCH_INTERVAL_MS) {
         await db.userSession.update({
             where: { id: sessionId },
-            data: { lastSeenAt: now },
+            data: {
+                lastSeenAt: now,
+                expiresAt: new Date(now.getTime() + SESSION_LIFETIME_MS),
+            },
         }).catch(() => undefined)
     }
     return true

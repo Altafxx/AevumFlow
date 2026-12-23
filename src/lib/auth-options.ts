@@ -98,19 +98,30 @@ export const authOptions: NextAuthOptions = {
     signOut: ROUTES.signOut,
   },
   session: {
-    strategy: "jwt"
+    strategy: "jwt",
+    maxAge: 30 * 24 * 60 * 60, // 30 days
+    updateAge: 15 * 60, // 15 minutes
+  },
+  jwt: {
+    maxAge: 30 * 24 * 60 * 60,
   },
   callbacks: {
     async jwt({ token, user }) {
+      const now = Date.now()
       if (user && "id" in user && typeof user.id === "string") {
         token.sub = user.id
         token.sessionId = await createUserSession(user.id)
+        token.refreshedAt = now
       }
       if (!token.sub) return token
 
       if (token.sessionId) {
         const active = await validateAndTouchUserSession(token.sessionId, token.sub)
         if (!active) throw new Error("SESSION_REVOKED")
+      }
+
+      if (!token.refreshedAt || now - token.refreshedAt >= 15 * 60 * 1000) {
+        token.refreshedAt = now
       }
 
       const row = await db.user.findUnique({
