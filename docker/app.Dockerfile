@@ -1,4 +1,9 @@
+FROM oven/bun:1-alpine AS bun
+
 FROM node:24-alpine AS builder
+
+COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
+COPY --from=bun /usr/local/bin/bunx /usr/local/bin/bunx
 
 RUN apk add --no-cache \
     python3 \
@@ -11,8 +16,8 @@ WORKDIR /app
 
 ENV BETTER_SQLITE3_FORCE_SYSTEM_SQLITE=true
 
-COPY package*.json ./
-RUN npm ci
+COPY package.json bun.lock ./
+RUN bun install --frozen-lockfile
 
 COPY . .
 
@@ -20,9 +25,9 @@ RUN mkdir -p public
 
 RUN npm rebuild better-sqlite3 --build-from-source
 
-RUN npx prisma generate
+RUN bunx prisma generate
 
-RUN npm run build
+RUN bun run build
 
 
 FROM node:24-alpine AS prisma-cli

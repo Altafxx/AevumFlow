@@ -3,14 +3,14 @@
   "version": "2.3.1",
   "private": true,
   "scripts": {
-    "dev": "ts-node scripts/generate-auth-secret.ts && next dev",
-    "build": "ts-node scripts/generate-auth-secret.ts && next build",
-    "start": "ts-node scripts/generate-auth-secret.ts && next start",
+    "dev": "bun scripts/generate-auth-secret.ts && next dev",
+    "build": "bun scripts/generate-auth-secret.ts && next build",
+    "start": "bun scripts/generate-auth-secret.ts && next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "migrate": "npx prisma migrate dev",
-    "generate-secret": "ts-node scripts/generate-auth-secret.ts",
+    "migrate": "bunx prisma migrate dev",
+    "generate-secret": "bun scripts/generate-auth-secret.ts",
     "worker:encode": "node --import ./scripts/register-alias.mjs src/workers/run-encode.ts",
     "worker:thumbnail": "node --import ./scripts/register-alias.mjs src/workers/run-thumbnail.ts"
   },
@@ -71,11 +71,13 @@
     "vitest": "^5.1.2"
   },
   "overrides": {
-    "next-auth": {
-      "nodemailer": "$nodemailer"
-    },
-    "@auth/core": {
-      "nodemailer": "$nodemailer"
-    }
-  }
+    "nodemailer": "^10.6.7"
+  },
+  "trustedDependencies": [
+    "@prisma/client",
+    "@prisma/engines",
+    "bcrypt",
+    "better-sqlite3",
+    "prisma"
+  ]
 }
