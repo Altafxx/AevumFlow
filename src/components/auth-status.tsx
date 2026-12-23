@@ -11,20 +11,24 @@ import { hasOwnStatistics, isStaffRole } from "@/lib/permission-map"
 import { workspaceRoleHas, type WorkspaceRole } from "@/lib/workspace-roles"
 import { useMenu } from "@/hooks/use-menu"
 import { ThemeSegment } from "./theme-toggle"
+import { LanguageSegment } from "./language-switcher"
+import { useI18n } from "./i18n-provider"
 
 function SignedOutActions() {
+  const { t } = useI18n()
   return (
-    <div className="flex items-center gap-1">
+    <div className="flex items-center gap-1.5">
+      <LanguageSegment />
       <Button asChild variant="ghost" size="sm">
         <Link href={ROUTES.login}>
           <LogIn size={18} aria-hidden />
-          <span className="sr-only sm:not-sr-only sm:ml-2">Sign in</span>
+          <span className="sr-only sm:not-sr-only sm:ml-2">{t("nav.signIn")}</span>
         </Link>
       </Button>
       <Button asChild size="sm">
         <Link href={ROUTES.register}>
           <UserPlus size={18} aria-hidden />
-          <span className="sr-only sm:not-sr-only sm:ml-2">Sign up</span>
+          <span className="sr-only sm:not-sr-only sm:ml-2">{t("nav.signUp")}</span>
         </Link>
       </Button>
     </div>
@@ -41,6 +45,7 @@ export function AuthStatus({
   initialSignedIn?: boolean
 }) {
   const { data: session, status } = useSession()
+  const { t } = useI18n()
   const { open, close, toggle, rootRef, menuRef, triggerRef, onMenuKeyDown, onRootBlur } = useMenu()
 
   if (status === "loading") {
@@ -148,8 +153,12 @@ export function AuthStatus({
 
           {divider}
           <div role="presentation" className="flex items-center justify-between px-4 py-1">
-            <span className="text-sm text-muted-foreground">Theme</span>
+            <span className="text-sm text-muted-foreground">{t("menu.theme")}</span>
             <ThemeSegment />
+          </div>
+          <div role="presentation" className="flex items-center justify-between px-4 py-1">
+            <span className="text-sm text-muted-foreground">{t("menu.language")}</span>
+            <LanguageSegment />
           </div>
           <Button
             role="menuitem"
@@ -159,7 +168,7 @@ export function AuthStatus({
             onClick={() => signOut({ callbackUrl: ROUTES.login })}
           >
             <LogOut size={18} aria-hidden />
-            <span className="ml-2">Sign out</span>
+            <span className="ml-2">{t("nav.signOut")}</span>
           </Button>
         </div>
       )}

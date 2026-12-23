@@ -19,5 +19,6 @@ export type AccountSettingsView = {
     passwordStep: PasswordStep
     totpEnabled: boolean
     emailTwoFactorEnabled: boolean
+    isPrivate: boolean
     smtpAvailable: boolean
 }

@@ -105,6 +105,7 @@ export async function accountSettingsFor(userId: string): Promise<AccountSetting
             hashedPassword: true,
             totpEnabled: true,
             emailTwoFactorEnabled: true,
+            isPrivate: true,
         },
     })
     if (!user) return null
@@ -152,8 +153,22 @@ export async function accountSettingsFor(userId: string): Promise<AccountSetting
         passwordStep,
         totpEnabled: user.totpEnabled,
         emailTwoFactorEnabled: user.emailTwoFactorEnabled,
+        isPrivate: user.isPrivate,
         smtpAvailable: await mailDeliveryAvailable(),
     }
+}
+
+export async function updateAccountPrivacy(isPrivate: boolean): Promise<Result> {
+    const user = await signedInUser()
+    if (!user) return { error: "Sign in to update your privacy settings" }
+
+    await db.user.update({
+        where: { id: user.id },
+        data: { isPrivate: Boolean(isPrivate) },
+    })
+
+    const settings = await accountSettingsFor(user.id)
+    return settings ? { ok: true, settings } : { error: "Account not found" }
 }
 
 export async function getAccountSettings() {

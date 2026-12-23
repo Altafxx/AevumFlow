@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Upload, Compass, Home, BookOpen, Menu, type LucideIcon } from "lucide-react";
 import { AuthStatus } from "@/components/auth-status";
+import { useI18n } from "@/components/i18n-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
@@ -26,6 +27,7 @@ export default function NavbarV2({
     initialNav?: WorkspaceNav
 }) {
     const { status } = useSession()
+    const { t } = useI18n()
     const pathname = usePathname()
     const [nav, setNav] = useState<WorkspaceNav>(initialNav)
     const signedIn = status === "authenticated" || (status === "loading" && initialSignedIn)
@@ -60,9 +62,9 @@ export default function NavbarV2({
     }, [status, initialNav])
 
     const links: NavLink[] = [
-        ...(signedIn ? [{ href: ROUTES.home, label: "Home", icon: Home }] : []),
-        { href: ROUTES.explore, label: "Explore", icon: Compass },
-        { href: ROUTES.docs, label: "Docs", icon: BookOpen },
+        ...(signedIn ? [{ href: ROUTES.home, label: t("nav.home"), icon: Home }] : []),
+        { href: ROUTES.explore, label: t("nav.explore"), icon: Compass },
+        { href: ROUTES.docs, label: t("nav.docs"), icon: BookOpen },
     ]
     const isCurrent = (href: string) => pathname === href || pathname.startsWith(`${href}/`)
 

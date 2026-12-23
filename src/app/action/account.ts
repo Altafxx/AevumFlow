@@ -7,6 +7,7 @@ import {
     sendNewEmailCode,
     sendPasswordCode,
     updateAccountName,
+    updateAccountPrivacy,
     updateAccountProfileDetails,
     updateAccountUsername,
     updateEmailWithPassword,
@@ -59,6 +60,10 @@ export async function saveAccountProfileDetails(input: {
 
 export async function saveAccountUsername(username: string) {
     return run(() => updateAccountUsername(username))
+}
+
+export async function saveAccountPrivacy(isPrivate: boolean) {
+    return run(() => updateAccountPrivacy(isPrivate))
 }
 
 export async function requestCurrentEmailCode() {

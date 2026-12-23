@@ -275,6 +275,7 @@ model User {
   totpEnabled    Boolean   @default(false)
   totpSecret     String?
   emailTwoFactorEnabled Boolean @default(false)
+  isPrivate      Boolean   @default(false)
   role           Role      @default(VIEWER)
   accounts       Account[]
   sessions       Session[]

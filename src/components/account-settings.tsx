@@ -10,6 +10,7 @@ import {
     requestCurrentEmailCode,
     requestNewEmailCode,
     requestPasswordCode,
+    saveAccountPrivacy,
     saveAccountProfileDetails,
     saveAccountUsername,
     saveEmailWithPassword,
@@ -23,6 +24,7 @@ import { SessionListSettings } from "@/components/session-list-settings"
 import { Button } from "@/components/ui/button"
 import { SettingsSection } from "@/components/settings-section"
 import { Input } from "@/components/ui/input"
+import { Switch } from "@/components/ui/switch"
 import { Label } from "@/components/ui/label"
 import { LoaderPinwheel } from "lucide-react"
 import { useSession } from "next-auth/react"
@@ -484,6 +486,32 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                 hasPassword={settings.hasPassword}
                 smtpAvailable={settings.smtpAvailable}
             />
+
+            <SettingsSection
+                title="Privacy"
+                description="Control what other people see on your profile page."
+            >
+                <div className="flex items-start justify-between gap-6">
+                    <div className="space-y-1">
+                        <Label htmlFor="private-account">Private account</Label>
+                        <p className="text-sm text-muted-foreground">
+                            Hide your profile videos and stats from other visitors on /u/{settings.username}. Videos you mark Public can still be watched directly.
+                        </p>
+                    </div>
+                    <Switch
+                        id="private-account"
+                        checked={settings.isPrivate}
+                        disabled={busy !== null}
+                        onCheckedChange={(checked) => {
+                            apply(
+                                "privacy",
+                                () => saveAccountPrivacy(checked),
+                                checked ? "Account set to private" : "Account set to public",
+                            )
+                        }}
+                    />
+                </div>
+            </SettingsSection>
 
             <SessionListSettings />
         </div>

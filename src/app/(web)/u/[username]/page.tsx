@@ -7,7 +7,7 @@ import { db } from "@/lib/db-client"
 import { ROUTES } from "@/lib/routes"
 import { getSiteSettings } from "@/lib/site-settings"
 import { visibleVideoWhere } from "@/lib/video-visibility"
-import { Upload } from "lucide-react"
+import { Lock, Upload } from "lucide-react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 
@@ -31,6 +31,7 @@ export default async function UserProfilePage({
             name: true,
             username: true,
             image: true,
+            isPrivate: true,
         },
     })
 
@@ -40,24 +41,27 @@ export default async function UserProfilePage({
 
     const actor = await getActor()
     const isOwnProfile = actor.id === profileUser.id
+    const isHiddenPrivateProfile = profileUser.isPrivate && !isOwnProfile
 
-    const [videos, settings] = await Promise.all([
-        db.video.findMany({
-            where: {
-                AND: [
-                    visibleVideoWhere(actor),
-                    { ownerId: profileUser.id },
-                ],
-            },
-            orderBy: { createdAt: "desc" },
-            include: {
-                versions: true,
-                folder: true,
-                workspace: { select: { name: true } },
-            },
-        }),
-        getSiteSettings(),
-    ])
+    const [videos, settings] = isHiddenPrivateProfile
+        ? [[], null]
+        : await Promise.all([
+            db.video.findMany({
+                where: {
+                    AND: [
+                        visibleVideoWhere(actor),
+                        { ownerId: profileUser.id },
+                    ],
+                },
+                orderBy: { createdAt: "desc" },
+                include: {
+                    versions: true,
+                    folder: true,
+                    workspace: { select: { name: true } },
+                },
+            }),
+            getSiteSettings(),
+        ])
 
     const totalViews = videos.reduce((sum, video) => sum + video.viewCount, 0)
     const displayName = profileUser.name?.trim() || `@${profileUser.username}`
@@ -92,15 +96,25 @@ export default async function UserProfilePage({
                     )}
                     <div className="min-w-0">
                         <h1 className="truncate text-3xl font-bold tracking-tight sm:text-4xl">{displayName}</h1>
-                        <p className="mt-1 truncate text-muted-foreground">@{profileUser.username}</p>
-                        <dl className="mt-3 flex gap-6 text-sm">
-                            {stats.map((stat) => (
-                                <div key={stat.label} className="flex flex-row-reverse items-baseline justify-end gap-1.5">
-                                    <dt className="text-muted-foreground">{stat.label}</dt>
-                                    <dd className="font-semibold tabular-nums">{stat.value.toLocaleString()}</dd>
-                                </div>
-                            ))}
-                        </dl>
+                        <div className="mt-1 flex flex-wrap items-center gap-2">
+                            <p className="truncate text-muted-foreground">@{profileUser.username}</p>
+                            {profileUser.isPrivate ? (
+                                <span className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs text-muted-foreground">
+                                    <Lock className="h-3 w-3" aria-hidden />
+                                    Private
+                                </span>
+                            ) : null}
+                        </div>
+                        {!isHiddenPrivateProfile ? (
+                            <dl className="mt-3 flex gap-6 text-sm">
+                                {stats.map((stat) => (
+                                    <div key={stat.label} className="flex flex-row-reverse items-baseline justify-end gap-1.5">
+                                        <dt className="text-muted-foreground">{stat.label}</dt>
+                                        <dd className="font-semibold tabular-nums">{stat.value.toLocaleString()}</dd>
+                                    </div>
+                                ))}
+                            </dl>
+                        ) : null}
                     </div>
                 </div>
 
@@ -112,12 +126,24 @@ export default async function UserProfilePage({
             </header>
 
             <section className="mt-12 border-t pt-8" aria-labelledby="profile-videos">
-                <h2 id="profile-videos" className="mb-5 text-lg font-semibold">
-                    {isOwnProfile ? "Your videos" : "Videos"}
-                </h2>
-                <VideoGrid
-                    videos={videos.map((video) => ({ ...video, workspaceName: video.workspace.name }))}
-                    hoverPreview={settings.homeHoverPreview}
+                {isHiddenPrivateProfile ? (
+                    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed py-16 text-center">
+                        <Lock className="h-8 w-8 text-muted-foreground" aria-hidden />
+                        <h2 id="profile-videos" className="mt-4 text-lg font-semibold">
+                            This account is private
+                        </h2>
+                        <p className="mt-1 max-w-md text-sm text-muted-foreground">
+                            @{profileUser.username} hides their profile videos and stats from other people.
+                        </p>
+                    </div>
+                ) : (
+                    <>
+                        <h2 id="profile-videos" className="mb-5 text-lg font-semibold">
+                            {isOwnProfile ? "Your videos" : "Videos"}
+                        </h2>
+                        <VideoGrid
+                            videos={videos.map((video) => ({ ...video, workspaceName: video.workspace.name }))}
+                            hoverPreview={settings!.homeHoverPreview}
                     empty={
                         isOwnProfile ? (
                             <Link
@@ -144,6 +170,8 @@ export default async function UserProfilePage({
                         )
                     }
                 />
+                    </>
+                )}
             </section>
         </main>
     )
