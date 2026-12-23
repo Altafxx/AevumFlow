@@ -1,0 +1,27 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/app.dev.Dockerfile
+    command: sh /docker-dev-start.sh
+    environment:
+      - NODE_ENV=development
+      - WATCHPACK_POLLING=true
+    volumes:
+      - ./src:/app/src
+      - ./public:/app/public
+      - ./scripts:/app/scripts
+      - ./next.config.ts:/app/next.config.ts:ro
+      - ./tsconfig.json:/app/tsconfig.json
+      - ./postcss.config.mjs:/app/postcss.config.mjs:ro
+      - ./prisma.config.ts:/app/prisma.config.ts:ro
+      - ./package.json:/app/package.json:ro
+      - ./scripts/docker-dev-start.sh:/docker-dev-start.sh:ro
+
+  worker-encode:
+    volumes:
+      - ./src:/app/src
+
+  worker-thumbnail:
+    volumes:
+      - ./src:/app/src

@@ -1,10 +1,22 @@
 # Docker Setup Guide
 
-This project supports both local development with building and production deployment using pre-built images from GitHub Container Registry.
+This project supports local development with hot reload, local builds of the production image, and production deployment using pre-built images from GitHub Container Registry.
 
-## 🏗️ Development Setup (Build Locally)
+## 🔥 Development Setup (Hot Reload with Bun)
 
-Use this for development when you want to build images locally:
+Use this while you are changing code. The `app` container runs `bun run dev` (Next.js with Turbopack), and `src`, `public`, `scripts`, and the config files are mounted into the containers, so most edits show up on save.
+
+```bash
+env -u DATABASE_URL docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+```
+
+Rebuild the dev image only when `package.json`, `bun.lock`, or the Dockerfile changes. Stop it with `docker compose -f docker-compose.yml -f docker-compose.dev.yml down`.
+
+**Uses:** `docker/app.dev.Dockerfile`, `scripts/docker-dev-start.sh`, `docker-compose.yml`, and `docker-compose.dev.yml`
+
+## 🏗️ Build Locally (Production-Style)
+
+Use this to test the compiled production image locally:
 
 ```bash
 # Build and run with local builds
@@ -18,6 +30,8 @@ docker compose up -d
 ```
 
 **Uses:** `docker-compose.yml` (includes build configuration)
+
+The app image installs dependencies with Bun (`bun install --frozen-lockfile`) and builds with `bun run build`. The worker images use the same lockfile.
 
 ## 🚀 Production Setup (Pull from GitHub)
 
@@ -126,7 +140,7 @@ git clone https://github.com/Altafxx/AevumFlow.git
 cd AevumFlow
 cp .env.example .env
 # Edit .env with your values
-docker compose up -d --build
+env -u DATABASE_URL docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 ```
 
 ### Production

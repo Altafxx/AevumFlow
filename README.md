@@ -40,10 +40,10 @@ cp .env.example .env
 openssl rand -base64 32
 ```
 
-Or let `npm run generate-secret` run that same command and write it into `.env` when `NEXTAUTH_SECRET` is empty:
+Or let `bun run generate-secret` run that same command and write it into `.env` when `NEXTAUTH_SECRET` is empty:
 
 ```bash
-npm run generate-secret
+bun run generate-secret
 ```
 
 Leave `DATABASE_URL` empty unless you intend to override the database path. A value set in the shell overrides `.env`.
@@ -91,11 +91,21 @@ Folders only control who can see a video, so putting a video in a folder, or del
 
 ## Development
 
-The app container runs the production build. `src` is mounted into the container, but the running site uses the compiled `.next` output. After a UI, route, or server-action change, rebuild the app:
+The project uses [Bun](https://bun.sh) for installing packages and running scripts. Node.js 24 still runs the app, workers, and tests. Use `bun install`, `bun run test`, `bun run typecheck`, and `bun run lint` locally.
 
-```bash
-env -u DATABASE_URL docker compose up -d --build app
-```
+There are two Docker setups:
+
+- **Development** runs `bun run dev` (Next.js with hot reload). `src`, `public`, `scripts`, and the config files are mounted into the containers, so most edits show up without a rebuild. Changes to `package.json` or `bun.lock` need a rebuild.
+
+  ```bash
+  env -u DATABASE_URL docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+  ```
+
+- **Production-style** (the default `docker-compose.yml`) runs the compiled build. `src` is mounted into the container, but the running site uses the compiled `.next` output. After a UI, route, or server-action change, rebuild the app:
+
+  ```bash
+  env -u DATABASE_URL docker compose up -d --build app
+  ```
 
 `env -u DATABASE_URL` keeps a shell database URL from overriding `.env`.
 
