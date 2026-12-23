@@ -40,9 +40,9 @@ export function WorkspaceSwitcher({ current, workspaces }: { current: WorkspaceN
     return (
         <div className="relative min-w-0" ref={rootRef} onBlur={onRootBlur}>
             <Button
-                variant="outline"
+                variant="ghost"
                 size="sm"
-                className="w-full max-w-28 gap-2 sm:max-w-44"
+                className="w-full max-w-36 gap-1.5 px-2 font-medium sm:max-w-60"
                 aria-label={`Workspace: ${current.name}`}
                 ref={triggerRef} aria-haspopup="menu" aria-expanded={open} onClick={toggle}
             >
@@ -56,7 +56,7 @@ export function WorkspaceSwitcher({ current, workspaces }: { current: WorkspaceN
                     role="menu"
                     aria-label="Workspaces"
                     onKeyDown={onMenuKeyDown}
-                    className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-2rem)] py-2 bg-background border rounded-md shadow-lg"
+                    className="absolute left-0 mt-2 w-64 max-w-[calc(100vw-2rem)] py-2 bg-background border rounded-md shadow-lg"
                 >
                     <div className="px-4 pb-2 text-xs font-medium text-muted-foreground">Workspaces</div>
                     {workspaces.map((workspace) => (

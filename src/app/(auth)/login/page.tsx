@@ -1,3 +1,4 @@
+import { AuthShell } from "@/components/auth-shell"
 import { LoginForm } from "@/components/login-form"
 import { passwordResetAvailable } from "@/lib/password-reset"
 import { Suspense } from "react"
@@ -8,10 +9,10 @@ export default async function Login() {
     const mailEnabled = await passwordResetAvailable()
 
     return (
-        <main className="flex min-h-screen flex-col items-center justify-center p-24">
-            <Suspense fallback={<div>Loading...</div>}>
+        <AuthShell caption="Pick up where you left off." progress={62}>
+            <Suspense fallback={null}>
                 <LoginForm mailEnabled={mailEnabled} />
             </Suspense>
-        </main>
+        </AuthShell>
     )
 }

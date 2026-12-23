@@ -11,6 +11,33 @@ const options = [
   { value: "system", label: "System", icon: Monitor },
 ] as const
 
+export function ThemeSegment() {
+  const { theme, setTheme } = useTheme()
+  return (
+    <div role="radiogroup" aria-label="Theme" className="inline-flex rounded-md border bg-muted/40 p-0.5">
+      {options.map(({ value, label, icon: Icon }) => {
+        const checked = theme === value
+        return (
+          <button
+            key={value}
+            type="button"
+            role="radio"
+            aria-checked={checked}
+            aria-label={label}
+            title={label}
+            onClick={() => setTheme(value)}
+            className={`inline-flex h-7 w-8 items-center justify-center rounded-[5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              checked ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Icon size={14} aria-hidden />
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme()
   const { open, close, toggle, rootRef, menuRef, triggerRef, onMenuKeyDown, onRootBlur } = useMenu()

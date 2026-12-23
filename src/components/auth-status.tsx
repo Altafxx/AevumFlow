@@ -10,6 +10,7 @@ import { UserAvatar } from "./user-avatar"
 import { hasOwnStatistics, isStaffRole } from "@/lib/permission-map"
 import { workspaceRoleHas, type WorkspaceRole } from "@/lib/workspace-roles"
 import { useMenu } from "@/hooks/use-menu"
+import { ThemeSegment } from "./theme-toggle"
 
 function SignedOutActions() {
   return (
@@ -43,7 +44,7 @@ export function AuthStatus({
   if (status === "loading") {
     return initialSignedIn ? (
       <div aria-hidden className="flex h-9 w-9 items-center justify-center">
-        <span className="h-6 w-6 rounded-full bg-muted" />
+        <span className="h-7 w-7 rounded-full bg-muted ring-2 ring-[#F5A524]/50 ring-offset-2 ring-offset-background" />
       </div>
     ) : (
       <SignedOutActions />
@@ -71,18 +72,23 @@ export function AuthStatus({
 
   return (
     <div className="relative" ref={rootRef} onBlur={onRootBlur}>
-      <Button variant="ghost" size="icon" className="rounded-full" aria-label="Account menu" ref={triggerRef} aria-haspopup="menu" aria-expanded={open} onClick={toggle}>
-        {session.user?.image ? (
-          <UserAvatar
-            name={session.user.name}
-            username={session.user.username}
-            image={session.user.image}
-            size="sm"
-          />
-        ) : (
-          <User size={18} aria-hidden />
-        )}
-      </Button>
+      <button
+        type="button"
+        aria-label="Account menu"
+        ref={triggerRef}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={toggle}
+        className="flex h-9 w-9 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+      >
+        <UserAvatar
+          name={session.user?.name}
+          username={session.user?.username}
+          image={session.user?.image}
+          size="sm"
+          className={`ring-2 ring-offset-2 ring-offset-background transition-shadow ${open ? "ring-[#F5A524]" : "ring-[#F5A524]/50 hover:ring-[#F5A524]"}`}
+        />
+      </button>
 
       {open && (
         <div
@@ -90,10 +96,16 @@ export function AuthStatus({
           role="menu"
           aria-label="Account"
           onKeyDown={onMenuKeyDown}
-          className="absolute right-0 mt-2 w-52 py-1.5 bg-background border rounded-md shadow-lg"
+          className="absolute right-0 mt-2 w-60 py-1.5 bg-background border rounded-md shadow-lg"
         >
-          <div role="presentation" className="px-4 py-2 text-sm font-medium truncate">
-            {session.user?.username ? `@${session.user.username}` : (session.user?.name || session.user?.email)}
+          <div role="presentation" className="flex items-center gap-3 px-4 py-2.5">
+            <UserAvatar name={session.user?.name} username={session.user?.username} image={session.user?.image} size="md" />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium">{session.user?.name || session.user?.username || session.user?.email}</p>
+              <p className="truncate text-xs text-muted-foreground">
+                {session.user?.username ? `@${session.user.username}` : session.user?.email}
+              </p>
+            </div>
           </div>
 
           {divider}
@@ -116,6 +128,11 @@ export function AuthStatus({
           {item(ROUTES.settings, Settings, "Settings")}
           {canOpenOwnStats ? item(ROUTES.statistics, BarChart3, "Statistics") : null}
           {item(ROUTES.apiKeys, KeyRound, "API keys")}
+          <div role="presentation" className="flex items-center justify-between px-4 py-1.5">
+            <span className="text-sm">Theme</span>
+            <ThemeSegment />
+          </div>
+          {divider}
           <Button
             role="menuitem"
             variant="ghost"

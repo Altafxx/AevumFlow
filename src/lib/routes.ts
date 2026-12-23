@@ -18,6 +18,7 @@ export const ROUTES = {
     adminStatistics: "/admin/statistics",
     adminLogin: "/admin/login",
     login: "/login",
+    signOut: "/signout",
     register: "/register",
     forgotPassword: "/forgot-password",
     resetPassword: "/reset-password",

@@ -94,6 +94,7 @@ export const authOptions: NextAuthOptions = {
   ],
   pages: {
     signIn: ROUTES.login,
+    signOut: ROUTES.signOut,
   },
   session: {
     strategy: "jwt"

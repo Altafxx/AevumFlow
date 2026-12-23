@@ -5,6 +5,7 @@ import { sendLoginEmailTwoFactorCode } from "@/app/action/account"
 import { ResendVerificationButton } from "@/components/email-verification-controls"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { signIn } from "next-auth/react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
@@ -130,18 +131,20 @@ export function LoginForm({ mailEnabled }: { mailEnabled: boolean }) {
 
     if (twoFactor) {
         return (
-            <div className="w-full max-w-md space-y-6">
-                <div className="text-center">
-                    <h1 className="text-3xl font-bold">Two-factor verification</h1>
-                    <p className="mt-2 text-sm text-muted-foreground">
+            <div className="space-y-8">
+                <div>
+                    <h1 className="text-3xl font-bold tracking-tight">Enter your code</h1>
+                    <p className="mt-2 text-muted-foreground">
                         {twoFactor.method === "EMAIL"
-                            ? "Enter the 6-digit code sent to your email."
-                            : "Enter the 6-digit code from your authenticator app."}
+                            ? "We sent a 6-digit code to your email."
+                            : "Open your authenticator app and enter the 6-digit code."}
                     </p>
                 </div>
 
                 <form method="post" onSubmit={(event) => void onSubmitTwoFactor(event)} className="space-y-4">
+                    <Label htmlFor="login-code" className="sr-only">6-digit code</Label>
                     <Input
+                        id="login-code"
                         type="text"
                         inputMode="numeric"
                         autoComplete="one-time-code"
@@ -149,10 +152,10 @@ export function LoginForm({ mailEnabled }: { mailEnabled: boolean }) {
                         placeholder="123456"
                         value={twoFactorCode}
                         onChange={(event) => setTwoFactorCode(event.target.value)}
-                        className="text-center font-mono text-lg tracking-widest"
+                        className="h-12 text-center text-xl tabular-nums tracking-[0.5em]"
                         autoFocus
                     />
-                    <Button className="w-full" type="submit" disabled={isLoading || twoFactorCode.trim().length < 6}>
+                    <Button className="w-full" size="lg" type="submit" disabled={isLoading || twoFactorCode.trim().length < 6}>
                         {isLoading ? "Verifying…" : "Verify & sign in"}
                     </Button>
                 </form>
@@ -208,42 +211,51 @@ export function LoginForm({ mailEnabled }: { mailEnabled: boolean }) {
     }
 
     return (
-        <div className="w-full max-w-md space-y-8">
-            <div className="text-center">
-                <h1 className="text-4xl font-bold">Welcome back</h1>
-                <p className="mt-2 text-gray-600">Please sign in to continue</p>
-            </div>
+        <div>
+            <h1 className="text-3xl font-bold tracking-tight">Sign in</h1>
+            <p className="mt-2 text-muted-foreground">Use your email or username.</p>
 
-            <form method="post" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-                <Input
-                    type="text"
-                    autoComplete="username"
-                    placeholder="Email or username"
-                    {...register("email", { required: true })}
-                />
-                <Input
-                    type="password"
-                    placeholder="Password"
-                    {...register("password", { required: true })}
-                />
-                {mailEnabled ? (
-                    <div className="text-right text-sm">
-                        <Link href={ROUTES.forgotPassword} className="font-medium text-primary hover:underline">
-                            Forgot password?
-                        </Link>
+            <form method="post" onSubmit={handleSubmit(onSubmit)} className="mt-8 space-y-5">
+                <div className="space-y-2">
+                    <Label htmlFor="login-identifier">Email or username</Label>
+                    <Input
+                        id="login-identifier"
+                        type="text"
+                        autoComplete="username"
+                        autoFocus
+                        className="h-11"
+                        {...register("email", { required: true })}
+                    />
+                </div>
+                <div className="space-y-2">
+                    <div className="flex items-baseline justify-between gap-2">
+                        <Label htmlFor="login-password">Password</Label>
+                        {mailEnabled ? (
+                            <Link href={ROUTES.forgotPassword} className="rounded-sm text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                                Forgot password?
+                            </Link>
+                        ) : null}
                     </div>
-                ) : null}
+                    <Input
+                        id="login-password"
+                        type="password"
+                        autoComplete="current-password"
+                        className="h-11"
+                        {...register("password", { required: true })}
+                    />
+                </div>
                 <Button
                     className="w-full"
+                    size="lg"
                     type="submit"
                     disabled={isLoading}
                 >
-                    Sign in
+                    {isLoading ? "Signing in…" : "Sign in"}
                 </Button>
             </form>
 
             {unverifiedEmail ? (
-                <div className="space-y-3 rounded-md border p-4">
+                <div className="mt-6 space-y-3 rounded-lg border p-4">
                     <p className="text-sm text-muted-foreground">
                         Verify your email before signing in. We can send the link again.
                     </p>
@@ -251,10 +263,10 @@ export function LoginForm({ mailEnabled }: { mailEnabled: boolean }) {
                 </div>
             ) : null}
 
-            <p className="text-center text-sm text-gray-600">
-                Don&apos;t have an account?{" "}
-                <Link href={ROUTES.register} className="font-medium text-primary hover:underline">
-                    Sign up
+            <p className="mt-8 text-sm text-muted-foreground">
+                New to AevumFlow?{" "}
+                <Link href={ROUTES.register} className="font-medium text-primary underline-offset-4 hover:underline">
+                    Create an account
                 </Link>
             </p>
         </div>

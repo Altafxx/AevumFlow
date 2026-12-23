@@ -30,7 +30,16 @@ export default function NavbarV2({
     const [nav, setNav] = useState<WorkspaceNav>(initialNav)
     const signedIn = status === "authenticated" || (status === "loading" && initialSignedIn)
     const canUpload = signedIn && (nav?.canUpload ?? false)
-    const { open: menuOpen, close: menuClose, toggle: menuToggle, rootRef: menuRootRef, menuRef: menuPanelRef, triggerRef: menuTriggerRef, onMenuKeyDown: onMenuKeyDown, onRootBlur: onMenuBlur } = useMenu()
+    const {
+        open: menuOpen,
+        close: menuClose,
+        toggle: menuToggle,
+        rootRef: menuRootRef,
+        menuRef: menuPanelRef,
+        triggerRef: menuTriggerRef,
+        onMenuKeyDown,
+        onRootBlur: onMenuBlur,
+    } = useMenu()
 
     useEffect(() => {
         if (status !== "authenticated") return
@@ -58,40 +67,67 @@ export default function NavbarV2({
     const isCurrent = (href: string) => pathname === href || pathname.startsWith(`${href}/`)
 
     return (
-        <nav aria-label="Main" className="border-b bg-background/50 backdrop-blur-xl sticky top-0 z-50">
+        <nav aria-label="Main" className="sticky top-0 z-50 border-b bg-background/80 backdrop-blur-xl">
             <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-                <div className="flex h-16 items-center justify-between gap-3">
-                    <Link href={ROUTES.landing} className="shrink-0 text-lg font-bold inline-flex items-center gap-2 sm:text-xl">
-                        <span aria-hidden className="w-1.5 h-1.5 bg-primary rounded-full translate-y-px" />
-                        AevumFlow
-                    </Link>
-
-                    <div className="flex min-w-0 items-center gap-1 sm:gap-2">
+                <div className="flex h-14 items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-1">
+                        <Link
+                            href={ROUTES.landing}
+                            className="inline-flex shrink-0 items-center gap-2 rounded-md text-lg font-bold tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                            <span aria-hidden className="h-1.5 w-1.5 translate-y-px rounded-full bg-primary" />
+                            AevumFlow
+                        </Link>
                         {signedIn && nav && (
-                            <WorkspaceSwitcher current={nav.current} workspaces={nav.workspaces} />
+                            <>
+                                <span aria-hidden className="ml-2 mr-0.5 select-none text-lg font-light text-muted-foreground/50">/</span>
+                                <WorkspaceSwitcher current={nav.current} workspaces={nav.workspaces} />
+                            </>
+                        )}
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-2">
+                        <ul className="hidden h-14 items-stretch md:flex">
+                            {links.map(({ href, label }) => {
+                                const current = isCurrent(href)
+                                return (
+                                    <li key={href} className="relative flex">
+                                        <Link
+                                            href={href}
+                                            aria-current={current ? "page" : undefined}
+                                            className={`flex items-center px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
+                                                current ? "text-foreground" : "text-muted-foreground hover:text-foreground"
+                                            }`}
+                                        >
+                                            {label}
+                                        </Link>
+                                        {current ? (
+                                            <span aria-hidden className="pointer-events-none absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-foreground" />
+                                        ) : null}
+                                    </li>
+                                )
+                            })}
+                        </ul>
+
+                        {canUpload && (
+                            <Button asChild size="sm" className="hidden md:inline-flex">
+                                <Link href={ROUTES.upload} aria-current={isCurrent(ROUTES.upload) ? "page" : undefined} className="flex items-center gap-2">
+                                    <Upload size={16} aria-hidden />
+                                    Upload
+                                </Link>
+                            </Button>
                         )}
 
-                        <div className="hidden items-center gap-1 md:flex">
-                            {links.map(({ href, label, icon: Icon }) => (
-                                <Button key={href} asChild variant="ghost" size="sm">
-                                    <Link href={href} aria-current={isCurrent(href) ? "page" : undefined} className="flex items-center gap-2">
-                                        <Icon size={18} aria-hidden />
-                                        {label}
-                                    </Link>
-                                </Button>
-                            ))}
-                            {canUpload && (
-                                <Button asChild size="sm" className="ml-1">
-                                    <Link href={ROUTES.upload} aria-current={isCurrent(ROUTES.upload) ? "page" : undefined} className="flex items-center gap-2">
-                                        <Upload size={18} aria-hidden />
-                                        Upload
-                                    </Link>
-                                </Button>
-                            )}
-                        </div>
-
                         <div className="relative md:hidden" ref={menuRootRef} onBlur={onMenuBlur}>
-                            <Button variant="ghost" size="icon" aria-label="Menu" ref={menuTriggerRef} aria-haspopup="menu" aria-expanded={menuOpen} onClick={menuToggle}>
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                aria-label="Menu"
+                                ref={menuTriggerRef}
+                                aria-haspopup="menu"
+                                aria-expanded={menuOpen}
+                                onClick={menuToggle}
+                            >
                                 <Menu size={18} aria-hidden />
                             </Button>
                             {menuOpen && (
@@ -100,21 +136,19 @@ export default function NavbarV2({
                                     role="menu"
                                     aria-label="Pages"
                                     onKeyDown={onMenuKeyDown}
-                                    className="absolute right-0 mt-2 w-52 py-1.5 bg-background border rounded-md shadow-lg"
+                                    className="absolute right-0 mt-2 w-52 rounded-md border bg-background py-1.5 shadow-lg"
                                 >
-                                    {links.map(({ href, label, icon: Icon }) => (
-                                        <Button key={href} asChild variant="ghost" size="sm" className="w-full justify-start px-4">
-                                            <Link
-                                                href={href}
-                                                role="menuitem"
-                                                aria-current={isCurrent(href) ? "page" : undefined}
-                                                onClick={() => menuClose()}
-                                            >
-                                                <Icon size={18} aria-hidden />
-                                                <span className="ml-2">{label}</span>
-                                            </Link>
-                                        </Button>
-                                    ))}
+                                    {links.map(({ href, label, icon: Icon }) => {
+                                        const current = isCurrent(href)
+                                        return (
+                                            <Button key={href} asChild variant="ghost" size="sm" className={`w-full justify-start px-4 ${current ? "bg-accent" : ""}`}>
+                                                <Link href={href} role="menuitem" aria-current={current ? "page" : undefined} onClick={() => menuClose()}>
+                                                    <Icon size={18} aria-hidden />
+                                                    <span className="ml-2">{label}</span>
+                                                </Link>
+                                            </Button>
+                                        )
+                                    })}
                                     {canUpload && (
                                         <>
                                             <div role="separator" className="my-1 border-t" />
@@ -130,8 +164,8 @@ export default function NavbarV2({
                             )}
                         </div>
 
-                        <div className="flex shrink-0 items-center gap-1 border-l pl-1 sm:ml-1 sm:pl-2">
-                            <ThemeToggle />
+                        <div className="flex items-center gap-1 border-l pl-2 sm:pl-3">
+                            {signedIn ? null : <ThemeToggle />}
                             <AuthStatus workspaceRole={nav?.current.role ?? null} initialSignedIn={initialSignedIn} />
                         </div>
                     </div>
