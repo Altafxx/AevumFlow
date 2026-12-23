@@ -1,0 +1,41 @@
+import { db } from "@/lib/db-client"
+import { removeStoredVideo } from "@/lib/folder-release"
+import { isPrismaError } from "@/lib/prisma-errors"
+import { TRASH_RETENTION_MS } from "@/lib/trash-retention"
+
+export {
+    daysUntilPurge,
+    isTrashExpired,
+    TRASH_RETENTION_DAYS,
+    TRASH_RETENTION_MS,
+    trashExpiresAt,
+} from "@/lib/trash-retention"
+
+export async function purgeVideoPermanently(video: { id: number; path: string }) {
+    try {
+        await db.videoVersion.deleteMany({ where: { videoId: video.id } })
+        await db.video.delete({ where: { id: video.id } })
+    } catch (error) {
+        if (isPrismaError(error, "P2025")) return false
+        throw error
+    }
+    await removeStoredVideo(video.path)
+    return true
+}
+
+/** Permanently deletes videos that have been in the trash for 30 days or more. */
+export async function purgeExpiredTrashedVideos(now: Date = new Date()): Promise<number> {
+    const cutoff = new Date(now.getTime() - TRASH_RETENTION_MS)
+    const expired = await db.video.findMany({
+        where: {
+            trashedAt: { lte: cutoff },
+            isProcessing: false,
+        },
+        select: { id: true, path: true },
+    })
+    let purged = 0
+    for (const video of expired) {
+        if (await purgeVideoPermanently(video)) purged += 1
+    }
+    return purged
+}

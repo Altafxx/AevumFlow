@@ -13,6 +13,7 @@ export type AdminVideo = {
     inFolder: boolean
     isProcessing: boolean
     isReady: boolean
+    trashedAt: string | null
     createdAt: string
     folderName: string | null
     ownerName: string | null
@@ -84,6 +85,7 @@ export type UsageVideo = {
     ownerName: string | null
     viewCount: number
     storageBytes: number
+    trashedAt: string | null
     /** ISO upload time. */
     createdAt: string
 }

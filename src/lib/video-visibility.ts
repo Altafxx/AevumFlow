@@ -48,8 +48,9 @@ export type VisibilityViewer = {
 /** The Prisma filter for every video `viewer` can watch. It must agree with `canWatchVideo`. */
 export function visibleVideoWhere(viewer: VisibilityViewer): Prisma.VideoWhereInput {
     if (!roleHasPermission(viewer.role, Permission.VIDEO_READ)) return { id: { in: [] } }
-    if (!viewer.id) return { visibility: VideoVisibility.PUBLIC }
+    if (!viewer.id) return { trashedAt: null, visibility: VideoVisibility.PUBLIC }
     return {
+        trashedAt: null,
         OR: [
             { visibility: VideoVisibility.PUBLIC },
             { ownerId: viewer.id },

@@ -5,7 +5,7 @@ import { useSession } from "next-auth/react"
 import { Button } from "./ui/button"
 import { signOut } from "next-auth/react"
 import Link from "next/link"
-import { LogOut, LogIn, UserPlus, UserCog, KeyRound, Settings, BarChart3, FolderIcon, Shield, type LucideIcon } from "lucide-react"
+import { LogOut, LogIn, UserPlus, UserCog, KeyRound, Settings, BarChart3, FolderIcon, Shield, Trash2, type LucideIcon } from "lucide-react"
 import { UserAvatar } from "./user-avatar"
 import { hasOwnStatistics, isStaffRole } from "@/lib/permission-map"
 import { workspaceRoleHas, type WorkspaceRole } from "@/lib/workspace-roles"
@@ -134,6 +134,7 @@ export function AuthStatus({
           </div>
           {item(ROUTES.workspace, Settings, "Settings")}
           {item(ROUTES.folders, FolderIcon, "Folders")}
+          {item(ROUTES.trash, Trash2, "Trash")}
           {canOpenWorkspaceStats ? item(ROUTES.workspaceStatistics, BarChart3, "Statistics") : null}
 
           {canOpenAdmin ? (

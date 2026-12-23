@@ -12,6 +12,7 @@ import type { AdminDirectory } from "./types"
 import { isSuperAdminRole, type Role } from "@/lib/permission-map"
 import { UsersTableV1 } from "./users-table"
 import { VideosTableV1 } from "./videos-table"
+import { TrashTableV1 } from "./trash-table"
 import { NowEncoding, QueueLive, QueuePanel, QueueTabBadge } from "./queue-panel"
 import { TableSection } from "./resource-table"
 import { SiteSettingsForm } from "./settings-form"
@@ -49,8 +50,10 @@ export function AdminPanelV1({
     initialTab?: AdminTab
 }) {
     const canManage = isSuperAdminRole(actorRole)
-    const publicVideos = directory.videos.filter((video) => video.visibility === VideoVisibility.PUBLIC).length
-    const notReady = directory.videos.filter((video) => !video.isProcessing && !video.isReady).length
+    const activeVideos = directory.videos.filter((video) => !video.trashedAt)
+    const trashedVideos = directory.videos.filter((video) => Boolean(video.trashedAt))
+    const publicVideos = activeVideos.filter((video) => video.visibility === VideoVisibility.PUBLIC).length
+    const notReady = activeVideos.filter((video) => !video.isProcessing && !video.isReady).length
     const foldersWith = (visibility: FolderVisibility) => directory.folders.filter((folder) => folder.visibility === visibility).length
     const folderParts = [
         [foldersWith(FolderVisibility.WORKSPACE), "workspace wide"],
@@ -65,8 +68,8 @@ export function AdminPanelV1({
     const totals = [
         {
             label: "Videos",
-            value: directory.videos.length.toLocaleString(),
-            detail: `${publicVideos} public${notReady > 0 ? `, ${notReady} not ready` : ""}.`,
+            value: activeVideos.length.toLocaleString(),
+            detail: `${publicVideos} public${notReady > 0 ? `, ${notReady} not ready` : ""}${trashedVideos.length > 0 ? `, ${trashedVideos.length} in trash` : ""}.`,
         },
         {
             label: "Folders",
@@ -107,7 +110,7 @@ export function AdminPanelV1({
                     <TabsList className="h-auto flex-wrap justify-start">
                         <TabsTrigger value="videos" className="gap-2">
                             Videos
-                            <Badge variant="secondary">{directory.videos.length}</Badge>
+                            <Badge variant="secondary">{activeVideos.length}</Badge>
                         </TabsTrigger>
                         <TabsTrigger value="folders" className="gap-2">
                             Folders
@@ -121,6 +124,10 @@ export function AdminPanelV1({
                             Queue
                             <QueueTabBadge />
                         </TabsTrigger>
+                        <TabsTrigger value="trash" className="gap-2">
+                            Trash
+                            <Badge variant="secondary">{trashedVideos.length}</Badge>
+                        </TabsTrigger>
                         <TabsTrigger value="settings">Settings</TabsTrigger>
                     </TabsList>
 
@@ -130,7 +137,7 @@ export function AdminPanelV1({
                                 ? "Every upload on the server. You can edit or delete any of them."
                                 : "Every upload on the server, including ones still processing."}
                         >
-                            <VideosTableV1 videos={directory.videos} canManage={canManage} />
+                            <VideosTableV1 videos={activeVideos} canManage={canManage} />
                         </TableSection>
                     </TabsContent>
 
@@ -156,6 +163,16 @@ export function AdminPanelV1({
 
                     <TabsContent value="queue" className="mt-6">
                         <QueuePanel />
+                    </TabsContent>
+
+                    <TabsContent value="trash" className="mt-6">
+                        <TableSection
+                            description={canManage
+                                ? "Deleted videos stay here for 30 days before permanent deletion, and still count toward storage. You can restore or permanently delete any of them."
+                                : "Deleted videos stay here for 30 days before permanent deletion, and still count toward storage."}
+                        >
+                            <TrashTableV1 videos={trashedVideos} canManage={canManage} />
+                        </TableSection>
                     </TabsContent>
 
                     <TabsContent value="settings" className="mt-6" forceMount>

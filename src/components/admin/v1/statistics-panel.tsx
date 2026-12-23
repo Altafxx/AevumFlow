@@ -46,6 +46,8 @@ export function StatisticsPanelV1({
 
     const views = stats.videos.reduce((total, video) => total + video.viewCount, 0)
     const storage = stats.videos.reduce((total, video) => total + video.storageBytes, 0)
+    const trashedBytes = stats.videos.reduce((total, video) => total + (video.trashedAt ? video.storageBytes : 0), 0)
+    const activeVideos = stats.videos.filter((video) => !video.trashedAt)
     const uses = stats.apiKeys.reduce((total, key) => total + key.useCount, 0)
 
     const description = {
@@ -53,11 +55,14 @@ export function StatisticsPanelV1({
         workspace: `Views and storage for every video and folder in ${workspaceName ?? "this workspace"}.`,
         admin: "Views, API key use, and storage by workspace, video, folder, and account.",
     }[scope]
-    const storageDetail = {
+    const baseStorageDetail = {
         personal: "Video files, previews, and manifests for your uploads.",
         workspace: "Video files, previews, and manifests in this workspace.",
         admin: "Video files, previews, and manifests for every account.",
     }[scope]
+    const storageDetail = trashedBytes > 0
+        ? `${baseStorageDetail} Includes ${formatBytes(trashedBytes)} in trash.`
+        : baseStorageDetail
 
     const totals = [
         {
@@ -89,10 +94,8 @@ export function StatisticsPanelV1({
     ]
 
     const storageEntries = isWorkspace
-        ? stats.videos.map((video) => ({ label: video.folderName ?? "Not in a folder", bytes: video.storageBytes }))
-        : isAdmin
-            ? stats.workspaces.map((workspace) => ({ label: workspace.name, bytes: workspace.storageBytes }))
-            : stats.videos.map((video) => ({ label: video.workspaceName, bytes: video.storageBytes }))
+        ? activeVideos.map((video) => ({ label: video.folderName ?? "Not in a folder", bytes: video.storageBytes }))
+        : activeVideos.map((video) => ({ label: video.workspaceName, bytes: video.storageBytes }))
     const uploadTimes = stats.videos.map((video) => video.createdAt)
 
     const workspaceColumn = <T extends { workspaceName: string }>(): ResourceColumn<T> => ({
@@ -253,6 +256,7 @@ export function StatisticsPanelV1({
                 title="Where storage goes"
                 entries={storageEntries}
                 groupLabel={isWorkspace ? "folder" : "workspace"}
+                trashedBytes={trashedBytes}
             />
 
             <Tabs defaultValue={isAdmin ? "workspaces" : "videos"} className="border-t pt-10">

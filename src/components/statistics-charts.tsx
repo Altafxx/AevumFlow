@@ -10,7 +10,8 @@ import { storageShares, weeklyUploads } from "@/lib/statistics-series"
 import { cn } from "@/lib/utils"
 
 const PLAYBACK_AMBER = "#F5A524"
-const STORAGE_COLORS = ["hsl(var(--primary))", PLAYBACK_AMBER, "#14B8A6", "#A855F7", "#F43F5E"]
+const TRASH_COLOR = "#EF4444"
+const STORAGE_COLORS = ["hsl(var(--primary))", PLAYBACK_AMBER, "#14B8A6", "#A855F7", "#06B6D4"]
 
 const subscribe = () => () => {}
 let pageLoadedAt: number | null = null
@@ -138,19 +139,46 @@ export function StorageMeter({
     title,
     entries,
     groupLabel,
+    trashedBytes = 0,
 }: {
     title: string
     entries: { label: string; bytes: number }[]
     /** What each segment is, for the summary: "workspace", "folder". */
     groupLabel: string
+    /** Bytes occupied by trashed videos, shown in a distinct colour. */
+    trashedBytes?: number
 }) {
-    const shares = storageShares(entries, 5)
-    const total = shares.reduce((sum, share) => sum + share.bytes, 0)
+    const activeShares = storageShares(entries, 5)
+    const activeTotal = activeShares.reduce((sum, share) => sum + share.bytes, 0)
+    const trash = Math.max(0, trashedBytes)
+    const total = activeTotal + trash
+    const shares = [
+        ...activeShares.map((share) => ({
+            ...share,
+            share: total > 0 ? share.bytes / total : 0,
+            isTrash: false,
+        })),
+        ...(trash > 0
+            ? [{ label: "Trash", bytes: trash, share: trash / total, isOther: false, isTrash: true }]
+            : []),
+    ]
+
+    const colorFor = (share: { isOther: boolean; isTrash: boolean }, index: number) => {
+        if (share.isTrash) return TRASH_COLOR
+        if (share.isOther) return "hsl(var(--muted-foreground) / 0.35)"
+        return STORAGE_COLORS[index % STORAGE_COLORS.length]
+    }
+
+    const summary = total === 0
+        ? "Nothing stored yet."
+        : trash > 0
+            ? `${formatBytes(total)} in total, split by ${groupLabel} (${formatBytes(trash)} in trash).`
+            : `${formatBytes(total)} in total, split by ${groupLabel}.`
 
     return (
         <ChartFrame
             title={title}
-            summary={total === 0 ? "Nothing stored yet." : `${formatBytes(total)} in total, split by ${groupLabel}.`}
+            summary={summary}
         >
             {total === 0 ? (
                 <div className="h-3 rounded-full bg-muted" />
@@ -163,24 +191,24 @@ export function StorageMeter({
                     >
                         {shares.map((share, index) => (
                             <div
-                                key={share.label}
+                                key={share.isTrash ? "__trash__" : share.label}
                                 className="h-full min-w-1 first:rounded-l-full last:rounded-r-full"
                                 style={{
                                     width: `${share.share * 100}%`,
-                                    background: share.isOther ? "hsl(var(--muted-foreground) / 0.35)" : STORAGE_COLORS[index % STORAGE_COLORS.length],
+                                    background: colorFor(share, index),
                                 }}
                             />
                         ))}
                     </div>
                     <ul className="mt-4 flex flex-wrap gap-x-8 gap-y-2 text-sm">
                         {shares.map((share, index) => (
-                            <li key={share.label} className="flex min-w-0 items-center gap-2.5">
+                            <li key={share.isTrash ? "__trash__" : share.label} className="flex min-w-0 items-center gap-2.5">
                                 <span
                                     aria-hidden
                                     className="size-2.5 shrink-0 rounded-full"
-                                    style={{ background: share.isOther ? "hsl(var(--muted-foreground) / 0.35)" : STORAGE_COLORS[index % STORAGE_COLORS.length] }}
+                                    style={{ background: colorFor(share, index) }}
                                 />
-                                <span className="max-w-56 truncate">{share.label}</span>
+                                <span className={cn("max-w-56 truncate", share.isTrash && "font-medium text-destructive")}>{share.label}</span>
                                 <span className="shrink-0 tabular-nums text-muted-foreground">
                                     {formatBytes(share.bytes)}
                                 </span>

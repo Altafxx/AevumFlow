@@ -9,6 +9,7 @@ export type WatchTarget = {
     allowedUsers: readonly { userId: string }[]
     workspaceId: string
     folderID: number | null
+    trashedAt?: Date | null
 }
 
 export function watchRole(role: string | null | undefined): Role | null {
@@ -21,6 +22,7 @@ export function watchRole(role: string | null | undefined): Role | null {
  * owners do not bypass this. `visibleVideoWhere` is the query form of this rule.
  */
 export function canWatchVideo(viewer: WatchViewer, video: WatchTarget) {
+    if (video.trashedAt) return false
     if (!roleHasPermission(viewer.role, Permission.VIDEO_READ)) return false
     if (video.visibility === VideoVisibility.PUBLIC) return true
     if (!viewer.id) return false

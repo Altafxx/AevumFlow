@@ -92,9 +92,9 @@ export function VideoEditDialog({ video }: { video: AdminVideo }) {
             <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Delete this video?</DialogTitle>
+                        <DialogTitle>Move to trash?</DialogTitle>
                         <DialogDescription>
-                            {video.title} and its playback files will be removed.
+                            {video.title} will be moved to trash and permanently deleted after 30 days. It still counts toward storage while in trash.
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter>

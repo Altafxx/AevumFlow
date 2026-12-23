@@ -2,6 +2,7 @@ import "dotenv/config"
 import { access } from "fs/promises"
 import { db } from "@/lib/db-client"
 import { getSiteSettings } from "@/lib/site-settings"
+import { purgeExpiredTrashedVideos } from "@/lib/trash"
 import { closeValkey } from "@/lib/valkey"
 import {
     claimNextJob,
@@ -99,6 +100,8 @@ export async function startWorker(type: ProcessingJobType) {
     const activeJobs = new Set<Promise<void>>()
     let lastSyncAt = Date.now()
     const SYNC_INTERVAL_MS = 30_000
+    let lastTrashPurgeAt = 0
+    const TRASH_PURGE_INTERVAL_MS = 60 * 60 * 1000
     let lastConcurrency = await desiredConcurrency(type)
     console.log(`[${type}] Worker ready (backend=${queueBackendName()}, poll=${pollMs}ms, concurrency=${lastConcurrency})`)
 
@@ -107,6 +110,11 @@ export async function startWorker(type: ProcessingJobType) {
             if (Date.now() - lastSyncAt >= SYNC_INTERVAL_MS) {
                 lastSyncAt = Date.now()
                 await syncPendingJobsToValkey(type)
+            }
+            if (type === ProcessingJobType.ENCODE && Date.now() - lastTrashPurgeAt >= TRASH_PURGE_INTERVAL_MS) {
+                lastTrashPurgeAt = Date.now()
+                const purged = await purgeExpiredTrashedVideos()
+                if (purged > 0) console.log(`[${type}] Purged ${purged} expired trashed video(s)`)
             }
             const concurrency = await desiredConcurrency(type)
             if (concurrency !== lastConcurrency) {

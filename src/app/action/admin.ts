@@ -8,7 +8,8 @@ import { readVideoQueueActivity } from "@/lib/video-queue"
 import { getActor } from "@/lib/access"
 import { db } from "@/lib/db-client"
 import { isStaffRole, isSuperAdminRole, type Role } from "@/lib/permission-map"
-import { deleteFolderAndReleaseVideos, removeStoredVideo } from "@/lib/folder-release"
+import { deleteFolderAndReleaseVideos } from "@/lib/folder-release"
+import { purgeExpiredTrashedVideos, purgeVideoPermanently } from "@/lib/trash"
 import { changeUserRole, parseRole } from "@/lib/role-change"
 import { videoStorageMap } from "@/lib/storage-usage"
 import { emailSchema, fullNameFromParts, userProfileDetailsSchema } from "@/lib/schemas/account"
@@ -40,6 +41,7 @@ async function requireSuperAdmin() {
 
 export async function fetchAdminDirectory(): Promise<{ directory: AdminDirectory; actorRole: Role }> {
     const actor = await requireStaff(ROUTES.admin)
+    await purgeExpiredTrashedVideos()
 
     const [videos, folders, users] = await Promise.all([
         db.video.findMany({
@@ -88,6 +90,7 @@ export async function fetchAdminDirectory(): Promise<{ directory: AdminDirectory
             inFolder: video.folderID != null,
             isProcessing: video.isProcessing,
             isReady: video.isReady,
+            trashedAt: video.trashedAt ? video.trashedAt.toISOString() : null,
             createdAt: video.createdAt.toISOString(),
             folderName: video.folder?.name ?? null,
             ownerName: ownerLabel(video.owner),
@@ -230,6 +233,7 @@ export async function fetchUsageStatistics(): Promise<{ stats: UsageStatistics; 
                 ownerName: ownerLabel(video.owner),
                 viewCount: video.viewCount,
                 storageBytes: storage.get(video.id) ?? 0,
+                trashedAt: video.trashedAt ? video.trashedAt.toISOString() : null,
                 createdAt: video.createdAt.toISOString(),
             }))
             .sort((a, b) => b.viewCount - a.viewCount || b.storageBytes - a.storageBytes),
@@ -408,19 +412,71 @@ export async function deleteAdminVideo(videoId: number) {
     if (video.isProcessing) return { error: "Wait for this video to finish processing before deleting it" }
 
     try {
-        await db.videoVersion.deleteMany({ where: { videoId } })
-        await db.video.delete({ where: { id: videoId } })
+        await db.video.update({
+            where: { id: videoId },
+            data: { trashedAt: new Date() },
+        })
     } catch (error) {
         if (isPrismaError(error, "P2025")) return { error: "Video not found" }
         throw error
     }
-    await removeStoredVideo(video.path)
 
     revalidatePath(ROUTES.admin)
     revalidatePath(ROUTES.adminStatistics)
     revalidatePath(ROUTES.explore)
     revalidatePath(ROUTES.home)
     revalidatePath(ROUTES.folders)
+    revalidatePath(ROUTES.trash)
+    revalidatePath(ROUTES.video(video.publicId))
+    return { ok: true as const }
+}
+
+export async function restoreAdminVideo(videoId: number) {
+    const actor = await requireSuperAdmin()
+    if (!actor) return { error: "Only the super admin can restore videos" }
+
+    const video = await db.video.findUnique({ where: { id: videoId } })
+    if (!video) return { error: "Video not found" }
+    if (!video.trashedAt) return { error: "Video is not in trash" }
+
+    try {
+        await db.video.update({
+            where: { id: videoId },
+            data: { trashedAt: null },
+        })
+    } catch (error) {
+        if (isPrismaError(error, "P2025")) return { error: "Video not found" }
+        throw error
+    }
+
+    revalidatePath(ROUTES.admin)
+    revalidatePath(ROUTES.adminStatistics)
+    revalidatePath(ROUTES.explore)
+    revalidatePath(ROUTES.home)
+    revalidatePath(ROUTES.folders)
+    revalidatePath(ROUTES.trash)
+    revalidatePath(ROUTES.video(video.publicId))
+    return { ok: true as const }
+}
+
+export async function permanentlyDeleteAdminVideo(videoId: number) {
+    const actor = await requireSuperAdmin()
+    if (!actor) return { error: "Only the super admin can delete videos" }
+
+    const video = await db.video.findUnique({ where: { id: videoId } })
+    if (!video) return { error: "Video not found" }
+    if (!video.trashedAt) return { error: "Move this video to trash before deleting it permanently" }
+    if (video.isProcessing) return { error: "Wait for this video to finish processing before deleting it" }
+
+    const removed = await purgeVideoPermanently(video)
+    if (!removed) return { error: "Video not found" }
+
+    revalidatePath(ROUTES.admin)
+    revalidatePath(ROUTES.adminStatistics)
+    revalidatePath(ROUTES.explore)
+    revalidatePath(ROUTES.home)
+    revalidatePath(ROUTES.folders)
+    revalidatePath(ROUTES.trash)
     revalidatePath(ROUTES.video(video.publicId))
     return { ok: true as const }
 }

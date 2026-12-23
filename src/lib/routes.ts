@@ -1,4 +1,4 @@
-export const ADMIN_TABS = ["videos", "folders", "users", "queue", "settings"] as const
+export const ADMIN_TABS = ["videos", "folders", "users", "queue", "trash", "settings"] as const
 export type AdminTab = (typeof ADMIN_TABS)[number]
 
 export function isAdminTab(value: string): value is AdminTab {
@@ -16,6 +16,7 @@ export const ROUTES = {
     explore: "/explore",
     upload: "/upload",
     folders: "/folders",
+    trash: "/trash",
     workspace: "/workspace",
     settings: "/settings",
     apiKeys: "/api-keys",

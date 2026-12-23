@@ -318,7 +318,7 @@ describe("video and folder management", () => {
         expect(await db.video.findUniqueOrThrow({ where: { id: v.id }, include: { allowedUsers: true } })).toMatchObject({ visibility: VideoVisibility.PUBLIC, allowedUsers: [] })
     })
 
-    it("lets only the super admin delete videos, and removes their files", async () => {
+    it("lets only the super admin trash, restore, and permanently delete videos", async () => {
         const { superAdmin, admin: staffAdmin, user } = await staff()
         const key = `${user.workspaceId}/gone`
         const v = await video(user, key)
@@ -330,6 +330,14 @@ describe("video and folder management", () => {
         signIn(superAdmin)
         expect(await admin.deleteAdminVideo(9999)).toEqual({ error: "Video not found" })
         expect(await admin.deleteAdminVideo(v.id)).toEqual({ ok: true })
+        expect((await db.video.findUniqueOrThrow({ where: { id: v.id } })).trashedAt).not.toBeNull()
+        expect(existsSync(join(testDb.root, "data/vod", key))).toBe(true)
+
+        expect(await admin.restoreAdminVideo(v.id)).toEqual({ ok: true })
+        expect((await db.video.findUniqueOrThrow({ where: { id: v.id } })).trashedAt).toBeNull()
+
+        expect(await admin.deleteAdminVideo(v.id)).toEqual({ ok: true })
+        expect(await admin.permanentlyDeleteAdminVideo(v.id)).toEqual({ ok: true })
         expect(await db.video.count()).toBe(0)
         expect(existsSync(join(testDb.root, "data/vod", key))).toBe(false)
         expect(existsSync(join(testDb.root, "data/json", `${key}.json`))).toBe(false)

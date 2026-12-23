@@ -146,9 +146,9 @@ export function VideoManage({
             <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Delete this video?</DialogTitle>
+                        <DialogTitle>Move to trash?</DialogTitle>
                         <DialogDescription>
-                            This removes {title} and its files for everyone. This can&apos;t be undone.
+                            {title} will be hidden from everyone and permanently deleted after 30 days. It still counts toward storage while in trash.
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter>

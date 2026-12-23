@@ -12,7 +12,9 @@ import { revalidatePath } from "next/cache";
 import path, { join } from "path";
 import { initializeMinio } from "@/lib/thumbnail-storage";
 import { getActor } from "@/lib/access";
-import { removeStoredVideo } from "@/lib/folder-release";
+import { purgeExpiredTrashedVideos, purgeVideoPermanently } from "@/lib/trash";
+import { videoStorageMap } from "@/lib/storage-usage";
+import { workspaceRoleHas } from "@/lib/workspace-roles";
 import {
     canCreateInWorkspace,
     canManageItem,
@@ -36,6 +38,7 @@ function failure(error: string) {
 function revalidateVideoLists() {
     revalidatePath(ROUTES.explore)
     revalidatePath(ROUTES.home)
+    revalidatePath(ROUTES.trash)
 }
 
 const UNKNOWN_ALLOWED_USER = "One of those users no longer exists"
@@ -209,19 +212,123 @@ export async function deleteVideo(videoId: number) {
     if (video.isProcessing) {
         return failure('Wait for this video to finish processing before deleting it')
     }
+    if (video.trashedAt) {
+        return { message: 'Already in trash' }
+    }
 
     try {
-        await db.videoVersion.deleteMany({ where: { videoId } })
-        await db.video.delete({ where: { id: videoId } })
+        await db.video.update({
+            where: { id: videoId },
+            data: { trashedAt: new Date() },
+        })
     } catch (error) {
         if (isPrismaError(error, "P2025")) return failure("Video not found")
         throw error
     }
-    await removeStoredVideo(video.path)
 
     revalidateVideoLists()
     revalidatePath(ROUTES.video(video.publicId))
-    return { message: 'Video deleted' }
+    return { message: 'Moved to trash' }
+}
+
+export async function restoreVideo(videoId: number) {
+    const actor = await getActor()
+    const video = await db.video.findUnique({ where: { id: videoId } })
+    if (!video || !(await canManageItem(actor, video, Permission.VIDEO_DELETE))) {
+        return failure('Permission denied')
+    }
+    if (!video.trashedAt) {
+        return failure('Video is not in trash')
+    }
+
+    try {
+        await db.video.update({
+            where: { id: videoId },
+            data: { trashedAt: null },
+        })
+    } catch (error) {
+        if (isPrismaError(error, "P2025")) return failure("Video not found")
+        throw error
+    }
+
+    revalidateVideoLists()
+    revalidatePath(ROUTES.video(video.publicId))
+    return { message: 'Video restored' }
+}
+
+export async function permanentlyDeleteVideo(videoId: number) {
+    const actor = await getActor()
+    const video = await db.video.findUnique({ where: { id: videoId } })
+    if (!video || !(await canManageItem(actor, video, Permission.VIDEO_DELETE))) {
+        return failure('Permission denied')
+    }
+    if (!video.trashedAt) {
+        return failure('Move this video to trash before deleting it permanently')
+    }
+    if (video.isProcessing) {
+        return failure('Wait for this video to finish processing before deleting it')
+    }
+
+    const removed = await purgeVideoPermanently(video)
+    if (!removed) return failure('Video not found')
+
+    revalidateVideoLists()
+    revalidatePath(ROUTES.video(video.publicId))
+    return { message: 'Video permanently deleted' }
+}
+
+export type TrashedVideoItem = {
+    id: number
+    publicId: string
+    title: string
+    filename: string
+    folderName: string | null
+    ownerName: string | null
+    trashedAt: string
+    storageBytes: number
+}
+
+export async function fetchTrashedVideos(): Promise<{ workspaceName: string; videos: TrashedVideoItem[] } | null> {
+    const actor = await getActor()
+    const context = await getWorkspaceContext(actor)
+    if (!context || !actor.id) return null
+
+    await purgeExpiredTrashedVideos()
+
+    const canManageAll = workspaceRoleHas(context.current.role, "CONTENT_MANAGE_ANY")
+    const canManageOwn = workspaceRoleHas(context.current.role, "CONTENT_CREATE")
+    if (!canManageAll && !canManageOwn) {
+        return { workspaceName: context.current.name, videos: [] }
+    }
+
+    const videos = await db.video.findMany({
+        where: {
+            workspaceId: context.current.id,
+            trashedAt: { not: null },
+            ...(canManageAll ? {} : { ownerId: actor.id }),
+        },
+        include: {
+            folder: { select: { name: true } },
+            owner: { select: { name: true, email: true } },
+        },
+        orderBy: { trashedAt: "desc" },
+    })
+
+    const storage = await videoStorageMap(videos.map((video) => ({ id: video.id, path: video.path })))
+
+    return {
+        workspaceName: context.current.name,
+        videos: videos.map((video) => ({
+            id: video.id,
+            publicId: video.publicId,
+            title: video.title,
+            filename: video.filename,
+            folderName: video.folder?.name ?? null,
+            ownerName: video.owner?.name || video.owner?.email || null,
+            trashedAt: video.trashedAt!.toISOString(),
+            storageBytes: storage.get(video.id) ?? 0,
+        })),
+    }
 }
 
 export async function updateVideoPermissions(videoId: number, visibility: VideoVisibility, allowedUsers?: string[]) {
