@@ -80,7 +80,7 @@ export function SiteSettingsForm({
                     ? "What new and existing accounts must confirm by email."
                     : "What new and existing accounts must confirm by email. SMTP is off, so these can't send anything until it's on."}
             >
-            <div className="max-w-2xl space-y-6">
+            <div className="space-y-6">
             <div className="flex items-start justify-between gap-6">
                 <div className="space-y-1">
                     <Label htmlFor="require-verification">Require email verification</Label>
@@ -129,7 +129,7 @@ export function SiteSettingsForm({
             </SettingsSection>
 
             <SettingsSection title="Playback" description="Who can play public links, and what Explore shows under the pointer.">
-            <div className="max-w-2xl space-y-6">
+            <div className="space-y-6">
             <div className="flex items-start justify-between gap-6">
                 <div className="space-y-1">
                     <Label htmlFor="require-api-key">Require an API key for public videos</Label>
@@ -175,7 +175,7 @@ export function SiteSettingsForm({
                 description={`How many videos each worker processes at once, from 1 to ${WORKER_CONCURRENCY_MAX}. Changes apply live, without restarting containers.`}
             >
             <div className="space-y-4">
-                <div className="grid max-w-2xl grid-cols-1 gap-6 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
                     <div className="space-y-2">
                         <div className="flex items-center justify-between gap-2">
                             <Label htmlFor="encode-workers">Encoder workers</Label>
