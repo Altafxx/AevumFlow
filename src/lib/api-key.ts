@@ -68,6 +68,15 @@ function toRecord(row: {
 function usableKeyWhere(userId: string, now = new Date()) {
     return {
         userId,
+        workspaceId: null,
+        revokedAt: null,
+        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+    }
+}
+
+function usableWorkspaceKeyWhere(workspaceId: string, now = new Date()) {
+    return {
+        workspaceId,
         revokedAt: null,
         OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
     }
@@ -75,7 +84,16 @@ function usableKeyWhere(userId: string, now = new Date()) {
 
 export async function listApiKeysForUser(userId: string) {
     const rows = await db.apiKey.findMany({
-        where: { userId, revokedAt: null },
+        where: { userId, workspaceId: null, revokedAt: null },
+        orderBy: { createdAt: "desc" },
+        select: keyFields,
+    })
+    return rows.map(toRecord)
+}
+
+export async function listApiKeysForWorkspace(workspaceId: string) {
+    const rows = await db.apiKey.findMany({
+        where: { workspaceId, revokedAt: null },
         orderBy: { createdAt: "desc" },
         select: keyFields,
     })
@@ -124,7 +142,7 @@ export async function createApiKeyForUser(userId: string, rawName: string, input
 
 export async function revokeApiKeyForUser(userId: string, id: string) {
     const result = await db.apiKey.updateMany({
-        where: { id, userId, revokedAt: null },
+        where: { id, userId, workspaceId: null, revokedAt: null },
         data: { revokedAt: new Date() },
     })
     if (result.count === 0) return { error: "API key not found" as const }
@@ -135,7 +153,7 @@ export async function updateApiKeyForUser(userId: string, id: string, rawName: s
     const parsed = readApiKeyWrite(rawName, input)
     if ("error" in parsed) return parsed
     const result = await db.apiKey.updateMany({
-        where: { id, userId, revokedAt: null },
+        where: { id, userId, workspaceId: null, revokedAt: null },
         data: { name: parsed.name, expiresAt: parsed.expiresAt },
     })
     if (result.count === 0) return { error: "API key not found" as const }
@@ -145,12 +163,84 @@ export async function updateApiKeyForUser(userId: string, id: string, rawName: s
     }
 }
 
-export async function viewerForApiKey(secret: string) {
+export async function createApiKeyForWorkspace(
+    workspaceId: string,
+    creatorUserId: string,
+    rawName: string,
+    input?: ApiKeyExpiryInput | boolean,
+) {
+    const parsed = readApiKeyWrite(rawName, input)
+    if ("error" in parsed) return parsed
+    const name = parsed.name
+    const expiresAt = parsed.expiresAt
+    const secret = generateApiKey()
+    const active = await db.apiKey.count({ where: usableWorkspaceKeyWhere(workspaceId) })
+    if (active >= MAX_ACTIVE_KEYS) {
+        return { error: `A workspace can have up to ${MAX_ACTIVE_KEYS} active API keys` as const }
+    }
+
+    try {
+        const row = await db.$transaction(async (tx) => {
+            const current = await tx.apiKey.count({ where: usableWorkspaceKeyWhere(workspaceId) })
+            if (current >= MAX_ACTIVE_KEYS) {
+                throw new Error("LIMIT")
+            }
+            return tx.apiKey.create({
+                data: {
+                    userId: creatorUserId,
+                    workspaceId,
+                    name,
+                    prefix: secret.slice(0, 11),
+                    keyHash: hashApiKey(secret),
+                    expiresAt,
+                },
+                select: keyFields,
+            })
+        })
+        return { secret, apiKey: toRecord(row) }
+    } catch (error) {
+        if (error instanceof Error && error.message.includes("LIMIT")) {
+            return { error: `A workspace can have up to ${MAX_ACTIVE_KEYS} active API keys` as const }
+        }
+        console.error("Could not create workspace API key", error)
+        return { error: "Could not create the API key" as const }
+    }
+}
+
+export async function revokeApiKeyForWorkspace(workspaceId: string, id: string) {
+    const result = await db.apiKey.updateMany({
+        where: { id, workspaceId, revokedAt: null },
+        data: { revokedAt: new Date() },
+    })
+    if (result.count === 0) return { error: "API key not found" as const }
+    return { message: "API key revoked" as const }
+}
+
+export async function updateApiKeyForWorkspace(workspaceId: string, id: string, rawName: string, input: ApiKeyExpiryInput) {
+    const parsed = readApiKeyWrite(rawName, input)
+    if ("error" in parsed) return parsed
+    const result = await db.apiKey.updateMany({
+        where: { id, workspaceId, revokedAt: null },
+        data: { name: parsed.name, expiresAt: parsed.expiresAt },
+    })
+    if (result.count === 0) return { error: "API key not found" as const }
+    return {
+        name: parsed.name,
+        expiresAt: parsed.expiresAt ? parsed.expiresAt.toISOString() : null,
+    }
+}
+
+export type ApiKeyViewer =
+    | { kind: "user"; userId: string; role: string; apiKeyId: string }
+    | { kind: "workspace"; workspaceId: string; apiKeyId: string }
+
+export async function viewerForApiKey(secret: string): Promise<ApiKeyViewer | null> {
     if (!isApiKeyShape(secret)) return null
     const row = await db.apiKey.findUnique({
         where: { keyHash: hashApiKey(secret) },
         select: {
             id: true,
+            workspaceId: true,
             revokedAt: true,
             expiresAt: true,
             lastUsedAt: true,
@@ -171,5 +261,9 @@ export async function viewerForApiKey(secret: string) {
         }
     }
 
-    return { userId: row.user.id, role: row.user.role, apiKeyId: row.id }
+    if (row.workspaceId) {
+        return { kind: "workspace", workspaceId: row.workspaceId, apiKeyId: row.id }
+    }
+
+    return { kind: "user", userId: row.user.id, role: row.user.role, apiKeyId: row.id }
 }

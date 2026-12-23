@@ -201,6 +201,7 @@ export async function fetchUsageStatistics(): Promise<{ stats: UsageStatistics; 
                 expiresAt: true,
                 revokedAt: true,
                 user: { select: { name: true, email: true } },
+                workspace: { select: { name: true } },
             },
         }),
     ])
@@ -278,7 +279,7 @@ export async function fetchUsageStatistics(): Promise<{ stats: UsageStatistics; 
                 lastUsedAt: key.lastUsedAt ? key.lastUsedAt.toISOString() : null,
                 expiresAt: key.expiresAt ? key.expiresAt.toISOString() : null,
                 revokedAt: key.revokedAt ? key.revokedAt.toISOString() : null,
-                ownerName: ownerLabel(key.user),
+                ownerName: key.workspace ? `${key.workspace.name} (Workspace)` : ownerLabel(key.user),
             }))
             .sort((a, b) => b.useCount - a.useCount),
     }
@@ -510,5 +511,6 @@ export async function disableApiKey(id: string) {
 
     revalidatePath(ROUTES.adminStatistics)
     revalidatePath(ROUTES.apiKeys)
+    revalidatePath(ROUTES.workspace)
     return { ok: true as const }
 }

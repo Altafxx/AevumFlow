@@ -24,10 +24,11 @@ export function videoFileKey(path: string) {
     return match?.[1] ?? ""
 }
 
-export function createPlaybackToken(userId: string | null, path: string) {
+export function createPlaybackToken(userId: string | null, path: string, workspaceId: string | null = null) {
     const fileKey = videoFileKey(path)
     const body = encode(Buffer.from(JSON.stringify({
         u: userId,
+        ...(workspaceId ? { w: workspaceId } : {}),
         f: fileKey,
         e: Math.floor(Date.now() / 1000) + TTL_SECONDS,
     })))
@@ -55,11 +56,12 @@ export function verifyPlaybackToken(token: string) {
     if (actualBuf.length !== expectedBuf.length || !timingSafeEqual(actualBuf, expectedBuf)) return null
 
     try {
-        const parsed = JSON.parse(decode(body).toString()) as { u?: unknown; f?: unknown; e?: unknown }
+        const parsed = JSON.parse(decode(body).toString()) as { u?: unknown; w?: unknown; f?: unknown; e?: unknown }
         if ((typeof parsed.u !== "string" && parsed.u !== null) || typeof parsed.f !== "string" || typeof parsed.e !== "number") return null
+        if (parsed.w !== undefined && typeof parsed.w !== "string" && parsed.w !== null) return null
         if (parsed.e < Math.floor(Date.now() / 1000)) return null
         if (!parsed.f) return null
-        return { userId: parsed.u, fileKey: parsed.f }
+        return { userId: parsed.u, workspaceId: typeof parsed.w === "string" ? parsed.w : null, fileKey: parsed.f }
     } catch {
         return null
     }

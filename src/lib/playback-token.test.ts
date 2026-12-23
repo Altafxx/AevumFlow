@@ -22,7 +22,7 @@ describe("playback tokens", () => {
     it("round-trips the user and file key", () => {
         const token = createPlaybackToken("user-1", PATH)
         expect(token.startsWith("afp.")).toBe(true)
-        expect(verifyPlaybackToken(token)).toEqual({ userId: "user-1", fileKey: "ws-1/folder-1/vid-1" })
+        expect(verifyPlaybackToken(token)).toEqual({ userId: "user-1", workspaceId: null, fileKey: "ws-1/folder-1/vid-1" })
     })
 
     it("rejects tampered bodies and signatures", () => {

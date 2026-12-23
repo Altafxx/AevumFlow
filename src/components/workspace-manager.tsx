@@ -23,6 +23,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { WORKSPACE_CHANGED_EVENT } from "@/components/workspace-switcher"
+import { WorkspaceApiKeysSection } from "@/components/workspace-api-keys-section"
 import { formatWorkspaceRole, WorkspaceRole } from "@/lib/workspace-roles"
 
 type Settings = NonNullable<Awaited<ReturnType<typeof fetchWorkspaceSettings>>>
@@ -396,6 +397,13 @@ export function WorkspaceManager({ initial }: { initial: Settings }) {
                         {leaving ? "Leaving…" : "Leave workspace"}
                     </Button>
                 </SettingsSection>
+            )}
+
+            {initial.canManageApiKeys && (
+                <WorkspaceApiKeysSection
+                    workspaceName={workspace.name}
+                    initialKeys={initial.apiKeys}
+                />
             )}
 
             {initial.canDelete && (

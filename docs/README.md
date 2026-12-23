@@ -105,7 +105,7 @@ Renaming a folder is done in Admin, and only the super admin can do it.
 
 ## API keys
 
-Any signed-in account, including a guest, can open **API keys** from the account menu. A key plays videos that your account is allowed to watch, including public videos when a key is required. Put it on the playback URL:
+Any signed-in account, including a guest, can open **API keys** from the account menu. A personal key plays videos that your account is allowed to watch, including public videos when a key is required. Workspace Owners and Admins can also create **Workspace API keys** in **Workspace settings** (`/workspace`) — up to 10 active keys per workspace — which play Public, Workspace, and Workspace-wide Folder videos in that workspace (never Private videos, restricted folders, trashed videos, or other workspaces). Put a key on the playback URL:
 
 ```text
 http://localhost:3000/video/<workspace-id>/<video-id>.json/master.m3u8?key=<your-key>

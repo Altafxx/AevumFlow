@@ -8,6 +8,7 @@ import { getSiteSettings } from "@/lib/site-settings"
 import { viewerIp } from "@/lib/viewer-ip"
 import { canWatchVideo, watchRole } from "@/lib/watch-access"
 import { VideoVisibility } from "@/lib/video-visibility"
+import { FolderVisibility } from "@/generated/prisma/client"
 
 type Viewer = {
     userId: string | null
@@ -17,8 +18,9 @@ type Viewer = {
 type ResolvedViewer =
     | { error: NextResponse }
     | { via: "api-key"; viewer: Viewer; apiKeyId: string }
+    | { via: "workspace-api-key"; workspaceId: string; apiKeyId: string }
     | { via: "session"; viewer: Viewer }
-    | { via: "playback"; viewer: Viewer; fileKey: string }
+    | { via: "playback"; viewer: Viewer; workspaceId: string | null; fileKey: string }
 
 function readApiKey(request: NextRequest) {
     const header = request.headers.get("x-api-key")?.trim()
@@ -54,6 +56,7 @@ async function resolveViewer(request: NextRequest): Promise<ResolvedViewer> {
             return {
                 via: "playback",
                 fileKey: playback.fileKey,
+                workspaceId: playback.workspaceId,
                 viewer: { userId: playback.userId, role: null },
             }
         }
@@ -62,7 +65,10 @@ async function resolveViewer(request: NextRequest): Promise<ResolvedViewer> {
         if (!viewer) {
             return { error: NextResponse.json({ error: "Invalid API key" }, { status: 401 }) }
         }
-        return { via: "api-key", apiKeyId: viewer.apiKeyId, viewer }
+        if (viewer.kind === "workspace") {
+            return { via: "workspace-api-key", apiKeyId: viewer.apiKeyId, workspaceId: viewer.workspaceId }
+        }
+        return { via: "api-key", apiKeyId: viewer.apiKeyId, viewer: { userId: viewer.userId, role: viewer.role } }
     }
 
     const token = await getToken({ req: request })
@@ -88,27 +94,31 @@ async function allow(
     resolved: Exclude<ResolvedViewer, { error: NextResponse }>,
 ) {
     const method = (request.headers.get("x-original-method") || request.method).toUpperCase()
+    const apiKeyId = resolved.via === "api-key" || resolved.via === "workspace-api-key" ? resolved.apiKeyId : null
+    const userId = resolved.via === "workspace-api-key" ? null : resolved.viewer.userId
     if (method === "GET" && isMasterPlaylist(originalUri)) {
         const ip = viewerIp(request.headers)
         try {
             await recordPlayback({
                 videoId: video.id,
                 viewerKey: playbackViewerKey({
-                    apiKeyId: resolved.via === "api-key" ? resolved.apiKeyId : null,
-                    userId: resolved.viewer.userId,
+                    apiKeyId,
+                    userId,
                     ip,
                 }),
-                apiKeyId: resolved.via === "api-key" ? resolved.apiKeyId : null,
+                apiKeyId,
             })
         } catch (error) {
             console.error("Could not record playback", error)
         }
     }
     const playbackToken =
-        resolved.via === "api-key"
-        && resolved.viewer.userId
-        && originalUri.toLowerCase().endsWith(".m3u8")
-            ? createPlaybackToken(resolved.viewer.userId, video.path)
+        originalUri.toLowerCase().endsWith(".m3u8")
+            ? resolved.via === "api-key" && resolved.viewer.userId
+                ? createPlaybackToken(resolved.viewer.userId, video.path)
+                : resolved.via === "workspace-api-key"
+                    ? createPlaybackToken(null, video.path, resolved.workspaceId)
+                    : undefined
             : undefined
     return granted(playbackToken)
 }
@@ -144,6 +154,25 @@ function hasDotSegment(path: string) {
     return path.split(/[/\\]/).some((segment) => segment === "." || segment === "..")
 }
 
+function canWorkspaceKeyWatchVideo(
+    workspaceId: string,
+    video: {
+        workspaceId: string
+        visibility: VideoVisibility
+        trashedAt: Date | null
+        folder: { visibility: FolderVisibility } | null
+    },
+) {
+    if (video.trashedAt) return false
+    if (video.workspaceId !== workspaceId) return false
+    if (video.visibility === VideoVisibility.PUBLIC) return true
+    if (video.visibility === VideoVisibility.WORKSPACE) return true
+    if (video.visibility === VideoVisibility.FOLDER && video.folder?.visibility === FolderVisibility.WORKSPACE) {
+        return true
+    }
+    return false
+}
+
 export async function GET(request: NextRequest) {
     try {
         const path = requestedPath(request)
@@ -153,7 +182,6 @@ export async function GET(request: NextRequest) {
 
         const resolved = await resolveViewer(request)
         if ("error" in resolved) return resolved.error
-        const viewer = resolved.viewer
 
         const video = await db.video.findFirst({
             where: {
@@ -167,6 +195,8 @@ export async function GET(request: NextRequest) {
                 allowedUsers: { select: { userId: true } },
                 workspaceId: true,
                 folderID: true,
+                trashedAt: true,
+                folder: { select: { visibility: true } },
             },
         })
 
@@ -179,6 +209,15 @@ export async function GET(request: NextRequest) {
             return NextResponse.json({ error: "Access denied" }, { status: 403 })
         }
 
+        if (resolved.via === "workspace-api-key" || (resolved.via === "playback" && resolved.workspaceId)) {
+            const keyWorkspaceId = resolved.via === "workspace-api-key" ? resolved.workspaceId : resolved.workspaceId!
+            if (!canWorkspaceKeyWatchVideo(keyWorkspaceId, video)) {
+                return NextResponse.json({ error: "Access denied" }, { status: 403 })
+            }
+            return allow(request, path, video, resolved)
+        }
+
+        const viewer = resolved.viewer
         const viewerRole = watchRole(viewer.role)
         const [workspaceMember, folderMember] = viewer.userId
             ? await Promise.all([

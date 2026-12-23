@@ -26,6 +26,7 @@ import {
 } from "@/lib/workspace-roles"
 import { Permission } from "@/lib/permission-map"
 import { isPrismaError } from "@/lib/prisma-errors"
+import { listApiKeysForWorkspace } from "@/lib/api-key"
 
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000
 const NAME_MAX = 80
@@ -97,7 +98,9 @@ export async function fetchWorkspaceSettings() {
     const { actor, workspace } = current
     const role = workspace.role
 
-    const [members, invites] = await Promise.all([
+    const canManageApiKeys = role === WorkspaceRole.OWNER || role === WorkspaceRole.ADMIN
+
+    const [members, invites, apiKeys] = await Promise.all([
         db.workspaceMember.findMany({
             where: { workspaceId: workspace.id },
             orderBy: { createdAt: "asc" },
@@ -110,12 +113,15 @@ export async function fetchWorkspaceSettings() {
                 select: { id: true, email: true, role: true, expiresAt: true, createdAt: true },
             })
             : Promise.resolve([]),
+        canManageApiKeys ? listApiKeysForWorkspace(workspace.id) : Promise.resolve([]),
     ])
 
     return {
         workspace: { id: workspace.id, name: workspace.name, role, isOwner: workspace.ownerId === actor.id },
         canRename: workspaceRoleHas(role, "WORKSPACE_RENAME"),
         canInvite: workspaceRoleHas(role, "INVITE_MANAGE"),
+        canManageApiKeys,
+        apiKeys,
         canDelete: workspaceRoleHas(role, "WORKSPACE_DELETE") && workspace.ownerId === actor.id,
         assignableRoles: assignableWorkspaceRoles(role),
         emailAvailable: workspaceRoleHas(role, "INVITE_MANAGE") ? await mailDeliveryAvailable() : false,

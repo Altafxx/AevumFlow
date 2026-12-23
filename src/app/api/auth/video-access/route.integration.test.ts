@@ -18,12 +18,13 @@ let db: typeof import("@/lib/db-client").db
 let GET: typeof import("./route").GET
 let HEAD: typeof import("./route").HEAD
 let createApiKeyForUser: typeof import("@/lib/api-key").createApiKeyForUser
+let createApiKeyForWorkspace: typeof import("@/lib/api-key").createApiKeyForWorkspace
 
 beforeAll(async () => {
     testDb = createTestDatabase()
     ;({ db } = await import("@/lib/db-client"))
     ;({ GET, HEAD } = await import("./route"))
-    ;({ createApiKeyForUser } = await import("@/lib/api-key"))
+    ;({ createApiKeyForUser, createApiKeyForWorkspace } = await import("@/lib/api-key"))
 })
 
 afterAll(async () => {
@@ -227,6 +228,103 @@ describe("GET/HEAD /api/auth/video-access", () => {
             data: { expiresAt: new Date(Date.now() - 1000) },
         })
         expect((await GET(makeRequest(privateVideo.path, { "x-api-key": created.secret }))).status).toBe(401)
+    })
+
+    it("workspace API keys play Public, Workspace, and Workspace-wide Folder videos in their workspace only", async () => {
+        const { owner, workspace, publicVideo, privateVideo } = await seedFixture()
+        const workspaceVideo = await db.video.create({
+            data: {
+                title: "WS Vid",
+                filename: "ws.mp4",
+                path: `/video/${workspace.id}/ws-uuid-1.json/master.m3u8`,
+                visibility: "WORKSPACE",
+                workspaceId: workspace.id,
+                ownerId: owner.id,
+                isProcessing: false,
+                isReady: true,
+            },
+        })
+        const wsFolder = await db.folder.create({
+            data: {
+                name: "Shared",
+                path: `/${workspace.id}/shared-folder`,
+                workspaceId: workspace.id,
+                ownerId: owner.id,
+                visibility: "WORKSPACE",
+            },
+        })
+        const inviteFolder = await db.folder.create({
+            data: {
+                name: "Invited",
+                path: `/${workspace.id}/invite-folder`,
+                workspaceId: workspace.id,
+                ownerId: owner.id,
+                visibility: "INVITATION",
+            },
+        })
+        const wsFolderVideo = await db.video.create({
+            data: {
+                title: "WS Folder Vid",
+                filename: "wsf.mp4",
+                path: `/video/${workspace.id}/wsf-uuid-1.json/master.m3u8`,
+                visibility: "FOLDER",
+                workspaceId: workspace.id,
+                folderID: wsFolder.id,
+                ownerId: owner.id,
+                isProcessing: false,
+                isReady: true,
+            },
+        })
+        const inviteFolderVideo = await db.video.create({
+            data: {
+                title: "Invite Folder Vid",
+                filename: "invf.mp4",
+                path: `/video/${workspace.id}/invf-uuid-1.json/master.m3u8`,
+                visibility: "FOLDER",
+                workspaceId: workspace.id,
+                folderID: inviteFolder.id,
+                ownerId: owner.id,
+                isProcessing: false,
+                isReady: true,
+            },
+        })
+        const otherWs = await db.workspace.create({
+            data: { name: "Other WS", ownerId: owner.id },
+        })
+        const otherWsPublicVideo = await db.video.create({
+            data: {
+                title: "Other Public",
+                filename: "op.mp4",
+                path: `/video/${otherWs.id}/other-pub-1.json/master.m3u8`,
+                visibility: "PUBLIC",
+                workspaceId: otherWs.id,
+                ownerId: owner.id,
+                isProcessing: false,
+                isReady: true,
+            },
+        })
+
+        const created = await createApiKeyForWorkspace(workspace.id, owner.id, "Team key")
+        expect("secret" in created).toBe(true)
+        if (!("secret" in created)) return
+
+        // Allowed: Public, Workspace, and Workspace-wide Folder videos in this workspace
+        expect((await GET(makeRequest(publicVideo.path, { "x-api-key": created.secret }))).status).toBe(200)
+        const wsRes = await GET(makeRequest(workspaceVideo.path, { "x-api-key": created.secret }))
+        expect(wsRes.status).toBe(200)
+        const minted = wsRes.headers.get("x-playback-token")
+        expect(minted?.startsWith("afp.")).toBe(true)
+        const seg = workspaceVideo.path.replace("master.m3u8", "seg-1-v1-a1.ts")
+        expect((await GET(makeRequest(`${seg}?key=${encodeURIComponent(minted!)}`))).status).toBe(200)
+        expect((await GET(makeRequest(wsFolderVideo.path, { "x-api-key": created.secret }))).status).toBe(200)
+
+        // Denied: Private, Invitation folder, other workspace, and trashed videos
+        expect((await GET(makeRequest(privateVideo.path, { "x-api-key": created.secret }))).status).toBe(403)
+        expect((await GET(makeRequest(inviteFolderVideo.path, { "x-api-key": created.secret }))).status).toBe(403)
+        expect((await GET(makeRequest(otherWsPublicVideo.path, { "x-api-key": created.secret }))).status).toBe(403)
+
+        await db.video.update({ where: { id: workspaceVideo.id }, data: { trashedAt: new Date() } })
+        expect((await GET(makeRequest(workspaceVideo.path, { "x-api-key": created.secret }))).status).toBe(403)
     })
 
     it("rejects dot segments so the checked video is the one nginx serves", async () => {

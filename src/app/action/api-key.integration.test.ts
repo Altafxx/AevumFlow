@@ -4,10 +4,14 @@ import { clearTables, createTestDatabase } from "@/test-utils/test-db"
 
 const state = vi.hoisted(() => ({
     session: null as { user: { id: string; email: string; name?: string } } | null,
+    workspaceCookie: undefined as string | undefined,
 }))
 
 vi.mock("next-auth", () => ({
     getServerSession: vi.fn(async () => state.session),
+}))
+vi.mock("next/headers", () => ({
+    cookies: vi.fn(async () => ({ get: () => (state.workspaceCookie ? { value: state.workspaceCookie } : undefined) })),
 }))
 vi.mock("@/lib/auth-options", () => ({ authOptions: {} }))
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
@@ -123,7 +127,7 @@ describe("API key server actions", () => {
         if (!("secret" in res)) return
 
         const activeViewer = await viewerForApiKey(res.secret)
-        expect(activeViewer).toEqual({ userId: user.id, role: Role.USER, apiKeyId: res.apiKey.id })
+        expect(activeViewer).toEqual({ kind: "user", userId: user.id, role: Role.USER, apiKeyId: res.apiKey.id })
 
         // Expire it
         await db.apiKey.update({
@@ -159,5 +163,47 @@ describe("API key server actions", () => {
         signIn(owner)
         const updated = await actions.updateApiKey(created.apiKey.id, "New name", { disableExpiry: true })
         expect(updated).toEqual({ name: "New name", expiresAt: null })
+    })
+
+    it("workspace API keys are isolated from personal keys and resolve as workspace viewers", async () => {
+        const owner = await seedUser("ws-owner@test.local")
+        const workspace = await db.workspace.create({
+            data: {
+                name: "Shared Workspace",
+                ownerId: owner.id,
+                members: { create: { userId: owner.id, role: "OWNER" } },
+            },
+        })
+        signIn(owner)
+
+        const personal = await actions.createApiKey("Personal key")
+        expect("secret" in personal).toBe(true)
+        const wsKey = await actions.createWorkspaceApiKey("Team key")
+        expect("secret" in wsKey).toBe(true)
+        if (!("secret" in wsKey)) return
+
+        const personalList = await actions.fetchApiKeys()
+        expect("keys" in personalList && personalList.keys?.map((k) => k.name)).toEqual(["Personal key"])
+
+        const wsList = await actions.fetchWorkspaceApiKeys()
+        expect("keys" in wsList && wsList.keys?.map((k) => k.name)).toEqual(["Team key"])
+
+        expect(await viewerForApiKey(wsKey.secret)).toEqual({
+            kind: "workspace",
+            workspaceId: workspace.id,
+            apiKeyId: wsKey.apiKey.id,
+        })
+
+        // Member cannot manage workspace API keys
+        const member = await seedUser("ws-member@test.local")
+        await db.workspaceMember.create({
+            data: { workspaceId: workspace.id, userId: member.id, role: "MEMBER" },
+        })
+        signIn(member)
+        state.workspaceCookie = workspace.id
+        expect(await actions.createWorkspaceApiKey("Nope")).toEqual({
+            error: "Only workspace owners and admins can manage workspace API keys",
+        })
+        state.workspaceCookie = undefined
     })
 })

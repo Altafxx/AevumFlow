@@ -159,6 +159,7 @@ model Workspace {
   invites   WorkspaceInvite[]
   folders   Folder[]
   videos    Video[]
+  apiKeys   ApiKey[]
 
   @@index([ownerId])
 }
@@ -332,19 +333,22 @@ model AccountChangeChallenge {
 }
 
 model ApiKey {
-  id         String    @id @default(cuid())
-  userId     String
-  name       String
-  prefix     String
-  keyHash    String    @unique
-  useCount   Int       @default(0)
-  lastUsedAt DateTime?
-  expiresAt  DateTime?
-  revokedAt  DateTime?
-  createdAt  DateTime  @default(now())
-  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id          String     @id @default(cuid())
+  userId      String
+  workspaceId String?
+  name        String
+  prefix      String
+  keyHash     String     @unique
+  useCount    Int        @default(0)
+  lastUsedAt  DateTime?
+  expiresAt   DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime   @default(now())
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace   Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([workspaceId])
 }
 
 model PlaybackDedupe {

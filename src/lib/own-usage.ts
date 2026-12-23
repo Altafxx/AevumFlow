@@ -26,7 +26,7 @@ export async function fetchOwnUsageStatistics(): Promise<UsageStatistics | null>
             include: { workspace: { select: { name: true } } },
         }),
         db.apiKey.findMany({
-            where: { userId: actor.id },
+            where: { userId: actor.id, workspaceId: null },
             select: {
                 id: true,
                 name: true,
