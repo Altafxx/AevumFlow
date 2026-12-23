@@ -90,12 +90,13 @@ export default async function LandingPage() {
 
             <figure className="relative mt-14">
                 <div aria-hidden className="pointer-events-none absolute -inset-x-10 -bottom-20 -top-24 -z-10 sm:-inset-x-24">
+                    {/* Pre-blurred with faded edges: Safari clips large CSS blur filters to the element box. */}
                     <Image
-                        src="/landing/hero-still.jpg"
+                        src="/landing/hero-glow.webp"
                         alt=""
                         fill
-                        sizes="100vw"
-                        className="object-cover opacity-50 blur-[100px] saturate-[1.8] dark:opacity-60"
+                        unoptimized
+                        className="object-fill opacity-70 dark:opacity-90"
                     />
                 </div>
                 <div className="relative overflow-hidden rounded-2xl bg-[#1B1F3A] shadow-[0_40px_80px_-40px_rgba(27,31,58,0.65)]">
