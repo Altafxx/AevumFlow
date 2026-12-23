@@ -53,8 +53,45 @@ export async function enqueueVideoJobs(videoId: number) {
             select: { id: true },
         })
         if (valkey) {
-            await valkey.rpush(queueKey(type), String(job.id))
+            try {
+                await valkey.rpush(queueKey(type), String(job.id))
+            } catch (error) {
+                console.error(`[valkey] Failed to enqueue ${type} job ${job.id}; DB row saved for worker sync:`, error)
+            }
         }
+    }
+}
+
+/** Pushes any PENDING DB jobs that are missing from Valkey's queue/processing lists. */
+export async function syncPendingJobsToValkey(type: ProcessingJobType) {
+    const valkey = getValkeyClient()
+    if (!valkey) return 0
+
+    try {
+        const pending = await db.processingJob.findMany({
+            where: { type, status: ProcessingJobStatus.PENDING },
+            orderBy: { createdAt: "asc" },
+            select: { id: true },
+        })
+        if (pending.length === 0) return 0
+
+        const [queued, processing] = await Promise.all([
+            valkey.lrange(queueKey(type), 0, -1),
+            valkey.lrange(processingKey(type), 0, -1),
+        ])
+        const present = new Set([...queued, ...processing])
+        let added = 0
+        for (const item of pending) {
+            const id = String(item.id)
+            if (!present.has(id)) {
+                await valkey.rpush(queueKey(type), id)
+                added += 1
+            }
+        }
+        return added
+    } catch (error) {
+        console.error(`[valkey] Failed to sync pending ${type} jobs:`, error)
+        return 0
     }
 }
 
@@ -63,12 +100,16 @@ export async function resetStaleRunningJobs(type: ProcessingJobType) {
     let requeued = 0
 
     if (valkey) {
-        // Move any interrupted jobs from processing list back to the front of the queue.
-        for (;;) {
-            const moved = await valkey.lmove(processingKey(type), queueKey(type), "RIGHT", "LEFT")
-            if (!moved) break
-            await valkey.hdel(ACTIVE_STAGES_KEY, moved)
-            requeued += 1
+        try {
+            // Move any interrupted jobs from processing list back to the front of the queue.
+            for (;;) {
+                const moved = await valkey.lmove(processingKey(type), queueKey(type), "RIGHT", "LEFT")
+                if (!moved) break
+                await valkey.hdel(ACTIVE_STAGES_KEY, moved)
+                requeued += 1
+            }
+        } catch (error) {
+            console.error(`[valkey] Failed to requeue stale ${type} jobs:`, error)
         }
     }
 
@@ -78,20 +119,7 @@ export async function resetStaleRunningJobs(type: ProcessingJobType) {
     })
 
     if (valkey) {
-        // Ensure any PENDING DB jobs (e.g. from before Valkey was enabled) are in the Valkey queue.
-        const pending = await db.processingJob.findMany({
-            where: { type, status: ProcessingJobStatus.PENDING },
-            orderBy: { createdAt: "asc" },
-            select: { id: true },
-        })
-        if (pending.length > 0) {
-            const existing = new Set(await valkey.lrange(queueKey(type), 0, -1))
-            for (const item of pending) {
-                if (!existing.has(String(item.id))) {
-                    await valkey.rpush(queueKey(type), String(item.id))
-                }
-            }
-        }
+        await syncPendingJobsToValkey(type)
     }
 
     return Math.max(requeued, result.count)

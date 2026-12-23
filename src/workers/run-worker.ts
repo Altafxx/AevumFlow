@@ -11,6 +11,7 @@ import {
     queueBackendName,
     resetStaleRunningJobs,
     sourceFileForVideo,
+    syncPendingJobsToValkey,
     updateJobStage,
     type ClaimedJob,
 } from "@/lib/video-queue"
@@ -96,11 +97,17 @@ export async function startWorker(type: ProcessingJobType) {
 
     const pollMs = pollIntervalMs()
     const activeJobs = new Set<Promise<void>>()
+    let lastSyncAt = Date.now()
+    const SYNC_INTERVAL_MS = 30_000
     let lastConcurrency = await desiredConcurrency(type)
     console.log(`[${type}] Worker ready (backend=${queueBackendName()}, poll=${pollMs}ms, concurrency=${lastConcurrency})`)
 
     while (!stopping) {
         try {
+            if (Date.now() - lastSyncAt >= SYNC_INTERVAL_MS) {
+                lastSyncAt = Date.now()
+                await syncPendingJobsToValkey(type)
+            }
             const concurrency = await desiredConcurrency(type)
             if (concurrency !== lastConcurrency) {
                 console.log(`[${type}] Concurrency updated: ${lastConcurrency} -> ${concurrency}`)
