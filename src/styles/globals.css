@@ -67,7 +67,45 @@
   }
 }
 
+@keyframes landing-buffer {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes landing-playhead {
+  from {
+    left: 0%;
+  }
+  to {
+    left: 100%;
+  }
+}
+
 @layer utilities {
+  .landing-buffer {
+    transform-origin: left;
+    animation: landing-buffer 2.6s cubic-bezier(0.65, 0, 0.35, 1) 0.3s both;
+  }
+
+  .landing-playhead {
+    animation: landing-playhead 2.6s cubic-bezier(0.65, 0, 0.35, 1) 0.3s both;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .landing-buffer,
+    .landing-playhead {
+      animation: none;
+    }
+
+    .landing-playhead {
+      left: 100%;
+    }
+  }
+
   .bg-grid-small-white {
     background-size: 30px 30px;
     background-image: radial-gradient(

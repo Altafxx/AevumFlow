@@ -7,21 +7,23 @@ import "./docs.css"
 export default function Layout({ children }: { children: ReactNode }) {
     return (
         <RootProvider>
-            <DocsLayout
-                tree={docsSource.getPageTree()}
-                nav={{
-                    title: "AevumFlow Docs",
-                    url: "/docs",
-                }}
-                links={[
-                    {
-                        text: "Back to App",
-                        url: "/",
-                    },
-                ]}
-            >
-                {children}
-            </DocsLayout>
+            <div className="min-h-screen bg-fd-background text-fd-foreground">
+                <DocsLayout
+                    tree={docsSource.getPageTree()}
+                    nav={{
+                        title: "AevumFlow Docs",
+                        url: "/docs",
+                    }}
+                    links={[
+                        {
+                            text: "Back to App",
+                            url: "/",
+                        },
+                    ]}
+                >
+                    {children}
+                </DocsLayout>
+            </div>
         </RootProvider>
     )
 }

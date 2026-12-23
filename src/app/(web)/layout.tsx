@@ -37,6 +37,7 @@ export default async function WebLayout({
 
   return (
     <>
+      <div className="fixed inset-0 -z-10 h-full w-full bg-background bg-[linear-gradient(to_right,hsl(var(--muted))_1px,transparent_1px),linear-gradient(to_bottom,hsl(var(--muted))_1px,transparent_1px)] bg-size-[4rem_4rem]"></div>
       <Navbar />
       <div className="flex-1 container mx-auto px-4 sm:px-6 lg:px-8 relative">
         {children}
