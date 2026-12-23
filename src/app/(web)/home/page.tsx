@@ -30,7 +30,7 @@ export default async function HomePage() {
                         <Button asChild>
                             <Link href={ROUTES.upload} className="flex items-center gap-2">
                                 <Upload size={18} />
-                                Upload Video
+                                Upload video
                             </Link>
                         </Button>
                     )}

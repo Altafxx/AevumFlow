@@ -6,6 +6,9 @@ import Navbar from "@/components/v2/navbar";
 import Footer from "@/components/footer";
 import { hasSuperAdmin } from "@/lib/setup";
 import { redirect } from "next/navigation";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth-options";
+import { fetchWorkspaceNav } from "@/app/action/workspace";
 
 //eslint-disable-next-line @typescript-eslint/no-unused-vars
 const geistSans = Geist({
@@ -35,10 +38,13 @@ export default async function WebLayout({
     redirect(ROUTES.setup);
   }
 
+  const session = await getServerSession(authOptions).catch(() => null);
+  const initialNav = session?.user ? await fetchWorkspaceNav().catch(() => null) : null;
+
   return (
     <>
       <div className="fixed inset-0 -z-10 h-full w-full bg-background bg-[linear-gradient(to_right,hsl(var(--muted))_1px,transparent_1px),linear-gradient(to_bottom,hsl(var(--muted))_1px,transparent_1px)] bg-size-[4rem_4rem]"></div>
-      <Navbar />
+      <Navbar initialSignedIn={Boolean(session?.user)} initialNav={initialNav} />
       <div className="flex-1 container mx-auto px-4 sm:px-6 lg:px-8 relative">
         {children}
       </div>

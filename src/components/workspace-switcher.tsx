@@ -2,12 +2,13 @@
 import { ROUTES } from "@/lib/routes"
 
 import Link from "next/link"
-import { useEffect, useRef, useState } from "react"
+import { useState } from "react"
 import { Check, ChevronsUpDown, Loader2, Settings2 } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { switchWorkspace } from "@/app/action/workspace"
 import { formatWorkspaceRole, type WorkspaceRole } from "@/lib/workspace-roles"
+import { useMenu } from "@/hooks/use-menu"
 
 export const WORKSPACE_CHANGED_EVENT = "aevumflow:workspace-changed"
 
@@ -18,23 +19,12 @@ export type WorkspaceNavItem = {
 }
 
 export function WorkspaceSwitcher({ current, workspaces }: { current: WorkspaceNavItem; workspaces: WorkspaceNavItem[] }) {
-    const [isOpen, setIsOpen] = useState(false)
+    const { open, close, toggle, rootRef, menuRef, triggerRef, onMenuKeyDown, onRootBlur } = useMenu()
     const [pending, setPending] = useState<string | null>(null)
-    const menuRef = useRef<HTMLDivElement>(null)
-
-    useEffect(() => {
-        const handleClickOutside = (event: MouseEvent) => {
-            if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
-                setIsOpen(false)
-            }
-        }
-        document.addEventListener("mousedown", handleClickOutside)
-        return () => document.removeEventListener("mousedown", handleClickOutside)
-    }, [])
 
     const choose = async (workspaceId: string) => {
         if (workspaceId === current.id) {
-            setIsOpen(false)
+            close(true)
             return
         }
         setPending(workspaceId)
@@ -48,22 +38,26 @@ export function WorkspaceSwitcher({ current, workspaces }: { current: WorkspaceN
     }
 
     return (
-        <div className="relative" ref={menuRef}>
+        <div className="relative min-w-0" ref={rootRef} onBlur={onRootBlur}>
             <Button
                 variant="outline"
                 size="sm"
-                className="max-w-44 gap-2"
-                aria-haspopup="menu"
-                aria-expanded={isOpen}
+                className="w-full max-w-28 gap-2 sm:max-w-44"
                 aria-label={`Workspace: ${current.name}`}
-                onClick={() => setIsOpen(!isOpen)}
+                ref={triggerRef} aria-haspopup="menu" aria-expanded={open} onClick={toggle}
             >
                 <span className="truncate">{current.name}</span>
                 <ChevronsUpDown size={14} className="shrink-0 text-muted-foreground" />
             </Button>
 
-            {isOpen && (
-                <div role="menu" className="absolute right-0 mt-2 w-64 py-2 bg-background border rounded-md shadow-lg">
+            {open && (
+                <div
+                    ref={menuRef}
+                    role="menu"
+                    aria-label="Workspaces"
+                    onKeyDown={onMenuKeyDown}
+                    className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-2rem)] py-2 bg-background border rounded-md shadow-lg"
+                >
                     <div className="px-4 pb-2 text-xs font-medium text-muted-foreground">Workspaces</div>
                     {workspaces.map((workspace) => (
                         <button
@@ -79,7 +73,7 @@ export function WorkspaceSwitcher({ current, workspaces }: { current: WorkspaceN
                             {pending === workspace.id ? (
                                 <Loader2 size={14} className="animate-spin" />
                             ) : workspace.id === current.id ? (
-                                <Check size={14} />
+                                <Check size={14} aria-label="Current workspace" />
                             ) : (
                                 <span className="w-3.5" />
                             )}
@@ -87,8 +81,8 @@ export function WorkspaceSwitcher({ current, workspaces }: { current: WorkspaceN
                     ))}
                     <div className="mt-2 border-t pt-2">
                         <Button asChild variant="ghost" size="sm" className="w-full justify-start px-4">
-                            <Link href={ROUTES.workspace} onClick={() => setIsOpen(false)}>
-                                <Settings2 size={16} />
+                            <Link href={ROUTES.workspace} role="menuitem" onClick={() => close()}>
+                                <Settings2 size={16} aria-hidden />
                                 <span className="ml-2">Manage workspace</span>
                             </Link>
                         </Button>

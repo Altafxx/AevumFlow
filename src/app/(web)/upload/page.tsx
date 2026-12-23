@@ -209,7 +209,7 @@ export default function Upload() {
                     <div className="h-20 w-20 bg-primary/10 rounded-full flex items-center justify-center mx-auto">
                         <UploadIcon size={32} className="text-primary" />
                     </div>
-                    <h1 className="text-3xl font-bold">Upload Video</h1>
+                    <h1 className="text-3xl font-bold">Upload video</h1>
                     <p className="text-muted-foreground">
                         {access.workspaceName ? `Uploading to ${access.workspaceName}. ` : ""}Add details to help people discover your content.
                     </p>
@@ -478,7 +478,7 @@ export default function Upload() {
                                 ) : (
                                     <>
                                         <UploadIcon className="mr-2 h-4 w-4" />
-                                        Upload Video
+                                        Upload video
                                     </>
                                 )}
                             </Button>

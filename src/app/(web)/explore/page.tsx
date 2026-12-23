@@ -34,7 +34,7 @@ export default async function ExplorePage() {
             <Button asChild size="lg">
               <Link href={ROUTES.upload} className="flex items-center gap-2">
                 <Upload size={20} />
-                Upload Video
+                Upload video
               </Link>
             </Button>
           )}
