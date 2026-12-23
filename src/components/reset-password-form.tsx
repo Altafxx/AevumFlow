@@ -41,7 +41,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
                     Use at least 8 characters. This link works once.
                 </p>
             </div>
-            <form onSubmit={(event) => void submit(event)} className="space-y-4">
+            <form method="post" onSubmit={(event) => void submit(event)} className="space-y-4">
                 <Input
                     type="password"
                     placeholder="New password"

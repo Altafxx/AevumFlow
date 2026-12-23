@@ -91,7 +91,7 @@ export function RegisterForm({
                     <p className="mt-2 text-gray-600">Please sign up to continue</p>
                 </div>
 
-                <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+                <form method="post" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
                     <Input
                         type="text"
                         placeholder="Name"

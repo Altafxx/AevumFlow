@@ -279,7 +279,12 @@ describe("credentials sign-in", () => {
         await db.user.update({ where: { id: user.id }, data: { role: Role.ADMIN, name: "New" } })
         const jwt = authOptions.callbacks!.jwt! as unknown as (input: { token: Record<string, unknown>; user?: unknown }) => Promise<Record<string, unknown>>
         expect(await jwt({ token: { sub: user.id } })).toMatchObject({ role: Role.ADMIN, name: "New", email: "jwt@example.test" })
-        expect(await jwt({ token: { sub: "deleted" } })).toMatchObject({ role: undefined, name: null, email: null })
+    })
+
+    it("rejects the JWT of an account that no longer exists, so the session is cleared", async () => {
+        const jwt = authOptions.callbacks!.jwt! as unknown as (input: { token: Record<string, unknown>; user?: unknown }) => Promise<Record<string, unknown>>
+        await expect(jwt({ token: { sub: "deleted" } })).rejects.toThrow("SESSION_USER_NOT_FOUND")
+        expect(await jwt({ token: {} })).toEqual({})
     })
 })
 

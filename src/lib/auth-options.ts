@@ -74,10 +74,12 @@ export const authOptions: NextAuthOptions = {
         where: { id: token.sub },
         select: { role: true, name: true, username: true, email: true },
       })
-      token.role = row?.role ?? undefined
-      token.name = row?.name ?? null
-      token.username = row?.username ?? null
-      token.email = row?.email ?? null
+      // next-auth clears the session cookie when this callback throws, so a deleted account is signed out.
+      if (!row) throw new Error("SESSION_USER_NOT_FOUND")
+      token.role = row.role
+      token.name = row.name ?? null
+      token.username = row.username
+      token.email = row.email ?? null
       return token
     },
     async session({ session, token }) {

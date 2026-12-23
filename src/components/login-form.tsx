@@ -60,7 +60,7 @@ export function LoginForm({ mailEnabled }: { mailEnabled: boolean }) {
                 <p className="mt-2 text-gray-600">Please sign in to continue</p>
             </div>
 
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+            <form method="post" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
                 <Input
                     type="text"
                     autoComplete="username"
