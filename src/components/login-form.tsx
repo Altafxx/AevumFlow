@@ -34,7 +34,8 @@ export function LoginForm({ mailEnabled }: { mailEnabled: boolean }) {
             })
 
             if (result?.error === "EMAIL_NOT_VERIFIED") {
-                setUnverifiedEmail(data.email.trim().toLowerCase())
+                const entered = data.email.trim().toLowerCase()
+                setUnverifiedEmail(entered.includes("@") ? entered : null)
                 toast.error("Verify your email before signing in")
                 return
             }
@@ -61,8 +62,9 @@ export function LoginForm({ mailEnabled }: { mailEnabled: boolean }) {
 
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
                 <Input
-                    type="email"
-                    placeholder="Email"
+                    type="text"
+                    autoComplete="username"
+                    placeholder="Email or username"
                     {...register("email", { required: true })}
                 />
                 <Input

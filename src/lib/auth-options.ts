@@ -17,17 +17,23 @@ export const authOptions: NextAuthOptions = {
     CredentialsProvider({
       name: "credentials",
       credentials: {
-        email: { label: "Email", type: "email" },
+        email: { label: "Email or username", type: "text" },
         password: { label: "Password", type: "password" }
       },
       async authorize(credentials) {
-        if (!credentials?.email || !credentials?.password) {
+        const rawIdentifier = credentials?.email?.trim()
+        if (!rawIdentifier || !credentials?.password) {
           throw new Error('Invalid credentials');
         }
 
-        const user = await db.user.findUnique({
-          where: { email: credentials.email }
-        });
+        const isUsername = rawIdentifier.startsWith("@") || !rawIdentifier.includes("@")
+        const user = isUsername
+          ? await db.user.findUnique({
+              where: { username: rawIdentifier.replace(/^@/, "").toLowerCase() }
+            })
+          : await db.user.findUnique({
+              where: { email: rawIdentifier.toLowerCase() }
+            });
 
         if (!user || !user.hashedPassword) {
           throw new Error('Invalid credentials');

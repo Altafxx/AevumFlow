@@ -99,4 +99,30 @@ describe("user profile & username rules", () => {
         const claimed = await accountChange.updateAccountUsername("alice_orig")
         expect(claimed).toMatchObject({ ok: true, settings: { username: "alice_orig" } })
     })
+
+    it("allows signing in with email, username, or @username", async () => {
+        const { hash } = await import("bcrypt")
+        const { authOptions } = await import("@/lib/auth-options")
+        const hashedPassword = await hash("secret123", 4)
+        const user = await db.user.create({
+            data: {
+                email: "loginuser@example.test",
+                username: "login_handle",
+                hashedPassword,
+                emailVerified: new Date(),
+                role: Role.USER,
+            },
+        })
+
+        const credentialsProvider = authOptions.providers.find((provider) => provider.id === "credentials") as {
+            options: { authorize: (creds: { email: string; password: string }) => Promise<{ id: string } | null> }
+        }
+        const authorize = credentialsProvider.options.authorize
+
+        expect(await authorize({ email: "loginuser@example.test", password: "secret123" })).toMatchObject({ id: user.id })
+        expect(await authorize({ email: "login_handle", password: "secret123" })).toMatchObject({ id: user.id })
+        expect(await authorize({ email: "@Login_Handle", password: "secret123" })).toMatchObject({ id: user.id })
+        await expect(authorize({ email: "login_handle", password: "wrong" })).rejects.toThrow("Invalid credentials")
+        await expect(authorize({ email: "@no_such_user", password: "secret123" })).rejects.toThrow("Invalid credentials")
+    })
 })
