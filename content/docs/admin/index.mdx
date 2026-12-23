@@ -3,7 +3,7 @@ title: Admin Guide
 description: Staff administration for roles, content moderation, processing queues, SMTP, and statistics.
 ---
 
-The `/admin` panel is restricted to staff roles (`ADMIN` and `SUPER_ADMIN`).
+The `/admin` panel is restricted to staff roles (`ADMIN` and `SUPER_ADMIN`), with deep-linkable tabs at `/admin/videos`, `/admin/folders`, `/admin/users`, `/admin/queue`, `/admin/trash`, and `/admin/settings`.
 
 ## Site Roles & Hierarchy
 
@@ -18,7 +18,8 @@ AevumFlow keeps site-wide roles separate from workspace roles:
 
 - **Users tab** — View every account's display name, `@username`, email, video/folder counts, site role, and verification status. Super Admins can update a user's name and email; only the account owner can change their username or date of birth.
 - **Folders tab** — Shows each folder's workspace, path, and privacy mode (**Workspace wide**, **Invitation**, or **Private**). Deleting a folder moves its videos to the workspace root and converts Folder-scope videos to Private without moving files or changing playback URLs.
-- **Videos tab** — Review processing status, scope, and views. Changing a video's scope away from Private automatically clears its allowed user IDs list.
+- **Videos tab** (`/admin/videos`) — Review processing status, scope, and views. Changing a video's scope away from Private automatically clears its allowed user IDs list.
+- **Trash tab** (`/admin/trash`) — Lists trashed videos across the instance with days remaining before the 30-day automatic purge. Only the Super Admin can restore or permanently delete trashed videos here.
 
 ## Processing Queue & Concurrency
 

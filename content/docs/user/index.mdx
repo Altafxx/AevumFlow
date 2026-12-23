@@ -50,3 +50,7 @@ Every user has a profile page at `/u/<username>`, opened by clicking your name a
 ## API Keys
 
 Create API keys in **API keys** (`/api-keys`) to play videos you have access to in external HLS players by appending `?key=<your-key>` to the `master.m3u8` URL. Keys default to 3 months of validity unless you choose a custom date or disable expiry.
+
+## Trash
+
+Deleting a video moves it to **Trash** (`/trash`, under your workspace in the account menu) for 30 days before permanent deletion. Trashed videos are hidden and unplayable, but still count toward storage (shown as a separate red segment on Statistics). You can restore a video or choose **Delete forever** at any time before the 30 days expire.

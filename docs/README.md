@@ -23,7 +23,7 @@ Signed-out visitors see **Sign in** and **Sign up**. Registration asks for a nam
 The account menu has, from top to bottom:
 
 - Your name, which opens your profile, then **Account settings** (your name, email, and password), **API keys** (playback in another player), and **Your statistics** (your own uploads)
-- **Workspace** section, labelled with the current workspace's name: **Settings** (workspace name, members, invites, leave/delete), **Folders**, and **Statistics** (for workspace Owners and Admins)
+- **Workspace** section, labelled with the current workspace's name: **Settings** (workspace name, members, invites, leave/delete), **Folders**, **Trash**, and **Statistics** (for workspace Owners and Admins)
 - **Admin** section (staff only): **Admin panel** and site-wide **Statistics**
 - **Theme** and **Sign out**
 
@@ -47,19 +47,19 @@ A user works with their own videos and folders. An admin can see every account a
 
 Staff means admin and super admin. Both can open **Admin** and the site-wide **Statistics** link in the bar.
 
-## Landing page
+## Landing page, Home, and Explore
 
-`/` introduces the site. **Explore** in the bar opens `/explore`, where the videos are listed. Signing in without another destination also opens Explore. `/home` redirects there.
+`/` introduces the site. Signing in without another destination opens `/home`, which lists the current workspace's videos you can watch, grouped by folder. **Explore** (`/explore`) lists only **Public** videos from every workspace, with each video's workspace name.
 
 ## Explore and a video
 
-Explore lists videos you are allowed to see. A new upload shows a placeholder thumbnail while it is processing, then its own thumbnail. Hover follows the style chosen in setup or Admin → Settings. A video that does not have a GIF or muted preview yet keeps the zoom.
+A new upload shows a placeholder thumbnail while it is processing, then its own thumbnail. Hover follows the style chosen in setup or Admin → Settings. A video that does not have a GIF or muted preview yet keeps the zoom.
 
 Open a video to play it. The page shows the title, description, view count, folder, available resolutions, and the playback URL.
 
 While a video is processing, the player waits and the page says **Processing video**. Refresh after the renditions finish.
 
-On your own video you can change the title and description, delete it, and set who can watch it. The title needs at least 2 characters. A blank description is cleared. Staff can edit or delete a video from its page when they are allowed to open it. Only the owner can change public or private access from that page. The super admin can still change a private video from Admin.
+On your own video (or any video in a workspace where your workspace role is Owner or Admin) you can change the title and description, move it to Trash, and set who can watch it. The title needs at least 2 characters. A blank description is cleared. Outside `/admin`, workspace roles decide who manages videos; inside `/admin`, only the super admin edits or deletes videos.
 
 Videos have four privacy scopes:
 
@@ -83,7 +83,11 @@ A view is one start of `master.m3u8` for a viewer. The same viewer counts again 
 - Description and folder are optional. **New folder**, next to the folder field, creates a folder with its privacy setting and selects it.
 - **Who can watch** sets the video's scope (defaults to **Workspace**). **Also allow these user IDs** is available when **Private** is selected.
 
-While an upload is running, a notice stays on screen. Opening another page in this tab keeps the upload going. Refreshing or closing the tab cancels it. After a successful upload, the video appears on Explore while processing continues. Videos are processed one at a time. A restart continues an unfinished video from the beginning.
+While an upload is running, a notice stays on screen. Opening another page in this tab keeps the upload going. Refreshing or closing the tab cancels it. After a successful upload, the video appears in your workspace while processing continues. Workers process the oldest uploads first, up to the concurrency limit (1–64) configured in Admin → Settings. A restart continues an unfinished video from the beginning.
+
+## Trash
+
+Deleting a video moves it to **Trash** (`/trash`) for 30 days before permanent deletion of its records and stored files. Trashed videos are hidden from everyone, cannot be played, and still count toward storage (shown as a separate red segment on Statistics). You can restore a trashed video or delete it forever from `/trash` (or `/admin/trash` for the super admin). Expired items are purged automatically every hour and when opening Trash or Admin.
 
 ## Folders
 
@@ -137,11 +141,11 @@ Do not use **Send code** unless you intend to email that account.
 
 ## Admin
 
-Admins and the super admin open **Admin** from the bar. The page summarizes the library and has tabs for the queue, videos, folders, users, and settings. Each table has a refresh icon on the same line as its title.
+Admins and the super admin open **Admin** from the bar. The page summarizes the library and has deep-linkable tabs at `/admin/videos`, `/admin/folders`, `/admin/users`, `/admin/queue`, `/admin/trash`, and `/admin/settings`. Each table has a refresh icon on the same line as its title.
 
 ### Queue
 
-Uploads are encoded one at a time, oldest first. This tab lists the video being encoded and the ones waiting behind it. The running row starts with Thumbnail, then names each resolution, and ends with Preview. The list updates on its own. A video that failed encoding leaves the queue and shows as not ready on the Videos tab.
+Uploads are processed oldest first, up to the worker concurrency limit (1–64) set in Admin → Settings. This tab lists the videos being encoded and the ones waiting behind them. The running row starts with Thumbnail, then names each resolution, and ends with Preview. The list updates on its own. A video that failed encoding leaves the queue and shows as not ready on the Videos tab.
 
 ### Videos
 
@@ -172,8 +176,8 @@ Both admins and the super admin can save these:
 
 A GIF or muted preview is created for new uploads. An older video that does not have one keeps the zoom.
 
-## Site-wide statistics
+## Workspace & site-wide statistics
 
-**Statistics** in the bar, or the Statistics button on Admin, is the whole site. The refresh icon beside a table title reloads the latest rows. It adds an Accounts tab to the personal page and lets the super admin disable an API key. The Admin button on that page returns to the admin panel.
+Workspace Owners and Admins can open **Workspace statistics** (`/statistics/workspace`) from the account menu to see every video, folder, and member in the current workspace, regardless of video scope (without API keys).
 
-Personal statistics and this page are separate. Changing a filter or sort on one does not change the other.
+**Site-wide statistics** (`/admin/statistics`) is for staff and covers the whole site, including an Accounts tab, a Workspaces tab, and the ability for the super admin to disable an API key. A Personal / Workspace / Admin switch links the pages each user can open. Storage totals include trashed videos, shown as a separate red segment.
