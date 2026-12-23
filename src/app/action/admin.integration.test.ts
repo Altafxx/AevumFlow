@@ -135,9 +135,10 @@ describe("admin access", () => {
 
         const { directory, actorRole } = await admin.fetchAdminDirectory()
         expect(actorRole).toBe(Role.ADMIN)
-        expect(directory.folders).toEqual([expect.objectContaining({ name: "Trips", videoCount: 1, memberCount: 0, ownerName: "user", workspaceName: "user's workspace" })])
+        expect(directory.folders).toEqual([expect.objectContaining({ name: "Trips", visibility: "INVITATION", videoCount: 1, memberCount: 0, ownerName: "user", workspaceName: "user's workspace" })])
         expect(directory.videos).toEqual([expect.objectContaining({ folderName: "Trips", ownerName: "user", visibility: VideoVisibility.WORKSPACE, inFolder: true })])
         expect(directory.users.map((item) => item.email)).toEqual(["admin@example.test", "root@example.test", "user@example.test"])
+        expect(directory.users.every((item) => typeof item.username === "string" && item.username.length > 0)).toBe(true)
     })
 
     it("shows the processing queue in upload order with the running job", async () => {
@@ -261,14 +262,22 @@ describe("account management", () => {
     it("lets only the super admin edit account details", async () => {
         const { superAdmin, admin: staffAdmin, user } = await staff()
         signIn(staffAdmin)
-        expect(await admin.updateUserProfile(user.id, "X", "x@example.test")).toEqual({ error: expect.stringContaining("Only the super admin") })
+        const profile = (firstName: string, lastName: string, email: string, middleName = "") => ({ firstName, middleName, lastName, email })
+        expect(await admin.updateUserProfile(user.id, profile("X", "Y", "x@example.test"))).toEqual({ error: expect.stringContaining("Only the super admin") })
 
         signIn(superAdmin)
-        expect(await admin.updateUserProfile(user.id, "", "x@example.test")).toEqual({ error: "Name must be 1 to 80 characters" })
+        expect(await admin.updateUserProfile(user.id, profile("", "Y", "x@example.test"))).toEqual({ error: "First name is required" })
+        expect(await admin.updateUserProfile(user.id, profile("X", "", "x@example.test"))).toEqual({ error: "Last name is required" })
         vi.spyOn(console, "error").mockImplementationOnce(() => undefined)
-        expect(await admin.updateUserProfile(user.id, "X", "admin@example.test")).toEqual({ error: expect.stringContaining("already used") })
-        expect(await admin.updateUserProfile(user.id, " New Name ", "NEW@example.test")).toEqual({ ok: true })
-        expect(await db.user.findUniqueOrThrow({ where: { id: user.id } })).toMatchObject({ name: "New Name", email: "new@example.test" })
+        expect(await admin.updateUserProfile(user.id, profile("X", "Y", "admin@example.test"))).toEqual({ error: expect.stringContaining("already used") })
+        expect(await admin.updateUserProfile(user.id, profile(" New ", " Name ", "NEW@example.test", " Mid "))).toEqual({ ok: true })
+        expect(await db.user.findUniqueOrThrow({ where: { id: user.id } })).toMatchObject({
+            firstName: "New",
+            middleName: "Mid",
+            lastName: "Name",
+            name: "New Mid Name",
+            email: "new@example.test",
+        })
     })
 
     it("lets only the super admin disable API keys", async () => {
@@ -299,6 +308,11 @@ describe("video and folder management", () => {
         expect(await db.video.findUniqueOrThrow({ where: { id: v.id } })).toMatchObject({ title: "New title", description: null, visibility: VideoVisibility.PRIVATE })
 
         const friend = await db.user.create({ data: { email: "friend@example.test" } })
+        await db.video.update({ where: { id: v.id }, data: { allowedUsers: { create: { userId: friend.id } } } })
+        expect(await admin.updateAdminVideo(v.id, "New title", "", VideoVisibility.PRIVATE)).toEqual({ ok: true })
+        expect(await db.videoAllowedUser.count({ where: { videoId: v.id } })).toBe(1)
+        expect(await admin.updateAdminVideo(v.id, "New title", "", VideoVisibility.WORKSPACE)).toEqual({ ok: true })
+        expect(await db.video.findUniqueOrThrow({ where: { id: v.id }, include: { allowedUsers: true } })).toMatchObject({ visibility: VideoVisibility.WORKSPACE, allowedUsers: [] })
         await db.video.update({ where: { id: v.id }, data: { allowedUsers: { create: { userId: friend.id } } } })
         expect(await admin.updateAdminVideo(v.id, "New title", "", VideoVisibility.PUBLIC)).toEqual({ ok: true })
         expect(await db.video.findUniqueOrThrow({ where: { id: v.id }, include: { allowedUsers: true } })).toMatchObject({ visibility: VideoVisibility.PUBLIC, allowedUsers: [] })

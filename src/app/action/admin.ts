@@ -11,7 +11,7 @@ import { isStaffRole, isSuperAdminRole, type Role } from "@/lib/permission-map"
 import { deleteFolderAndReleaseVideos, removeStoredVideo } from "@/lib/folder-release"
 import { changeUserRole, parseRole } from "@/lib/role-change"
 import { videoStorageMap } from "@/lib/storage-usage"
-import { accountProfileSchema } from "@/lib/schemas/account"
+import { emailSchema, fullNameFromParts, userProfileDetailsSchema } from "@/lib/schemas/account"
 import { zodError } from "@/lib/schemas/result"
 import { adminVideoSchema } from "@/lib/schemas/video"
 import { isPrismaError } from "@/lib/prisma-errors"
@@ -62,6 +62,11 @@ export async function fetchAdminDirectory(): Promise<{ directory: AdminDirectory
             select: {
                 id: true,
                 name: true,
+                firstName: true,
+                middleName: true,
+                lastName: true,
+                username: true,
+                dateOfBirth: true,
                 email: true,
                 emailVerified: true,
                 role: true,
@@ -92,6 +97,7 @@ export async function fetchAdminDirectory(): Promise<{ directory: AdminDirectory
             publicId: folder.publicId,
             name: folder.name,
             path: folder.path,
+            visibility: folder.visibility,
             memberCount: folder._count.members,
             createdAt: folder.createdAt.toISOString(),
             videoCount: folder._count.Video,
@@ -101,6 +107,11 @@ export async function fetchAdminDirectory(): Promise<{ directory: AdminDirectory
         users: users.map((user) => ({
             id: user.id,
             name: user.name,
+            firstName: user.firstName,
+            middleName: user.middleName,
+            lastName: user.lastName,
+            username: user.username,
+            dateOfBirth: user.dateOfBirth ? user.dateOfBirth.toISOString().slice(0, 10) : null,
             email: user.email,
             videoCount: user._count.videos,
             folderCount: user._count.folders,
@@ -281,19 +292,29 @@ export async function updateUserRole(userId: string, role: string) {
     return result
 }
 
-export async function updateUserProfile(userId: string, name: string, email: string) {
+export async function updateUserProfile(
+    userId: string,
+    input: { firstName: string; middleName?: string; lastName: string; email: string },
+) {
     const actor = await requireSuperAdmin()
     if (!actor) return { error: "Only the super admin can change account details" }
 
-    const parsed = accountProfileSchema.safeParse({ name, email })
-    if (!parsed.success) return { error: zodError(parsed.error) }
-    const nextName = parsed.data.name
-    const nextEmail = parsed.data.email
+    const details = userProfileDetailsSchema.pick({ firstName: true, middleName: true, lastName: true }).safeParse(input)
+    if (!details.success) return { error: zodError(details.error) }
+    const email = emailSchema.safeParse(input.email)
+    if (!email.success) return { error: zodError(email.error) }
+    const { firstName, middleName, lastName } = details.data
 
     try {
         await db.user.update({
             where: { id: userId },
-            data: { name: nextName, email: nextEmail },
+            data: {
+                firstName,
+                middleName: middleName || null,
+                lastName,
+                name: fullNameFromParts({ firstName, middleName, lastName }),
+                email: email.data,
+            },
         })
     } catch (error) {
         console.error("Could not update account", error)
@@ -326,7 +347,7 @@ export async function updateAdminVideo(videoId: number, title: string, descripti
                 title: nextTitle,
                 description: nextDescription ? nextDescription : null,
                 visibility: parsed.data.visibility,
-                ...(parsed.data.visibility === VideoVisibility.PUBLIC ? { allowedUsers: { deleteMany: {} } } : {}),
+                ...(parsed.data.visibility !== VideoVisibility.PRIVATE ? { allowedUsers: { deleteMany: {} } } : {}),
             },
         })
     } catch (error) {

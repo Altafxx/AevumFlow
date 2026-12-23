@@ -81,22 +81,23 @@ export function QueueTabBadge() {
 
 export function QueuePanel() {
     const jobs = useContext(QueueContext)
-    const running = jobs.some((job) => job.state === "running")
+    const running = jobs.filter((job) => job.state === "running").length
     const waiting = jobs.filter((job) => job.state === "waiting").length
+    const processing = running === 1 ? "Processing 1 video." : `Processing ${running} videos.`
     const summary = jobs.length === 0
-        ? "Nothing is encoding right now."
-        : running && waiting > 0
-            ? `Encoding 1 video. ${waiting} waiting.`
-            : running
-                ? "Encoding 1 video."
+        ? "Nothing is processing right now."
+        : running > 0 && waiting > 0
+            ? `${processing} ${waiting} waiting.`
+            : running > 0
+                ? processing
                 : waiting === 1
-                    ? "1 video is waiting. Encoding starts with the oldest."
-                    : `${waiting} videos are waiting. Encoding starts with the oldest.`
+                    ? "1 video is waiting."
+                    : `${waiting} videos are waiting.`
 
     return (
         <TableCard
             title="Queue"
-            description={`Videos are encoded one at a time, oldest first. ${summary}`}
+            description={`The encode and thumbnail workers take the oldest videos first, as many at once as Settings allows. ${summary}`}
         >
                 {jobs.length === 0 ? (
                     <Empty>

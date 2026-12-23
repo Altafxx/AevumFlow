@@ -27,6 +27,14 @@ export function UsersTableV1({ users, actorRole }: { users: AdminUser[]; actorRo
                     cell: (user) => <span className="font-medium">{displayName(user.name)}</span>,
                 },
                 {
+                    id: "username",
+                    header: "Username",
+                    sortValue: (user) => user.username,
+                    cell: (user) => (
+                        <span className="block max-w-48 truncate text-muted-foreground">@{user.username}</span>
+                    ),
+                },
+                {
                     id: "email",
                     header: "Email",
                     sortValue: (user) => user.email,

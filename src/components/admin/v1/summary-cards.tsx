@@ -1,10 +1,12 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import type { AdminDirectory } from "./types"
+import { FolderVisibility } from "@/lib/folder-visibility"
 import { VideoVisibility } from "@/lib/video-visibility"
 
 export function SummaryCardsV1({ directory }: { directory: AdminDirectory }) {
     const processing = directory.videos.filter((video) => video.isProcessing).length
     const publicVideos = directory.videos.filter((video) => video.visibility === VideoVisibility.PUBLIC).length
+    const foldersWith = (visibility: FolderVisibility) => directory.folders.filter((folder) => folder.visibility === visibility).length
     const cards = [
         {
             label: "Videos",
@@ -14,7 +16,7 @@ export function SummaryCardsV1({ directory }: { directory: AdminDirectory }) {
         {
             label: "Folders",
             value: directory.folders.length.toLocaleString(),
-            detail: "Open to their members only",
+            detail: `${foldersWith(FolderVisibility.WORKSPACE)} workspace wide, ${foldersWith(FolderVisibility.INVITATION)} invitation, ${foldersWith(FolderVisibility.PRIVATE)} private`,
         },
         {
             label: "Users",

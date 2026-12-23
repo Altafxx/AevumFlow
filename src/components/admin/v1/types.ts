@@ -1,3 +1,4 @@
+import type { FolderVisibility } from "@/lib/folder-visibility"
 import type { Role } from "@/lib/permission-map"
 import type { VideoVisibility } from "@/lib/video-visibility"
 import type { WorkspaceRole } from "@/lib/workspace-roles"
@@ -22,6 +23,7 @@ export type AdminFolder = {
     publicId: string
     name: string
     path: string
+    visibility: FolderVisibility
     memberCount: number
     createdAt: string
     videoCount: number
@@ -32,6 +34,11 @@ export type AdminFolder = {
 export type AdminUser = {
     id: string
     name: string | null
+    firstName: string | null
+    middleName: string | null
+    lastName: string | null
+    username: string
+    dateOfBirth: string | null
     email: string | null
     videoCount: number
     folderCount: number

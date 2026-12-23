@@ -1,6 +1,8 @@
 "use client"
 
 import { Folder } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { formatFolderVisibility } from "@/lib/folder-visibility"
 import { displayName, formatCreatedAt } from "./format"
 import { ResourceTableV1 } from "./resource-table"
 import type { AdminFolder } from "./types"
@@ -41,6 +43,12 @@ export function FoldersTableV1({ folders, canManage }: { folders: AdminFolder[];
                             {folder.path}
                         </span>
                     ),
+                },
+                {
+                    id: "privacy",
+                    header: "Privacy",
+                    sortValue: (folder) => formatFolderVisibility(folder.visibility),
+                    cell: (folder) => <Badge variant="secondary">{formatFolderVisibility(folder.visibility)}</Badge>,
                 },
                 {
                     id: "owner",

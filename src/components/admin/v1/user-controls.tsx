@@ -11,7 +11,7 @@ import { Pencil } from "lucide-react"
 import { useSession } from "next-auth/react"
 import { useState } from "react"
 import { toast } from "sonner"
-import { accountProfileSchema } from "@/lib/schemas/account"
+import { emailSchema, userProfileDetailsSchema } from "@/lib/schemas/account"
 import { zodError } from "@/lib/schemas/result"
 import { displayName } from "./format"
 import type { AdminUser } from "./types"
@@ -100,21 +100,28 @@ export function UserRoleControl({ user, actorRole }: { user: AdminUser; actorRol
 
 export function UserProfileButton({ user, actorRole }: { user: AdminUser; actorRole: Role }) {
     const [open, setOpen] = useState(false)
-    const [name, setName] = useState(user.name ?? "")
-    const [email, setEmail] = useState(user.email ?? "")
+    const [firstName, setFirstName] = useState("")
+    const [middleName, setMiddleName] = useState("")
+    const [lastName, setLastName] = useState("")
+    const [email, setEmail] = useState("")
     const [saving, setSaving] = useState(false)
 
     if (!isSuperAdminRole(actorRole)) return null
 
     async function save() {
-        const parsed = accountProfileSchema.safeParse({ name, email })
-        if (!parsed.success) {
-            toast.error(zodError(parsed.error))
+        const details = userProfileDetailsSchema.pick({ firstName: true, middleName: true, lastName: true }).safeParse({ firstName, middleName, lastName })
+        if (!details.success) {
+            toast.error(zodError(details.error))
+            return
+        }
+        const parsedEmail = emailSchema.safeParse(email)
+        if (!parsedEmail.success) {
+            toast.error(zodError(parsedEmail.error))
             return
         }
         try {
             setSaving(true)
-            const result = await updateUserProfile(user.id, parsed.data.name, parsed.data.email)
+            const result = await updateUserProfile(user.id, { ...details.data, email: parsedEmail.data })
             if ("error" in result) {
                 toast.error(result.error)
                 return
@@ -137,7 +144,9 @@ export function UserProfileButton({ user, actorRole }: { user: AdminUser; actorR
                 className="h-8 w-8"
                 aria-label={`Edit ${displayName(user.name)}`}
                 onClick={() => {
-                    setName(user.name ?? "")
+                    setFirstName(user.firstName ?? (user.lastName ? "" : user.name ?? ""))
+                    setMiddleName(user.middleName ?? "")
+                    setLastName(user.lastName ?? "")
                     setEmail(user.email ?? "")
                     setOpen(true)
                 }}
@@ -148,7 +157,9 @@ export function UserProfileButton({ user, actorRole }: { user: AdminUser; actorR
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>Edit account</DialogTitle>
-                        <DialogDescription>Change the name and email for this account.</DialogDescription>
+                        <DialogDescription>
+                            Change the name and email for @{user.username}. Only the account owner changes their username and date of birth.
+                        </DialogDescription>
                     </DialogHeader>
                     <form
                         className="flex flex-col gap-4"
@@ -157,9 +168,19 @@ export function UserProfileButton({ user, actorRole }: { user: AdminUser; actorR
                             void save()
                         }}
                     >
-                        <div className="space-y-2">
-                            <Label htmlFor={`user-name-${user.id}`}>Name</Label>
-                            <Input id={`user-name-${user.id}`} value={name} onChange={(event) => setName(event.target.value)} />
+                        <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-3">
+                            <div className="space-y-2">
+                                <Label htmlFor={`user-first-${user.id}`}>First name</Label>
+                                <Input id={`user-first-${user.id}`} value={firstName} maxLength={40} onChange={(event) => setFirstName(event.target.value)} />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor={`user-middle-${user.id}`}>Middle name</Label>
+                                <Input id={`user-middle-${user.id}`} value={middleName} maxLength={40} placeholder="Optional" onChange={(event) => setMiddleName(event.target.value)} />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor={`user-last-${user.id}`}>Last name</Label>
+                                <Input id={`user-last-${user.id}`} value={lastName} maxLength={40} onChange={(event) => setLastName(event.target.value)} />
+                            </div>
                         </div>
                         <div className="space-y-2">
                             <Label htmlFor={`user-email-${user.id}`}>Email</Label>
