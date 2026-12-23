@@ -149,6 +149,7 @@ describe("site settings", () => {
             homeHoverPreview: "zoom",
             encodeWorkerConcurrency: 1,
             thumbnailWorkerConcurrency: 1,
+            maxUploadSizeMb: 100,
         })
         expect(await db.siteSettings.count()).toBe(1)
     })
@@ -167,6 +168,7 @@ describe("site settings", () => {
             homeHoverPreview: "video" as const,
             encodeWorkerConcurrency: 3,
             thumbnailWorkerConcurrency: 4,
+            maxUploadSizeMb: 500,
         }
         expect(await actions.updateSiteSettings(input)).toEqual({ error: expect.stringContaining("permission") })
         await signInAs(Role.USER)
