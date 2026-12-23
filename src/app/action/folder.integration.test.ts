@@ -327,3 +327,91 @@ describe("deleting and editing folders", () => {
         expect(await readFile(legacyJson, "utf8")).toBe(JSON.stringify({ path: `/${folderSlug}/vid-2` }))
     })
 })
+
+describe("folder privacy (WORKSPACE / PRIVATE / INVITATION)", () => {
+    it("enforces WORKSPACE, PRIVATE, and INVITATION access and keeps canWatchVideo and visibleVideoWhere in agreement", async () => {
+        const { FolderVisibility } = await import("@/lib/folder-visibility")
+        const { canWatchVideo } = await import("@/lib/watch-access")
+        const { visibleVideoWhere } = await import("@/lib/video-visibility")
+        const { watchViewerFor } = await import("@/lib/workspace")
+
+        const owner = await user("owner")
+        const ws = await personalWorkspace(owner)
+        const creator = await user("creator")
+        const invited = await user("invited")
+        const teammate = await user("teammate")
+        const outsider = await user("outsider")
+        await addMember(ws, creator, WorkspaceRole.MEMBER)
+        await addMember(ws, invited, WorkspaceRole.MEMBER)
+        await addMember(ws, teammate, WorkspaceRole.MEMBER)
+
+        signIn(creator, ws)
+        const created = await folders.createFolder("PrivacyTest", FolderVisibility.INVITATION)
+        if ("error" in created) throw new Error(created.error)
+        const folderId = created.folder.id
+        expect(await folders.addFolderMember(folderId, invited.id)).toEqual({ ok: true })
+
+        const vid = await db.video.create({
+            data: {
+                title: "FolderClip",
+                filename: "clip.mp4",
+                path: `/video/${ws}/clip.json/master.m3u8`,
+                ownerId: creator.id,
+                workspaceId: ws,
+                folderID: folderId,
+                visibility: VideoVisibility.FOLDER,
+                isProcessing: false,
+            },
+            include: { allowedUsers: { select: { userId: true } } },
+        })
+
+        const checkAgreement = async (person: { id: string }, expected: boolean) => {
+            const viewer = await watchViewerFor({ id: person.id, role: Role.USER })
+            expect(canWatchVideo(viewer, vid)).toBe(expected)
+            const matched = await db.video.findMany({ where: { AND: [{ id: vid.id }, visibleVideoWhere(viewer)] }, select: { id: true } })
+            expect(matched.length === 1).toBe(expected)
+        }
+
+        // INVITATION: creator + invited can watch; uninvited teammate, owner, and outsider cannot
+        await checkAgreement(creator, true)
+        await checkAgreement(invited, true)
+        await checkAgreement(teammate, false)
+        await checkAgreement(owner, false)
+        await checkAgreement(outsider, false)
+
+        // Non-creator cannot change privacy
+        signIn(teammate, ws)
+        expect(await folders.updateFolderVisibility(folderId, FolderVisibility.WORKSPACE)).toEqual({
+            error: "Only the folder creator can change its privacy",
+        })
+
+        // WORKSPACE: all workspace members can access and watch; outsider still cannot; inviting is rejected
+        signIn(creator, ws)
+        expect(await folders.updateFolderVisibility(folderId, FolderVisibility.WORKSPACE)).toEqual({
+            ok: true,
+            visibility: FolderVisibility.WORKSPACE,
+        })
+        expect(await folders.addFolderMember(folderId, teammate.id)).toEqual({
+            error: "Switch folder privacy to Invitation to invite workspace members",
+        })
+        await checkAgreement(creator, true)
+        await checkAgreement(invited, true)
+        await checkAgreement(teammate, true)
+        await checkAgreement(owner, true)
+        await checkAgreement(outsider, false)
+
+        // PRIVATE: only creator can access and watch; invited & teammate cannot; inviting is rejected
+        expect(await folders.updateFolderVisibility(folderId, FolderVisibility.PRIVATE)).toEqual({
+            ok: true,
+            visibility: FolderVisibility.PRIVATE,
+        })
+        expect(await folders.addFolderMember(folderId, teammate.id)).toEqual({
+            error: "Switch folder privacy to Invitation to invite workspace members",
+        })
+        await checkAgreement(creator, true)
+        await checkAgreement(invited, false)
+        await checkAgreement(teammate, false)
+        await checkAgreement(owner, false)
+        await checkAgreement(outsider, false)
+    })
+})
