@@ -292,7 +292,7 @@ describe("editing and deleting videos", () => {
         expect(await videos.updateVideoPermissions(v.id, VideoVisibility.PRIVATE, [stranger.id, "no-such-user"])).toEqual(failed("No account has the user ID no-such-user"))
         expect(await db.videoAllowedUser.findMany({ where: { videoId: v.id }, select: { userId: true } })).toEqual([{ userId: stranger.id }])
         expect(await videos.updateVideoPermissions(v.id, VideoVisibility.PRIVATE, [])).toMatchObject({ video: { allowedUsers: [] } })
-        expect(await videos.updateVideoPermissions(v.id, VideoVisibility.WORKSPACE, [stranger.id])).toMatchObject({ video: { allowedUsers: [{ userId: stranger.id }] } })
+        expect(await videos.updateVideoPermissions(v.id, VideoVisibility.WORKSPACE, [stranger.id])).toMatchObject({ video: { visibility: VideoVisibility.WORKSPACE, allowedUsers: [] } })
         expect(await videos.updateVideoPermissions(v.id, VideoVisibility.PUBLIC, [stranger.id])).toMatchObject({ video: { visibility: VideoVisibility.PUBLIC, allowedUsers: [] } })
         expect(await videos.updateVideoPermissions(v.id, VideoVisibility.FOLDER)).toEqual(failed("Folder visibility needs the video to be in a folder"))
         expect(await videos.updateVideoPermissions(v.id, "EVERYONE" as never)).toEqual(failed("Choose who can watch this video"))
@@ -393,7 +393,7 @@ describe("uploadVideo", () => {
         expect(match).not.toBeNull()
         expect(existsSync(join(testDb.root, "data/vod", owner.workspaceId, match![1], "upload.mp4"))).toBe(true)
         expect(existsSync(join(testDb.root, "data/vod", owner.workspaceId, "folder-uuid"))).toBe(false)
-        expect(result.video).toMatchObject({ folderID: f.id, visibility: VideoVisibility.FOLDER, allowedUsers: [{ userId: someone.id }] })
+        expect(result.video).toMatchObject({ folderID: f.id, visibility: VideoVisibility.FOLDER, allowedUsers: [] })
     })
 
     it("rejects an allowed user ID that is not an account, before storing anything", async () => {

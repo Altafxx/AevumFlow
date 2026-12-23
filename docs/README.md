@@ -22,10 +22,9 @@ Signed-out visitors see **Sign in** and **Sign up**. Registration asks for a nam
 
 The account menu has:
 
-- **Settings** for your name, email, and password
-- **Statistics** for your own uploads, when your role is user or staff
-- **API keys** for playback in another player
-- **Sign out**
+- **Workspace** section: **Settings** (workspace name, members, invites, leave/delete), **Folders**, and **Statistics** (for workspace Owners and Admins)
+- **Admin** section (staff only): **Admin** and site-wide **Statistics**
+- Personal section: **Settings** (your name, email, and password), **Statistics** (your own uploads), **API keys** (playback in another player), and **Sign out**
 
 ## Roles
 
@@ -61,7 +60,14 @@ While a video is processing, the player waits and the page says **Processing vid
 
 On your own video you can change the title and description, delete it, and set who can watch it. The title needs at least 2 characters. A blank description is cleared. Staff can edit or delete a video from its page when they are allowed to open it. Only the owner can change public or private access from that page. The super admin can still change a private video from Admin.
 
-**Public** videos appear for people who can browse the library. **Private** videos open only for the owner, people on the video's allowed list, and people allowed on its folder. A direct link such as `/29` does not open the page or the stream for anyone else. Add each person and save.
+Videos have four privacy scopes:
+
+- **Public**: visible to everyone and listed on `/explore`.
+- **Workspace**: visible to members of the video's workspace.
+- **Folder**: visible to users who have access to the video's folder (only available when the video is in a folder).
+- **Private**: visible only to the uploader, plus any account IDs added to **Also allow these user IDs**.
+
+A direct link does not open the page or stream for anyone outside the video's scope.
 
 If **Require an API key for public videos** is on, a signed-out visitor sees the page but not the player. Signing in plays it on the page. The copied `master.m3u8` link still needs `?key=` and a valid API key.
 
@@ -73,16 +79,22 @@ A view is one start of `master.m3u8` for a viewer. The same viewer counts again 
 
 - The file must be a video, such as MP4, MOV, or WebM, and under 100MB.
 - The title must be 2 to 50 characters.
-- Description and folder are optional.
-- The public switch and the allowed-user list set who can watch it.
+- Description and folder are optional (you can also create a folder inline with its privacy setting).
+- **Privacy Settings** sets who can watch the video (defaults to **Workspace**). **Also allow these user IDs** is available when **Private** is selected.
 
 While an upload is running, a notice stays on screen. Opening another page in this tab keeps the upload going. Refreshing or closing the tab cancels it. After a successful upload, the video appears on Explore while processing continues. Videos are processed one at a time. A restart continues an unfinished video from the beginning.
 
 ## Folders
 
-**Folders** lists folders you can see, with the date and how many videos are inside.
+**Folders** lists folders you can access in the current workspace, with their privacy setting and video count.
 
-Users and staff can create a folder from **New Folder**. You can delete a folder you own. Staff can delete any folder from this page. The videos stay in the library and are no longer in that folder.
+Users with folder permission can create a folder from **New Folder** (or inline from **Upload**) and choose one of three privacy settings:
+
+- **Workspace wide**: every member of the workspace can see, open, and upload into the folder.
+- **Private**: only the folder creator can access it.
+- **Invitation**: only the creator and invited members of the same workspace can access it.
+
+The folder creator can change privacy and invite/remove workspace members from the folder's Privacy Settings button. The creator and the workspace Owner can delete a folder; deleting a folder moves its videos to the workspace root and turns Folder-scope videos Private.
 
 Renaming a folder is done in Admin, and only the super admin can do it.
 

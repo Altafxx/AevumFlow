@@ -32,9 +32,9 @@ export function visibilityError(visibility: unknown, folderId: number | null | u
     return null
 }
 
-/** Public videos have no extra people. The list stays for every other scope. Returns unique, trimmed user IDs. */
+/** Only Private videos accept extra allowed user IDs. Returns unique, trimmed user IDs. */
 export function allowedUserIdsFor(visibility: VideoVisibility, allowedUsers: readonly string[] | undefined) {
-    if (visibility === VideoVisibility.PUBLIC) return []
+    if (visibility !== VideoVisibility.PRIVATE) return []
     return [...new Set((allowedUsers ?? []).map((user) => user.trim()).filter(Boolean))]
 }
 

@@ -62,7 +62,11 @@ export default function VideoPermissions({ videoId, visibility, inFolder, allowe
     const handleSave = async () => {
         setIsLoading(true);
         try {
-            const result = await updateVideoPermissions(videoId, scope, userList);
+            const result = await updateVideoPermissions(
+                videoId,
+                scope,
+                scope === VideoVisibility.PRIVATE ? userList : [],
+            );
             if ("error" in result) {
                 toast.error(result.error);
             } else {
@@ -89,7 +93,7 @@ export default function VideoPermissions({ videoId, visibility, inFolder, allowe
                     <VisibilitySelect id="video-visibility" value={scope} onChange={setScope} inFolder={inFolder} />
                 </div>
 
-                {scope !== VideoVisibility.PUBLIC && (
+                {scope === VideoVisibility.PRIVATE && (
                     <div className="space-y-4">
                         <Label>Also allow these user IDs</Label>
                         <div className="flex gap-2">

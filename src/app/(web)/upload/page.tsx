@@ -21,6 +21,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { VisibilitySelect } from "@/components/visibility-select";
 import { DEFAULT_VIDEO_VISIBILITY, VideoVisibility } from "@/lib/video-visibility";
+import { DEFAULT_FOLDER_VISIBILITY, FOLDER_VISIBILITY_OPTIONS, FolderVisibility } from "@/lib/folder-visibility";
 import { ensurePlaceholderThumbnail } from "@/lib/draw-placeholder-thumbnail";
 import { beginActiveUpload, hasActiveUpload, subscribeActiveUploads } from "@/lib/active-upload";
 import { fetchWorkspaceNav } from "@/app/action/workspace";
@@ -36,6 +37,7 @@ export default function Upload() {
     const [isSelectDisabled, setSelectDisabled] = useState<boolean>(false);
     const [isUploading, setIsUploading] = useState<boolean>(false);
     const [isDialogOpen, setIsDialogOpen] = useState<boolean>(false);
+    const [newFolderVisibility, setNewFolderVisibility] = useState<FolderVisibility>(DEFAULT_FOLDER_VISIBILITY);
     const [selectedFolder, setSelectedFolder] = useState<string>(""); // Add this state
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
     const [visibility, setVisibility] = useState<VideoVisibility>(DEFAULT_VIDEO_VISIBILITY);
@@ -99,7 +101,7 @@ export default function Upload() {
 
     const submitFolder = async (e: HTMLInputElement) => {
         try {
-            const res = await createFolder(e.value);
+            const res = await createFolder(e.value, newFolderVisibility);
 
             if ("error" in res) {
                 toast.error(res.error);
@@ -114,6 +116,7 @@ export default function Upload() {
             toast.success(res.message);
             setIsDialogOpen(false);
             setSelectDisabled(false);
+            setNewFolderVisibility(DEFAULT_FOLDER_VISIBILITY);
             e.value = "";
         } catch {
             toast.error("Could not create the folder");
@@ -372,6 +375,27 @@ export default function Upload() {
                                                                             placeholder="Enter folder name"
                                                                             onKeyDown={handleKeyPress}
                                                                         />
+                                                                    </div>
+                                                                    <div className="space-y-2">
+                                                                        <Label htmlFor="upload-folder-privacy">Privacy Settings</Label>
+                                                                        <Select
+                                                                            value={newFolderVisibility}
+                                                                            onValueChange={(value) => setNewFolderVisibility(value as FolderVisibility)}
+                                                                        >
+                                                                            <SelectTrigger id="upload-folder-privacy">
+                                                                                <SelectValue />
+                                                                            </SelectTrigger>
+                                                                            <SelectContent>
+                                                                                {FOLDER_VISIBILITY_OPTIONS.map((option) => (
+                                                                                    <SelectItem key={option.value} value={option.value}>
+                                                                                        {option.label}
+                                                                                    </SelectItem>
+                                                                                ))}
+                                                                            </SelectContent>
+                                                                        </Select>
+                                                                        <p className="text-xs text-muted-foreground">
+                                                                            {FOLDER_VISIBILITY_OPTIONS.find((option) => option.value === newFolderVisibility)?.description}
+                                                                        </p>
                                                                     </div>
                                                                 </div>
                                                                 <DialogFooter>
