@@ -19,6 +19,7 @@ import {
 import type { AccountSettingsView } from "@/lib/account-settings"
 import { AvatarUploader } from "@/components/avatar-uploader"
 import { TwoFactorSettings } from "@/components/two-factor-settings"
+import { SessionListSettings } from "@/components/session-list-settings"
 import { Button } from "@/components/ui/button"
 import { SettingsSection } from "@/components/settings-section"
 import { Input } from "@/components/ui/input"
@@ -483,6 +484,8 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                 hasPassword={settings.hasPassword}
                 smtpAvailable={settings.smtpAvailable}
             />
+
+            <SessionListSettings />
         </div>
     )
 }

@@ -219,6 +219,21 @@ model Session {
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
+model UserSession {
+  id         String    @id @default(cuid())
+  userId     String
+  userAgent  String?
+  ipAddress  String?
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+}
+
 enum Role {
   SUPER_ADMIN
   ADMIN
@@ -263,6 +278,7 @@ model User {
   role           Role      @default(VIEWER)
   accounts       Account[]
   sessions       Session[]
+  userSessions   UserSession[]
   videos         Video[] // Videos owned by this user
   folders        Folder[] // Folders owned by this user
   folderMemberships FolderMember[]

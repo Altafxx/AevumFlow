@@ -8,6 +8,7 @@ import { getSiteSettings } from "@/lib/site-settings"
 import { mailDeliveryAvailable } from "@/lib/smtp"
 import { verifyTotpCode } from "@/lib/totp"
 import { sendLoginTwoFactorEmail, verifyLoginTwoFactorEmail } from "@/lib/two-factor"
+import { createUserSession, validateAndTouchUserSession } from "@/lib/user-sessions"
 import { compare } from "bcrypt"
 
 export const authOptions: NextAuthOptions = {
@@ -103,8 +104,14 @@ export const authOptions: NextAuthOptions = {
     async jwt({ token, user }) {
       if (user && "id" in user && typeof user.id === "string") {
         token.sub = user.id
+        token.sessionId = await createUserSession(user.id)
       }
       if (!token.sub) return token
+
+      if (token.sessionId) {
+        const active = await validateAndTouchUserSession(token.sessionId, token.sub)
+        if (!active) throw new Error("SESSION_REVOKED")
+      }
 
       const row = await db.user.findUnique({
         where: { id: token.sub },
@@ -120,6 +127,9 @@ export const authOptions: NextAuthOptions = {
       return token
     },
     async session({ session, token }) {
+      if (token.sessionId) {
+        session.sessionId = token.sessionId
+      }
       if (session.user) {
         if (token.sub) {
           session.user.id = token.sub;

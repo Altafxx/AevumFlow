@@ -136,6 +136,7 @@ The tables can change page size, sort a column, and sort by more than one column
 - **Name** is 1 to 80 characters.
 - **Email** can require a code to the current address and then a code to the new address, when staff have turned that on and mail works. Otherwise you confirm with your current password.
 - **Password** must be 8 to 72 characters, and the confirmation must match. A code can be required first. Otherwise you confirm with your current password.
+- **Active sessions** lists devices currently signed in to your account (with browser/OS, IP, and activity times). Use the trash icon to revoke a session or **Sign out other devices** to sign out all other sessions.
 
 Do not use **Send code** unless you intend to email that account.
 

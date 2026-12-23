@@ -1,0 +1,40 @@
+"use server"
+
+import { authOptions } from "@/lib/auth-options"
+import { ROUTES } from "@/lib/routes"
+import {
+    listActiveUserSessions,
+    revokeOtherUserSessions,
+    revokeUserSessionById,
+} from "@/lib/user-sessions"
+import { getServerSession } from "next-auth"
+import { revalidatePath } from "next/cache"
+
+export type UserSessionItem = Awaited<ReturnType<typeof listActiveUserSessions>>[number]
+
+export async function fetchMySessions(): Promise<UserSessionItem[]> {
+    const session = await getServerSession(authOptions)
+    if (!session?.user?.id) return []
+    return listActiveUserSessions(session.user.id, session.sessionId ?? null)
+}
+
+export async function revokeSession(sessionId: string) {
+    const session = await getServerSession(authOptions)
+    if (!session?.user?.id) return { error: "Sign in to manage sessions" }
+    if (!sessionId.trim()) return { error: "Session not found" }
+
+    const revoked = await revokeUserSessionById(session.user.id, sessionId)
+    if (!revoked) return { error: "Session not found" }
+
+    revalidatePath(ROUTES.settings)
+    return { ok: true as const }
+}
+
+export async function revokeOtherSessions() {
+    const session = await getServerSession(authOptions)
+    if (!session?.user?.id) return { error: "Sign in to manage sessions" }
+
+    const count = await revokeOtherUserSessions(session.user.id, session.sessionId ?? null)
+    revalidatePath(ROUTES.settings)
+    return { ok: true as const, count }
+}

@@ -3,6 +3,7 @@ import type { Role } from "@/lib/permission-map"
 
 declare module "next-auth" {
   interface Session {
+    sessionId?: string
     user: {
       id: string
       name?: string | null
@@ -22,5 +23,6 @@ declare module "next-auth/jwt" {
   interface JWT {
     role?: Role
     username?: string | null
+    sessionId?: string
   }
 }
