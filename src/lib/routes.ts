@@ -4,6 +4,7 @@
  */
 export const ROUTES = {
     landing: "/",
+    docs: "/docs",
     home: "/home",
     explore: "/explore",
     upload: "/upload",

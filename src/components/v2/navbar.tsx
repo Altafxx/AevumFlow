@@ -3,7 +3,7 @@ import { ROUTES } from "@/lib/routes"
 
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Upload, Compass, Home } from "lucide-react";
+import { Upload, Compass, Home, BookOpen } from "lucide-react";
 import { AuthStatus } from "@/components/auth-status";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useSession } from "next-auth/react";
@@ -67,6 +67,12 @@ export default function NavbarV2() {
                             <Link href={ROUTES.explore} className="flex items-center gap-2">
                                 <Compass size={18} />
                                 <span className="hidden sm:inline">Explore</span>
+                            </Link>
+                        </Button>
+                        <Button asChild variant="ghost" size="sm">
+                            <Link href={ROUTES.docs} className="flex items-center gap-2">
+                                <BookOpen size={18} />
+                                <span className="hidden sm:inline">Docs</span>
                             </Link>
                         </Button>
                         {canUpload && (

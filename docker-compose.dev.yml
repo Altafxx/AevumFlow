@@ -9,8 +9,10 @@ services:
       - WATCHPACK_POLLING=true
     volumes:
       - ./src:/app/src
+      - ./content:/app/content
       - ./public:/app/public
       - ./scripts:/app/scripts
+      - ./source.config.ts:/app/source.config.ts:ro
       - ./next.config.ts:/app/next.config.ts:ro
       - ./tsconfig.json:/app/tsconfig.json
       - ./postcss.config.mjs:/app/postcss.config.mjs:ro

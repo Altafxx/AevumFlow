@@ -1,7 +1,14 @@
 import allowedOrigins from "@/lib/next-config/allowed-origin";
 import allowedRemotePattern from "@/lib/next-config/allowed-remote-pattern";
+import { createMDX } from "fumadocs-mdx/next";
 import type { NextConfig } from "next";
 import { RemotePattern } from "next/dist/shared/lib/image-config";
+
+const withMDX = createMDX({
+  macro: {
+    include: ["src/lib/docs-source.ts"],
+  },
+});
 
 const nextConfig: NextConfig = {
   /* config options here */
@@ -22,4 +29,4 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default withMDX(nextConfig);

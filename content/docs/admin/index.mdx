@@ -1,0 +1,36 @@
+---
+title: Admin Guide
+description: Staff administration for roles, content moderation, processing queues, SMTP, and statistics.
+---
+
+The `/admin` panel is restricted to staff roles (`ADMIN` and `SUPER_ADMIN`).
+
+## Site Roles & Hierarchy
+
+AevumFlow keeps site-wide roles separate from workspace roles:
+
+- **Super Admin (`SUPER_ADMIN`)** — Exactly one account holds this role. Only the Super Admin can edit or delete videos, rename or delete folders, edit user accounts, and disable API keys from `/admin`.
+- **Admin (`ADMIN`)** — Can view `/admin` and `/admin/statistics` and manage roles strictly below their own.
+- **User (`USER`)** — Can upload and manage content within workspaces where their workspace role permits it.
+- **Viewer (`VIEWER`) / Guest (`GUEST`)** — Watch-only roles.
+
+## Managing Users, Folders & Videos
+
+- **Users tab** — View every account's display name, `@username`, email, video/folder counts, site role, and verification status. Super Admins can update a user's name and email; only the account owner can change their username or date of birth.
+- **Folders tab** — Shows each folder's workspace, path, and privacy mode (**Workspace wide**, **Invitation**, or **Private**). Deleting a folder moves its videos to the workspace root and converts Folder-scope videos to Private without moving files or changing playback URLs.
+- **Videos tab** — Review processing status, scope, and views. Changing a video's scope away from Private automatically clears its allowed user IDs list.
+
+## Processing Queue & Concurrency
+
+The **Queue** tab shows active and pending encode and thumbnail jobs. Both `worker-encode` and `worker-thumbnail` process the oldest uploads first, up to the concurrency limit configured in **Admin → Settings**.
+
+## Email (SMTP) & Site Settings
+
+In **Admin → Settings** and **Admin → Email**:
+
+- Toggle SMTP on or off without clearing saved server credentials. Turning SMTP off disables forgot-password links, verification emails, account-change codes, and test emails.
+- Configure email verification requirements, account-change code rules, public playback API key requirements, and hover preview behavior.
+
+## Statistics
+
+Staff can switch between **Personal** (`/statistics`), **Workspace** (`/statistics/workspace`), and **Admin** (`/admin/statistics`) views. The Admin statistics view includes a **Workspaces** tab summarizing usage across the entire instance.

@@ -1,0 +1,53 @@
+---
+title: Developer Guide
+description: Architecture, local development with Bun and Docker hot reload, worker queues, and testing.
+---
+
+## Architecture Overview
+
+AevumFlow runs as a multi-service Docker Compose stack (`name: aevumflow`):
+
+| Service | Purpose |
+| --- | --- |
+| `video` | NGINX with the Kaltura VOD module on port `3000`, proxying to `app` and serving HLS streams |
+| `app` | Next.js App Router application (Node.js 24 runtime, Prisma 7 + SQLite) |
+| `worker-encode` | FFmpeg transcoding worker generating HLS renditions and hover previews |
+| `worker-thumbnail` | Generates video thumbnails and uploads them to private MinIO storage |
+| `valkey` | Optional Valkey 8 job queue backend (`QUEUE_BACKEND=valkey`) |
+| `minio` | Private S3-compatible bucket for thumbnails, bound to localhost |
+
+## Package Manager & Local Commands
+
+AevumFlow uses **Bun** for dependency management and scripts, with **Node.js 24** as the runtime for `better-sqlite3`, Next.js, workers, and Vitest:
+
+```bash
+bun install
+bunx prisma generate
+bun run typecheck
+bun run lint
+bun run test
+```
+
+## Development Docker (Hot Reload)
+
+Use the development compose override so `app` runs `bun run dev` (Next.js Turbopack) with live-mounted source files:
+
+```bash
+env -u DATABASE_URL docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+```
+
+- Edits under `src/`, `content/`, and `public/` hot-reload immediately.
+- Only rebuild when `package.json`, `bun.lock`, or a Dockerfile changes.
+- Always unset `DATABASE_URL` (`env -u DATABASE_URL`) before Docker and Prisma commands so a shell variable doesn't override `.env`.
+
+## Production Docker
+
+To build and run the compiled production image locally:
+
+```bash
+env -u DATABASE_URL docker compose up -d --build
+```
+
+## Job Queue Backends (Valkey & SQLite)
+
+`src/lib/video-queue.ts` supports both Valkey (`QUEUE_BACKEND=valkey`, `VALKEY_URL=redis://valkey:6379`) and SQLite (`QUEUE_BACKEND=sqlite`). Any changes to enqueueing, claiming, stage reporting, retries, cleanup, or completion must keep both paths behaviorally equivalent.

@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { authOptions } from "@/lib/auth-options"
 import { Permission, roleHasPermission } from "@/lib/permission-map"
-import { Clapperboard, FolderClosed, KeyRound, Upload } from "lucide-react"
+import { BookOpen, Clapperboard, FolderClosed, KeyRound, Upload } from "lucide-react"
 import { getServerSession } from "next-auth"
 import Link from "next/link"
 
@@ -74,6 +74,12 @@ export default async function LandingPage() {
                             <Link href={ROUTES.login}>Sign in</Link>
                         </Button>
                     )}
+                    <Button asChild size="lg" variant="ghost">
+                        <Link href={ROUTES.docs} className="flex items-center gap-2">
+                            <BookOpen size={18} />
+                            Read the docs
+                        </Link>
+                    </Button>
                 </div>
             </section>
 

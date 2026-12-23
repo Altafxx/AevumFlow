@@ -1,0 +1,52 @@
+---
+title: User Guide
+description: Everything you need to watch, upload, organize, and share videos on AevumFlow.
+---
+
+## Signing In
+
+You can sign in at `/login` using either your **email address** or your **`@username`**.
+
+![AevumFlow sign-in page](/docs/screenshots/login.png)
+
+Once signed in, `/home` shows the videos you can watch in your current workspace, grouped by folder.
+
+## Exploring Public Videos
+
+Visit `/explore` to browse Public videos from every workspace. Public videos play directly in the web player, even when signed out.
+
+![AevumFlow explore page](/docs/screenshots/explore.png)
+
+## Workspaces & Folder Privacy
+
+Every account owns a personal workspace and can be invited to other workspaces with one of four roles: **Owner**, **Admin**, **Member**, or **Viewer**.
+
+Folders organize videos inside a workspace and support three privacy modes:
+
+| Privacy Mode | Who can access the folder |
+| --- | --- |
+| **Workspace wide** | Every member of the folder's workspace |
+| **Invitation** | The folder creator and invited workspace members |
+| **Private** | Only the folder creator |
+
+## Video Visibility Scopes
+
+When uploading or editing a video, choose who can watch it:
+
+- **Public** — Everyone, and listed on `/explore`.
+- **Workspace** — Members of the video's workspace (default for new uploads).
+- **Folder** — Members who have access to the video's folder.
+- **Private** — Only the uploader, plus any extra user IDs listed under *Also allow these user IDs*.
+
+## Your Profile & Profile Picture
+
+Every user has a profile page at `/u/<username>`, linked from the profile dropdown in the top bar.
+
+![AevumFlow user profile page](/docs/screenshots/profile.png)
+
+- Upload, change, or remove your **profile picture** (JPEG, PNG, WebP, or GIF up to 5 MB) directly on your profile page or in **Settings** (`/settings`).
+- Update your first, middle (optional), and last name, date of birth, and `@username` in **Settings**. Usernames can be changed once every 24 hours, and previous usernames are held for 7 days before others can claim them.
+
+## API Keys
+
+Create API keys in **API keys** (`/api-keys`) to play videos you have access to in external HLS players by appending `?key=<your-key>` to the `master.m3u8` URL. Keys default to 3 months of validity unless you choose a custom date or disable expiry.
