@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
+import { SettingsSection } from "@/components/settings-section"
 import { HOME_HOVER_OPTIONS, isHomeHoverPreview, type HomeHoverPreview } from "@/lib/hover-preview"
 import {
     clampWorkerConcurrency,
@@ -72,13 +73,19 @@ export function SiteSettingsForm({
     }
 
     return (
-        <div className="flex flex-col gap-8">
+        <div>
+            <SettingsSection
+                title="Accounts"
+                description={smtpEnabled
+                    ? "What new and existing accounts must confirm by email."
+                    : "What new and existing accounts must confirm by email. SMTP is off, so these can't send anything until it's on."}
+            >
+            <div className="max-w-2xl space-y-6">
             <div className="flex items-start justify-between gap-6">
                 <div className="space-y-1">
                     <Label htmlFor="require-verification">Require email verification</Label>
                     <p className="text-sm text-muted-foreground">
                         New accounts must open the verification email before they can sign in.
-                        {smtpEnabled ? "" : " SMTP is off, so this does not send email."}
                     </p>
                 </div>
                 <Switch
@@ -94,7 +101,6 @@ export function SiteSettingsForm({
                     <Label htmlFor="require-email-change-code">Email a code to change email</Label>
                     <p className="text-sm text-muted-foreground">
                         When mail is configured, a code is sent to the current email and then to the new email. Turn this off to change the email with the current password.
-                        {smtpEnabled ? "" : " SMTP is off, so this does not send email."}
                     </p>
                 </div>
                 <Switch
@@ -110,7 +116,6 @@ export function SiteSettingsForm({
                     <Label htmlFor="require-password-change-code">Email a code to change password</Label>
                     <p className="text-sm text-muted-foreground">
                         When mail is configured, a code is sent before the password can be changed. Turn this off to change it with the current password.
-                        {smtpEnabled ? "" : " SMTP is off, so this does not send email."}
                     </p>
                 </div>
                 <Switch
@@ -120,7 +125,11 @@ export function SiteSettingsForm({
                     disabled={!smtpEnabled}
                 />
             </div>
+            </div>
+            </SettingsSection>
 
+            <SettingsSection title="Playback" description="Who can play public links, and what Explore shows under the pointer.">
+            <div className="max-w-2xl space-y-6">
             <div className="flex items-start justify-between gap-6">
                 <div className="space-y-1">
                     <Label htmlFor="require-api-key">Require an API key for public videos</Label>
@@ -154,11 +163,19 @@ export function SiteSettingsForm({
                         ))}
                     </SelectContent>
                 </Select>
-                <p className="text-sm text-muted-foreground">{selected?.description}</p>
+                <p className="text-sm text-muted-foreground">
+                    {selected?.description} A GIF or muted preview is made for new uploads. Videos without one yet zoom instead.
+                </p>
             </div>
+            </div>
+            </SettingsSection>
 
+            <SettingsSection
+                title="Workers"
+                description={`How many videos each worker processes at once, from 1 to ${WORKER_CONCURRENCY_MAX}. Changes apply live, without restarting containers.`}
+            >
             <div className="space-y-4">
-                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 max-w-2xl">
+                <div className="grid max-w-2xl grid-cols-1 gap-6 sm:grid-cols-2">
                     <div className="space-y-2">
                         <div className="flex items-center justify-between gap-2">
                             <Label htmlFor="encode-workers">Encoder workers</Label>
@@ -223,15 +240,16 @@ export function SiteSettingsForm({
                         </div>
                     </div>
                 </div>
-                <p className="text-sm text-muted-foreground">
-                    How many videos each worker service processes at the same time (1–{WORKER_CONCURRENCY_MAX}). Drag the slider or enter a custom count. Changes take effect live without restarting containers.
-                </p>
             </div>
+            </SettingsSection>
 
-            <div>
-                <Button type="button" onClick={onSave} disabled={isSaving}>
-                    {isSaving ? "Saving..." : "Save settings"}
-                </Button>
+            <div className="grid gap-x-10 border-t py-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 lg:col-start-2">
+                    <Button type="button" onClick={onSave} disabled={isSaving}>
+                        {isSaving ? "Saving…" : "Save settings"}
+                    </Button>
+                    <p className="text-sm text-muted-foreground">Saves accounts, playback, and workers.</p>
+                </div>
             </div>
         </div>
     )

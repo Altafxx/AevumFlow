@@ -4,6 +4,8 @@ import { zodError } from "@/lib/schemas/result"
 
 const MAX_EXPIRY_MONTHS = 12 * 10
 
+export const MAX_ACTIVE_API_KEYS = 10
+
 export const apiKeyNameSchema = z.string().trim().min(1, "Enter a name for this key").max(60, "Name must be 60 characters or fewer").refine((name) => !/[\u0000-\u001F]/.test(name), "Name cannot include line breaks")
 
 export function apiKeyExpirySchema(now = new Date()) {

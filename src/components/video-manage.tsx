@@ -3,7 +3,6 @@ import { ROUTES } from "@/lib/routes"
 
 import { deleteVideo, updateVideoDetails } from "@/app/action/video"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import {
     Dialog,
     DialogContent,
@@ -15,6 +14,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { Pencil, Trash2 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 import { toast } from "sonner"
@@ -35,6 +35,7 @@ export function VideoManage({
     canDelete: boolean
 }) {
     const router = useRouter()
+    const [editOpen, setEditOpen] = useState(false)
     const [nextTitle, setNextTitle] = useState(title)
     const [nextDescription, setNextDescription] = useState(description)
     const [isSaving, setIsSaving] = useState(false)
@@ -42,6 +43,12 @@ export function VideoManage({
     const [confirmDelete, setConfirmDelete] = useState(false)
 
     if (!canUpdate && !canDelete) return null
+
+    const openEdit = () => {
+        setNextTitle(title)
+        setNextDescription(description)
+        setEditOpen(true)
+    }
 
     const save = async () => {
         const parsed = ownerVideoSchema.safeParse({ title: nextTitle, description: nextDescription })
@@ -57,6 +64,7 @@ export function VideoManage({
                 return
             }
             toast.success(result.message)
+            setEditOpen(false)
             router.refresh()
         } finally {
             setIsSaving(false)
@@ -81,14 +89,31 @@ export function VideoManage({
     }
 
     return (
-        <Card className="border bg-card/50 backdrop-blur-xs">
-            <CardHeader>
-                <CardTitle>Video details</CardTitle>
-                <CardDescription>Update the title and description, or remove the video.</CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-                {canUpdate && (
-                    <>
+        <div className="flex shrink-0 items-center gap-1">
+            {canUpdate && (
+                <Button type="button" variant="ghost" size="icon" aria-label="Edit video details" onClick={openEdit}>
+                    <Pencil className="h-4 w-4" />
+                </Button>
+            )}
+            {canDelete && (
+                <Button type="button" variant="ghost" size="icon" aria-label="Delete video" onClick={() => setConfirmDelete(true)}>
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                </Button>
+            )}
+
+            <Dialog open={editOpen} onOpenChange={setEditOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Edit video details</DialogTitle>
+                        <DialogDescription>Change the title and description people see on this page.</DialogDescription>
+                    </DialogHeader>
+                    <form
+                        className="flex flex-col gap-4"
+                        onSubmit={(event) => {
+                            event.preventDefault()
+                            void save()
+                        }}
+                    >
                         <div className="flex flex-col gap-2">
                             <Label htmlFor="video-title">Title</Label>
                             <Input
@@ -101,44 +126,41 @@ export function VideoManage({
                             <Label htmlFor="video-description">Description</Label>
                             <Textarea
                                 id="video-description"
+                                rows={5}
                                 value={nextDescription}
                                 onChange={(event) => setNextDescription(event.target.value)}
                             />
                         </div>
-                        <Button type="button" onClick={save} disabled={isSaving} className="w-fit">
-                            {isSaving ? "Saving" : "Save details"}
-                        </Button>
-                    </>
-                )}
-                {canDelete && (
-                    <Button
-                        type="button"
-                        variant="destructive"
-                        className="w-fit"
-                        onClick={() => setConfirmDelete(true)}
-                    >
-                        Delete video
-                    </Button>
-                )}
-            </CardContent>
+                        <DialogFooter>
+                            <Button type="button" variant="outline" onClick={() => setEditOpen(false)} disabled={isSaving}>
+                                Cancel
+                            </Button>
+                            <Button type="submit" disabled={isSaving || !nextTitle.trim()}>
+                                {isSaving ? "Saving…" : "Save changes"}
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+
             <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>Delete this video?</DialogTitle>
                         <DialogDescription>
-                            This removes the video and its files. This cannot be undone.
+                            This removes {title} and its files for everyone. This can&apos;t be undone.
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter>
-                        <Button variant="outline" onClick={() => setConfirmDelete(false)}>
+                        <Button variant="outline" onClick={() => setConfirmDelete(false)} disabled={isDeleting}>
                             Cancel
                         </Button>
                         <Button variant="destructive" onClick={remove} disabled={isDeleting}>
-                            {isDeleting ? "Deleting" : "Delete"}
+                            {isDeleting ? "Deleting…" : "Delete video"}
                         </Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
-        </Card>
+        </div>
     )
 }

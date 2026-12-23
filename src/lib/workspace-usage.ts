@@ -65,6 +65,7 @@ export async function fetchWorkspaceUsageStatistics(): Promise<{ workspaceName: 
                     ownerName: ownerLabel(video.owner),
                     viewCount: video.viewCount,
                     storageBytes: storage.get(video.id) ?? 0,
+                    createdAt: video.createdAt.toISOString(),
                 }))
                 .sort((a, b) => b.viewCount - a.viewCount || b.storageBytes - a.storageBytes),
             folders: folders

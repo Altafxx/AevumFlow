@@ -1,7 +1,6 @@
 "use client"
 
 import { Users } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
 import { isSuperAdminRole, type Role } from "@/lib/permission-map"
 import { displayName } from "./format"
 import { ResourceTableV1 } from "./resource-table"
@@ -65,9 +64,10 @@ export function UsersTableV1({ users, actorRole }: { users: AdminUser[]; actorRo
                     header: "Verification",
                     sortValue: (user) => user.emailVerified ? "Verified" : "Unverified",
                     cell: (user) => (
-                        <Badge variant={user.emailVerified ? "secondary" : "outline"}>
-                            {user.emailVerified ? "Verified" : "Unverified"}
-                        </Badge>
+                        <span className="inline-flex items-center gap-2 whitespace-nowrap">
+                            <span aria-hidden className={`size-2 rounded-full ${user.emailVerified ? "bg-emerald-500" : "bg-muted-foreground/50"}`} />
+
+                        </span>
                     ),
                 },
                 ...(isSuperAdminRole(actorRole)

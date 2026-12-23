@@ -17,7 +17,6 @@ import {
 import type { LucideIcon } from "lucide-react"
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import {
     Empty,
     EmptyDescription,
@@ -87,26 +86,16 @@ export function RefreshTableButton() {
     )
 }
 
-export function TableCard({
-    title,
-    description,
-    children,
-}: {
-    title: string
-    description: ReactNode
-    children: ReactNode
-}) {
+/** A table with its one-line description and a refresh button, for use inside a tab. */
+export function TableSection({ description, children }: { description: ReactNode; children: ReactNode }) {
     return (
-        <Card>
-            <CardHeader>
-                <div className="flex items-center justify-between gap-3">
-                    <CardTitle className="min-w-0">{title}</CardTitle>
-                    <RefreshTableButton />
-                </div>
-                <CardDescription>{description}</CardDescription>
-            </CardHeader>
-            <CardContent>{children}</CardContent>
-        </Card>
+        <div className="flex flex-col gap-4">
+            <div className="flex items-start justify-between gap-3">
+                <p className="max-w-[75ch] text-sm text-muted-foreground">{description}</p>
+                <RefreshTableButton />
+            </div>
+            {children}
+        </div>
     )
 }
 

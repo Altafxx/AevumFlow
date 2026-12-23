@@ -15,10 +15,9 @@ export default async function SettingsPage() {
     if (!settings) redirect(ROUTES.loginFrom(ROUTES.settings))
 
     return (
-        <main className="flex flex-col min-h-screen py-24 px-4">
-            <div className="max-w-2xl mx-auto w-full">
-                <AccountSettings initial={settings} />
-            </div>
+        <main className="relative isolate mx-auto w-full max-w-7xl pb-24 pt-10 sm:pt-14">
+            <div aria-hidden className="fixed inset-0 -z-10 bg-background" />
+            <AccountSettings initial={settings} />
         </main>
     )
 }

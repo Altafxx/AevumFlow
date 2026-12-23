@@ -84,6 +84,8 @@ export type UsageVideo = {
     ownerName: string | null
     viewCount: number
     storageBytes: number
+    /** ISO upload time. */
+    createdAt: string
 }
 
 export type UsageFolder = {

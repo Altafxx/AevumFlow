@@ -2,10 +2,11 @@
 
 import { createApiKey, revokeApiKey, updateApiKey } from "@/app/action/api-key"
 import { defaultApiKeyExpiry, expiryInstantFromDateInput, toDateInputValue } from "@/lib/api-key-expiry"
-import { readApiKeyWrite } from "@/lib/schemas/api-key"
+import { MAX_ACTIVE_API_KEYS, readApiKeyWrite } from "@/lib/schemas/api-key"
 import type { ApiKeyRecord } from "@/lib/api-key"
+import { relativeTimeLabel } from "@/lib/relative-time"
+import { SettingsSection } from "@/components/settings-section"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -20,15 +21,16 @@ function defaultExpiryDate() {
 
 function formatWhen(iso: string | null) {
     if (!iso) return "Never"
-    return new Intl.DateTimeFormat(undefined, {
-        dateStyle: "medium",
-        timeStyle: "short",
-    }).format(new Date(iso))
+    return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(iso))
+}
+
+function isExpired(key: ApiKeyRecord) {
+    return key.expiresAt != null && new Date(key.expiresAt).getTime() <= Date.now()
 }
 
 function expiryLabel(key: ApiKeyRecord) {
-    if (!key.expiresAt) return "Does not expire"
-    if (new Date(key.expiresAt).getTime() <= Date.now()) return `Expired ${formatWhen(key.expiresAt)}`
+    if (!key.expiresAt) return "Never expires"
+    if (isExpired(key)) return `Expired ${formatWhen(key.expiresAt)}`
     return `Expires ${formatWhen(key.expiresAt)}`
 }
 
@@ -256,27 +258,58 @@ export function ApiKeysManager({ initialKeys }: { initialKeys: ApiKeyRecord[] })
         }
     }
 
-    return (
-        <div className="space-y-8">
-            <div className="space-y-2">
-                <h1 className="text-3xl font-bold">API keys</h1>
-                <p className="text-muted-foreground">
-                    Create a key to play videos from a <span className="font-mono text-sm">master.m3u8</span> link in
-                    VLC, QuickTime, or another player. The key acts as your account, so it can open any video you are
-                    allowed to watch, including public videos when an admin requires a key. Add it to the playback URL
-                    as <span className="font-mono text-sm">?key=</span>. A new key expires after 3 months. You can
-                    choose another date or turn expiry off.
-                </p>
-            </div>
+    const activeCount = keys.filter((key) => !isExpired(key)).length
 
+    return (
+        <div>
+            <header className="pb-8">
+                <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">API keys</h1>
+                <p className="mt-2 max-w-[62ch] text-muted-foreground">
+                    Play your videos in VLC, QuickTime, or any other HLS player. Copy a video&apos;s playback URL from its page and add a key to the end.
+                </p>
+                <div className="mt-6 overflow-hidden rounded-lg border bg-muted/40 px-4 py-3 font-mono text-sm text-muted-foreground sm:px-5" aria-label="Example playback URL with an API key">
+                    <p className="truncate">
+                        <span>https://…/master.m3u8</span>
+                        <span className="font-medium text-foreground">?key={secret ?? "af_your-key"}</span>
+                    </p>
+                </div>
+            </header>
+
+            {secret && (
+                <div className="mb-8 space-y-3 rounded-xl border border-[#F5A524]/50 bg-[#F5A524]/5 p-5">
+                    <div>
+                        <p className="font-medium">Copy this key now. You won&apos;t see it again.</p>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                            Anyone with this key can watch the videos your account can watch, so treat it like a password.
+                            {created?.expiresAt
+                                ? ` It stops working ${formatWhen(created.expiresAt)}.`
+                                : " It doesn't expire."}
+                        </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <Input readOnly value={secret} className="font-mono" aria-label="New API key" onFocus={(event) => event.target.select()} />
+                        <Button type="button" variant="outline" onClick={() => void copySecret()}>
+                            {copied ? <Check /> : <Copy />}
+                            {copied ? "Copied" : "Copy"}
+                        </Button>
+                    </div>
+                    <Button type="button" variant="ghost" size="sm" className="-ml-2" onClick={() => { setSecret(null); setCreated(null) }}>
+                        Done
+                    </Button>
+                </div>
+            )}
+
+            <SettingsSection
+                title="Create a key"
+                description="A key acts as your account, so it opens any video you can watch, including public videos when an admin requires a key. New keys expire after 3 months unless you pick another date or turn expiry off."
+            >
             <form
+                className="max-w-xl space-y-5"
                 onSubmit={(event) => {
                     event.preventDefault()
                     void create()
                 }}
             >
-                <Card>
-                    <CardContent className="space-y-3 p-6">
                 <div className="grid grid-cols-2 gap-3">
                     <div className="flex flex-col gap-2">
                         <Label htmlFor="api-key-name">Key name</Label>
@@ -300,8 +333,8 @@ export function ApiKeysManager({ initialKeys }: { initialKeys: ApiKeyRecord[] })
                         />
                     </div>
                 </div>
-                <p className="text-sm text-muted-foreground">
-                    The key stops working at the end of this day. The date starts at 3 months from today.
+                <p className="-mt-2 text-sm text-muted-foreground">
+                    The key stops working at the end of this day.
                 </p>
                 <div className="flex items-start justify-between gap-6">
                     <div className="space-y-1">
@@ -319,52 +352,42 @@ export function ApiKeysManager({ initialKeys }: { initialKeys: ApiKeyRecord[] })
                     />
                 </div>
                 <Button type="submit" disabled={creating || name.trim() === ""}>
-                    {creating ? "Creating..." : "Create API key"}
+                    {creating ? "Creating…" : "Create key"}
                 </Button>
-                    </CardContent>
-                </Card>
             </form>
+            </SettingsSection>
 
-            {secret && (
-                <div className="space-y-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-6 shadow-sm">
-                    <p className="text-sm font-medium">Copy this key now. It will not be shown again.</p>
-                    <p className="text-sm text-muted-foreground">
-                        Anyone with this key can watch the videos your account can watch. Treat it like a password.
-                        {created?.expiresAt
-                            ? ` It expires ${formatWhen(created.expiresAt)}.`
-                            : " It does not expire."}
-                    </p>
-                    <div className="flex items-center gap-2">
-                        <Input readOnly value={secret} className="font-mono" aria-label="New API key" />
-                        <Button type="button" variant="outline" onClick={() => void copySecret()}>
-                            {copied ? <Check /> : <Copy />}
-                            Copy
-                        </Button>
-                    </div>
-                    <p className="break-all font-mono text-xs text-muted-foreground">?key={secret}</p>
-                    <Button type="button" variant="ghost" size="sm" onClick={() => { setSecret(null); setCreated(null) }}>
-                        Hide key
-                    </Button>
-                </div>
-            )}
-
+            <SettingsSection
+                title="Your keys"
+                count={`${activeCount} of ${MAX_ACTIVE_API_KEYS} active`}
+                description="Expired keys stop playing and don't count toward the limit. Revoke a key you no longer use."
+            >
             {keys.length === 0 ? (
-                <Card>
-                    <CardContent className="flex flex-col items-center gap-3 px-6 py-12 text-center">
-                        <KeyRound className="text-muted-foreground" />
-                        <p className="text-sm text-muted-foreground">No API keys yet.</p>
-                    </CardContent>
-                </Card>
+                <div className="flex items-center gap-3 rounded-xl border border-dashed px-5 py-6 text-sm text-muted-foreground">
+                    <KeyRound size={18} aria-hidden className="shrink-0" />
+                    No keys yet. Create one above to play videos outside AevumFlow.
+                </div>
             ) : (
-                <Card>
-                    <div className="divide-y">
-                    {keys.map((key) => (
-                        <div key={key.id} className="flex items-center justify-between gap-4 p-6">
-                            <div className="min-w-0">
-                                <p className="font-medium">{key.name}</p>
-                                <p className="truncate font-mono text-sm text-muted-foreground">{key.prefix}…</p>
-                                <p className="text-xs text-muted-foreground">
-                                    Created {formatWhen(key.createdAt)} · {expiryLabel(key)} · Used {key.useCount.toLocaleString()} times · Last used {formatWhen(key.lastUsedAt)}
+                <ul className="-my-3 divide-y">
+                    {keys.map((key) => {
+                        const expired = isExpired(key)
+                        return (
+                        <li key={key.id} className="flex items-center gap-4 py-3">
+                            <span
+                                aria-hidden
+                                className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${expired ? "border border-dashed text-muted-foreground" : "bg-muted"}`}
+                            >
+                                <KeyRound size={16} />
+                            </span>
+                            <div className="min-w-0 flex-1">
+                                <p className="flex min-w-0 items-baseline gap-2">
+                                    <span className={`truncate font-medium ${expired ? "text-muted-foreground" : ""}`}>{key.name}</span>
+                                    <span className="shrink-0 font-mono text-xs text-muted-foreground">{key.prefix}…</span>
+                                </p>
+                                <p className="mt-0.5 flex flex-wrap gap-x-4 gap-y-0.5 text-sm text-muted-foreground" suppressHydrationWarning>
+                                    <span className={expired ? "font-medium text-destructive" : undefined}>{expiryLabel(key)}</span>
+                                    <span>{key.useCount === 0 ? "Never used" : `Used ${key.useCount.toLocaleString()} ${key.useCount === 1 ? "time" : "times"}`}</span>
+                                    {key.lastUsedAt ? <span>Last used {relativeTimeLabel(key.lastUsedAt).toLowerCase()}</span> : null}
                                 </p>
                             </div>
                             <div className="flex shrink-0 items-center gap-1">
@@ -381,11 +404,12 @@ export function ApiKeysManager({ initialKeys }: { initialKeys: ApiKeyRecord[] })
                                     }}
                                 />
                             </div>
-                        </div>
-                    ))}
-                    </div>
-                </Card>
+                        </li>
+                        )
+                    })}
+                </ul>
             )}
+            </SettingsSection>
         </div>
     )
 }

@@ -5,7 +5,7 @@ import { useSession } from "next-auth/react"
 import { Button } from "./ui/button"
 import { signOut } from "next-auth/react"
 import Link from "next/link"
-import { LogOut, LogIn, UserPlus, User, KeyRound, Settings, BarChart3, FolderIcon, Shield, type LucideIcon } from "lucide-react"
+import { LogOut, LogIn, UserPlus, UserCog, KeyRound, Settings, BarChart3, FolderIcon, Shield, type LucideIcon } from "lucide-react"
 import { UserAvatar } from "./user-avatar"
 import { hasOwnStatistics, isStaffRole } from "@/lib/permission-map"
 import { workspaceRoleHas, type WorkspaceRole } from "@/lib/workspace-roles"
@@ -33,9 +33,11 @@ function SignedOutActions() {
 
 export function AuthStatus({
   workspaceRole = null,
+  workspaceName = null,
   initialSignedIn = false,
 }: {
   workspaceRole?: WorkspaceRole | null
+  workspaceName?: string | null
   initialSignedIn?: boolean
 }) {
   const { data: session, status } = useSession()
@@ -69,6 +71,17 @@ export function AuthStatus({
     <div role="presentation" className="px-4 pt-1 pb-0.5 text-xs font-medium text-muted-foreground">{label}</div>
   )
   const divider = <div role="separator" className="my-1 border-t" />
+  const identity = (
+    <>
+      <UserAvatar name={session.user?.name} username={session.user?.username} image={session.user?.image} size="md" />
+      <span className="min-w-0">
+        <span className="block truncate text-sm font-medium">{session.user?.name || session.user?.username || session.user?.email}</span>
+        <span className="block truncate text-xs text-muted-foreground">
+          {session.user?.username ? "View your profile" : session.user?.email}
+        </span>
+      </span>
+    </>
+  )
 
   return (
     <div className="relative" ref={rootRef} onBlur={onRootBlur}>
@@ -96,20 +109,29 @@ export function AuthStatus({
           role="menu"
           aria-label="Account"
           onKeyDown={onMenuKeyDown}
-          className="absolute right-0 mt-2 w-60 py-1.5 bg-background border rounded-md shadow-lg"
+          className="absolute right-0 mt-2 w-64 py-1.5 bg-background border rounded-md shadow-lg"
         >
-          <div role="presentation" className="flex items-center gap-3 px-4 py-2.5">
-            <UserAvatar name={session.user?.name} username={session.user?.username} image={session.user?.image} size="md" />
-            <div className="min-w-0">
-              <p className="truncate text-sm font-medium">{session.user?.name || session.user?.username || session.user?.email}</p>
-              <p className="truncate text-xs text-muted-foreground">
-                {session.user?.username ? `@${session.user.username}` : session.user?.email}
-              </p>
-            </div>
-          </div>
+          {session.user?.username ? (
+            <Link
+              href={ROUTES.profile(session.user.username)}
+              role="menuitem"
+              onClick={() => close()}
+              className="mx-1.5 mb-1 flex items-center gap-3 rounded-md px-2.5 py-2 transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {identity}
+            </Link>
+          ) : (
+            <div role="presentation" className="mx-1.5 mb-1 flex items-center gap-3 px-2.5 py-2">{identity}</div>
+          )}
+          {item(ROUTES.settings, UserCog, "Account settings")}
+          {item(ROUTES.apiKeys, KeyRound, "API keys")}
+          {canOpenOwnStats ? item(ROUTES.statistics, BarChart3, "Your statistics") : null}
 
           {divider}
-          {heading("Workspace")}
+          <div role="presentation" className="flex items-baseline justify-between gap-3 px-4 pt-1 pb-0.5 text-xs">
+            <span className="shrink-0 font-medium text-muted-foreground">Workspace</span>
+            {workspaceName ? <span className="truncate text-muted-foreground/70">{workspaceName}</span> : null}
+          </div>
           {item(ROUTES.workspace, Settings, "Settings")}
           {item(ROUTES.folders, FolderIcon, "Folders")}
           {canOpenWorkspaceStats ? item(ROUTES.workspaceStatistics, BarChart3, "Statistics") : null}
@@ -118,21 +140,16 @@ export function AuthStatus({
             <>
               {divider}
               {heading("Admin")}
-              {item(ROUTES.admin, Shield, "Admin")}
+              {item(ROUTES.admin, Shield, "Admin panel")}
               {item(ROUTES.adminStatistics, BarChart3, "Statistics")}
             </>
           ) : null}
 
           {divider}
-          {session.user?.username ? item(ROUTES.profile(session.user.username), User, "Profile") : null}
-          {item(ROUTES.settings, Settings, "Settings")}
-          {canOpenOwnStats ? item(ROUTES.statistics, BarChart3, "Statistics") : null}
-          {item(ROUTES.apiKeys, KeyRound, "API keys")}
-          <div role="presentation" className="flex items-center justify-between px-4 py-1.5">
-            <span className="text-sm">Theme</span>
+          <div role="presentation" className="flex items-center justify-between px-4 py-1">
+            <span className="text-sm text-muted-foreground">Theme</span>
             <ThemeSegment />
           </div>
-          {divider}
           <Button
             role="menuitem"
             variant="ghost"

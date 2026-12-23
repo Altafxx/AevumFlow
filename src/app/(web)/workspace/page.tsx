@@ -15,10 +15,9 @@ export default async function WorkspacePage() {
     if (!settings) redirect(ROUTES.loginFrom(ROUTES.workspace))
 
     return (
-        <main className="flex flex-col min-h-screen py-24 px-4">
-            <div className="max-w-3xl mx-auto w-full">
-                <WorkspaceManager initial={settings} />
-            </div>
+        <main className="relative isolate mx-auto w-full max-w-5xl pb-24 pt-10 sm:pt-14">
+            <div aria-hidden className="fixed inset-0 -z-10 bg-background" />
+            <WorkspaceManager initial={settings} />
         </main>
     )
 }

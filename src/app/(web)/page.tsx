@@ -52,7 +52,7 @@ export default async function LandingPage() {
         ? { href: ROUTES.home, label: "Open your workspace" }
         : { href: ROUTES.register, label: "Create an account" }
     const secondary = canUpload
-        ? { href: ROUTES.upload, label: "Upload a video" }
+        ? { href: ROUTES.upload, label: "Upload" }
         : { href: ROUTES.explore, label: "Browse public videos" }
 
     return (

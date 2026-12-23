@@ -166,7 +166,7 @@ export default function NavbarV2({
 
                         <div className="flex items-center gap-1 border-l pl-2 sm:pl-3">
                             {signedIn ? null : <ThemeToggle />}
-                            <AuthStatus workspaceRole={nav?.current.role ?? null} initialSignedIn={initialSignedIn} />
+                            <AuthStatus workspaceRole={nav?.current.role ?? null} workspaceName={nav?.current.name ?? null} initialSignedIn={initialSignedIn} />
                         </div>
                     </div>
                 </div>

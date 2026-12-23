@@ -3,7 +3,7 @@
 import { fetchVideoQueue } from "@/app/action/admin"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { TableCard } from "./resource-table"
+import { TableSection } from "./resource-table"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ListOrdered } from "lucide-react"
@@ -79,6 +79,84 @@ export function QueueTabBadge() {
     return <Badge variant="secondary">{jobs.length}</Badge>
 }
 
+function QueueState({ state }: { state: VideoQueueJob["state"] }) {
+    return (
+        <span className="inline-flex items-center gap-2 whitespace-nowrap">
+            <span aria-hidden className={`size-2 rounded-full ${state === "running" ? "bg-[#F5A524]" : "bg-muted-foreground/50"}`} />
+            {state === "running" ? "Encoding" : "Waiting"}
+        </span>
+    )
+}
+
+/** What the workers are doing right now, refreshed with the queue. */
+export function NowEncoding() {
+    const jobs = useContext(QueueContext)
+    const running = jobs.filter((job) => job.state === "running")
+    const waiting = jobs.filter((job) => job.state === "waiting")
+    const next = waiting.slice(0, 3)
+
+    if (jobs.length === 0) {
+        return (
+            <section aria-label="Now encoding" className="flex items-center gap-3 rounded-xl border px-5 py-4 text-sm">
+                <span aria-hidden className="size-2 shrink-0 rounded-full bg-emerald-500" />
+                <p>
+                    <span className="font-medium">Workers are idle.</span>{" "}
+                    <span className="text-muted-foreground">New uploads start encoding here as soon as they finish uploading.</span>
+                </p>
+            </section>
+        )
+    }
+
+    return (
+        <section aria-labelledby="now-encoding" className="rounded-xl border p-5 sm:p-6">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                <h2 id="now-encoding" className="font-semibold">Now encoding</h2>
+                <p className="text-sm text-muted-foreground" aria-live="polite">
+                    {running.length} running{waiting.length > 0 ? `, ${waiting.length} waiting` : ""}
+                </p>
+            </div>
+
+            {running.length > 0 ? (
+                <ul className="mt-4 space-y-4">
+                    {running.map((job) => (
+                        <li key={job.id}>
+                            <div className="flex items-baseline justify-between gap-4 text-sm">
+                                <Link
+                                    href={ROUTES.video(job.publicId)}
+                                    className="min-w-0 truncate font-medium underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                >
+                                    {job.title}
+                                </Link>
+                                <span className="shrink-0 tabular-nums text-muted-foreground">
+                                    {job.resolution ?? "Preparing"}
+                                </span>
+                            </div>
+                            <div className="relative mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
+                                <div className="encoding-sweep absolute inset-y-0 left-0 rounded-full bg-[#F5A524]" />
+                            </div>
+                        </li>
+                    ))}
+                </ul>
+            ) : null}
+
+            {next.length > 0 ? (
+                <p className="mt-4 text-sm text-muted-foreground">
+                    Up next:{" "}
+                    {next.map((job, index) => (
+                        <span key={job.id}>
+                            {index > 0 ? ", " : ""}
+                            <Link href={ROUTES.video(job.publicId)} className="text-foreground underline-offset-4 hover:underline">
+                                {job.title}
+                            </Link>
+                        </span>
+                    ))}
+                    {waiting.length > next.length ? ` and ${waiting.length - next.length} more` : ""}.
+                </p>
+            ) : null}
+        </section>
+    )
+}
+
 export function QueuePanel() {
     const jobs = useContext(QueueContext)
     const running = jobs.filter((job) => job.state === "running").length
@@ -95,8 +173,7 @@ export function QueuePanel() {
                     : `${waiting} videos are waiting.`
 
     return (
-        <TableCard
-            title="Queue"
+        <TableSection
             description={`The encode and thumbnail workers take the oldest videos first, as many at once as Settings allows. ${summary}`}
         >
                 {jobs.length === 0 ? (
@@ -129,11 +206,7 @@ export function QueuePanel() {
                                 <TableRow key={job.id}>
                                     <TableCell>{job.position}</TableCell>
                                     <TableCell>
-                                        {job.state === "running" ? (
-                                            <Badge>Running</Badge>
-                                        ) : (
-                                            <Badge variant="secondary">Waiting</Badge>
-                                        )}
+                                        <QueueState state={job.state} />
                                     </TableCell>
                                     <TableCell>{displayName(job.resolution)}</TableCell>
                                     <TableCell>
@@ -155,6 +228,6 @@ export function QueuePanel() {
                         </TableBody>
                     </Table>
                 )}
-        </TableCard>
+        </TableSection>
     )
 }

@@ -1,11 +1,13 @@
-import { Badge } from "@/components/ui/badge"
+import { VISIBILITY_ICONS } from "@/components/visibility-choice"
 import { formatVideoVisibility, VideoVisibility } from "@/lib/video-visibility"
 
 export function AccessBadgeV1({ visibility }: { visibility: VideoVisibility }) {
+    const Icon = VISIBILITY_ICONS[visibility]
     return (
-        <Badge variant={visibility === VideoVisibility.PUBLIC ? "secondary" : "outline"}>
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <Icon size={14} aria-hidden className="text-muted-foreground" />
             {formatVideoVisibility(visibility)}
-        </Badge>
+        </span>
     )
 }
 
@@ -16,7 +18,15 @@ export function VideoStatusBadgeV1({
     isProcessing: boolean
     isReady: boolean
 }) {
-    if (isProcessing) return <Badge variant="secondary">Processing</Badge>
-    if (isReady) return <Badge>Ready</Badge>
-    return <Badge variant="outline">Not ready</Badge>
+    const [label, dot] = isProcessing
+        ? ["Processing", "bg-[#F5A524]"]
+        : isReady
+            ? ["Ready", "bg-emerald-500"]
+            : ["Not ready", "bg-muted-foreground/50"]
+    return (
+        <span className="inline-flex items-center gap-2 whitespace-nowrap">
+            <span aria-hidden className={`size-2 rounded-full ${dot}`} />
+            {label}
+        </span>
+    )
 }

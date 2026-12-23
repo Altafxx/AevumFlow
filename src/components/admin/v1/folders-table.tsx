@@ -1,12 +1,17 @@
 "use client"
 
-import { Folder } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
-import { formatFolderVisibility } from "@/lib/folder-visibility"
+import { Folder, Lock, UserPlus, Users, type LucideIcon } from "lucide-react"
+import { formatFolderVisibility, FolderVisibility } from "@/lib/folder-visibility"
 import { displayName, formatCreatedAt } from "./format"
 import { ResourceTableV1 } from "./resource-table"
 import type { AdminFolder } from "./types"
 import { FolderEditDialog } from "./folder-edit-dialog"
+
+const PRIVACY_ICONS: Record<FolderVisibility, LucideIcon> = {
+    [FolderVisibility.WORKSPACE]: Users,
+    [FolderVisibility.INVITATION]: UserPlus,
+    [FolderVisibility.PRIVATE]: Lock,
+}
 
 export function FoldersTableV1({ folders, canManage }: { folders: AdminFolder[]; canManage: boolean }) {
     return (
@@ -48,7 +53,15 @@ export function FoldersTableV1({ folders, canManage }: { folders: AdminFolder[];
                     id: "privacy",
                     header: "Privacy",
                     sortValue: (folder) => formatFolderVisibility(folder.visibility),
-                    cell: (folder) => <Badge variant="secondary">{formatFolderVisibility(folder.visibility)}</Badge>,
+                    cell: (folder) => {
+                        const Icon = PRIVACY_ICONS[folder.visibility]
+                        return (
+                            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                                <Icon size={14} aria-hidden className="text-muted-foreground" />
+                                {formatFolderVisibility(folder.visibility)}
+                            </span>
+                        )
+                    },
                 },
                 {
                     id: "owner",

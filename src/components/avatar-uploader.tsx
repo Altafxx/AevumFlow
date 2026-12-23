@@ -3,7 +3,7 @@
 import { removeAccountAvatar, uploadAccountAvatar } from "@/app/action/account"
 import { Button } from "@/components/ui/button"
 import { UserAvatar } from "@/components/user-avatar"
-import { Camera, Trash2 } from "lucide-react"
+import { Camera, Loader2, Trash2 } from "lucide-react"
 import { useSession } from "next-auth/react"
 import { useRouter } from "next/navigation"
 import { useRef, useState } from "react"
@@ -14,11 +14,15 @@ export function AvatarUploader({
     username,
     initialImage,
     size = "lg",
+    compact = false,
+    className,
 }: {
     name?: string | null
     username?: string | null
     initialImage: string | null
     size?: "lg" | "xl"
+    compact?: boolean
+    className?: string
 }) {
     const { update } = useSession()
     const router = useRouter()
@@ -71,19 +75,42 @@ export function AvatarUploader({
         }
     }
 
+    const fileInput = (
+        <input
+            ref={inputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            className="hidden"
+            onChange={(event) => void handleFileChange(event)}
+            disabled={busy}
+        />
+    )
+
+    if (compact) {
+        return (
+            <div className="relative inline-flex shrink-0">
+                <UserAvatar name={name} username={username} image={image} size={size} className={className} />
+                {fileInput}
+                <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => inputRef.current?.click()}
+                    title={image ? "Change photo" : "Upload photo"}
+                    className="absolute -bottom-0.5 -right-0.5 inline-flex h-9 w-9 items-center justify-center rounded-full border-4 border-background bg-foreground text-background transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                >
+                    {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Camera className="h-4 w-4" aria-hidden />}
+                    <span className="sr-only">{image ? "Change photo" : "Upload photo"}</span>
+                </button>
+            </div>
+        )
+    }
+
     return (
         <div className="flex flex-wrap items-center gap-4">
-            <UserAvatar name={name} username={username} image={image} size={size} />
+            <UserAvatar name={name} username={username} image={image} size={size} className={className} />
             <div className="flex flex-col gap-2">
                 <div className="flex flex-wrap items-center gap-2">
-                    <input
-                        ref={inputRef}
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp,image/gif"
-                        className="hidden"
-                        onChange={(event) => void handleFileChange(event)}
-                        disabled={busy}
-                    />
+                    {fileInput}
                     <Button
                         type="button"
                         variant="outline"

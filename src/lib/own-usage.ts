@@ -60,6 +60,7 @@ export async function fetchOwnUsageStatistics(): Promise<UsageStatistics | null>
                 ownerName: name,
                 viewCount: video.viewCount,
                 storageBytes: storage.get(video.id) ?? 0,
+                createdAt: video.createdAt.toISOString(),
             }))
             .sort((a, b) => b.viewCount - a.viewCount || b.storageBytes - a.storageBytes),
         folders: folders

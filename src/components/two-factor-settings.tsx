@@ -9,11 +9,11 @@ import {
 } from "@/app/action/account"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
-import { Mail, ShieldCheck, Smartphone } from "lucide-react"
+import { SettingsSection } from "@/components/settings-section"
+import { Mail, Smartphone } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 
@@ -121,20 +121,13 @@ export function TwoFactorSettings({
     }
 
     return (
-        <Card>
-            <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                    <ShieldCheck className="h-5 w-5 text-primary" />
-                    Two-factor authentication
-                </CardTitle>
-                <CardDescription>
-                    Add an extra layer of security when signing in with an authenticator app, email codes, or both.
-                </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-6">
-                {/* Authenticator app (TOTP) */}
-                <div className="space-y-4 rounded-lg border p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
+        <SettingsSection
+            title="Two-factor authentication"
+            description="Ask for a second code when you sign in, from an authenticator app, your email, or both."
+        >
+            <div className="divide-y rounded-lg border">
+                <div className="space-y-4 p-4">
+                    <div className="flex items-start justify-between gap-4">
                         <div className="flex items-start gap-3">
                             <Smartphone className="mt-0.5 h-5 w-5 text-muted-foreground" />
                             <div>
@@ -223,9 +216,8 @@ export function TwoFactorSettings({
                     ) : null}
                 </div>
 
-                {/* Email 2FA */}
-                <div className="space-y-3 rounded-lg border p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-3 p-4">
+                    <div className="flex items-start justify-between gap-4">
                         <div className="flex items-start gap-3">
                             <Mail className="mt-0.5 h-5 w-5 text-muted-foreground" />
                             <div>
@@ -259,9 +251,10 @@ export function TwoFactorSettings({
                         />
                     </div>
                 </div>
+            </div>
 
-                {disabling ? (
-                    <div className="space-y-3 rounded-lg border border-destructive/40 bg-destructive/5 p-4">
+            {disabling ? (
+                <div className="mt-4 space-y-3 rounded-lg border border-destructive/40 bg-destructive/5 p-4">
                         <p className="text-sm font-medium">
                             Disable {disabling === "totp" ? "authenticator app" : "email"} 2FA?
                         </p>
@@ -299,7 +292,6 @@ export function TwoFactorSettings({
                         </div>
                     </div>
                 ) : null}
-            </CardContent>
-        </Card>
+        </SettingsSection>
     )
 }

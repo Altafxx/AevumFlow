@@ -5,13 +5,14 @@ import Link from "next/link"
 import { Building2, Folder, UserRound, Video } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { MostWatchedChart, StorageMeter, UploadsChart } from "@/components/statistics-charts"
 import { cn } from "@/lib/utils"
 import { formatWorkspaceRole } from "@/lib/workspace-roles"
 import { ApiKeysTableV1 } from "./api-keys-table"
 import { displayName, formatBytes } from "./format"
-import { ResourceTableV1, TableCard, type ResourceColumn } from "./resource-table"
+import { ResourceTableV1, TableSection, type ResourceColumn } from "./resource-table"
+import { TotalsStrip } from "./totals-strip"
 import { Role, isSuperAdminRole } from "@/lib/permission-map"
 import type { StatisticsScope, UsageAccount, UsageFolder, UsageStatistics, UsageVideo } from "./types"
 
@@ -58,7 +59,7 @@ export function StatisticsPanelV1({
         admin: "Video files, previews, and manifests for every account.",
     }[scope]
 
-    const cards = [
+    const totals = [
         {
             label: "Views",
             value: views.toLocaleString(),
@@ -69,18 +70,30 @@ export function StatisticsPanelV1({
             value: formatBytes(storage),
             detail: storageDetail,
         },
+        {
+            label: "Videos",
+            value: stats.videos.length.toLocaleString(),
+            detail: `${stats.folders.length.toLocaleString()} ${stats.folders.length === 1 ? "folder" : "folders"}.`,
+        },
         showApiKeys
             ? {
                 label: "API key uses",
                 value: uses.toLocaleString(),
-                detail: "Playback starts made with a key. Segment requests are not counted.",
+                detail: "Playback starts made with a key.",
             }
             : {
-                label: "Videos",
-                value: stats.videos.length.toLocaleString(),
-                detail: `In ${stats.folders.length.toLocaleString()} ${stats.folders.length === 1 ? "folder" : "folders"} and the workspace root.`,
+                label: "Members",
+                value: stats.accounts.length.toLocaleString(),
+                detail: "People in this workspace.",
             },
     ]
+
+    const storageEntries = isWorkspace
+        ? stats.videos.map((video) => ({ label: video.folderName ?? "Not in a folder", bytes: video.storageBytes }))
+        : isAdmin
+            ? stats.workspaces.map((workspace) => ({ label: workspace.name, bytes: workspace.storageBytes }))
+            : stats.videos.map((video) => ({ label: video.workspaceName, bytes: video.storageBytes }))
+    const uploadTimes = stats.videos.map((video) => video.createdAt)
 
     const workspaceColumn = <T extends { workspaceName: string }>(): ResourceColumn<T> => ({
         id: "workspace",
@@ -201,13 +214,14 @@ export function StatisticsPanelV1({
     ]
 
     return (
-        <div className="flex flex-col gap-8 py-16">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-                <div className="flex flex-col gap-2">
-                    <h1 className="text-3xl font-bold">
+        <main className="relative isolate mx-auto flex w-full max-w-7xl flex-col gap-12 pb-24 pt-10 sm:pt-14">
+            <div aria-hidden className="fixed inset-0 -z-10 bg-background" />
+            <header className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+                <div className="min-w-0">
+                    <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
                         {isWorkspace && workspaceName ? `Statistics for ${workspaceName}` : "Statistics"}
                     </h1>
-                    <p className="text-muted-foreground">{description}</p>
+                    <p className="mt-2 max-w-[65ch] text-muted-foreground">{description}</p>
                 </div>
                 {scopes.length > 1 ? (
                     <nav aria-label="Statistics" className="inline-flex w-fit rounded-lg bg-muted p-1">
@@ -226,23 +240,22 @@ export function StatisticsPanelV1({
                         ))}
                     </nav>
                 ) : null}
+            </header>
+
+            <TotalsStrip totals={totals} />
+
+            <div className="grid grid-cols-1 gap-x-12 gap-y-12 lg:grid-cols-2">
+                <UploadsChart createdAt={uploadTimes} />
+                <MostWatchedChart videos={stats.videos} />
             </div>
 
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                {cards.map((card) => (
-                    <Card key={card.label}>
-                        <CardHeader>
-                            <CardDescription>{card.label}</CardDescription>
-                            <CardTitle>{card.value}</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <p className="text-sm text-muted-foreground">{card.detail}</p>
-                        </CardContent>
-                    </Card>
-                ))}
-            </div>
+            <StorageMeter
+                title="Where storage goes"
+                entries={storageEntries}
+                groupLabel={isWorkspace ? "folder" : "workspace"}
+            />
 
-            <Tabs defaultValue={isAdmin ? "workspaces" : "videos"}>
+            <Tabs defaultValue={isAdmin ? "workspaces" : "videos"} className="border-t pt-10">
                 <TabsList>
                     {isAdmin ? (
                         <TabsTrigger value="workspaces" className="gap-2">
@@ -274,7 +287,7 @@ export function StatisticsPanelV1({
 
                 {isAdmin ? (
                     <TabsContent value="workspaces" className="mt-4">
-                        <TableCard title="Workspaces" description="Views and storage add up every video in the workspace.">
+                        <TableSection description="Views and storage add up every video in the workspace.">
                             <ResourceTableV1
                                 rows={stats.workspaces}
                                 getRowKey={(workspace) => workspace.id}
@@ -332,12 +345,12 @@ export function StatisticsPanelV1({
                                     },
                                 ]}
                             />
-                        </TableCard>
+                        </TableSection>
                     </TabsContent>
                 ) : null}
 
                 <TabsContent value="videos" className="mt-4">
-                    <TableCard title="Videos" description="A view is one start of master.m3u8.">
+                    <TableSection description="A view is one playback start. The same viewer counts again after 30 minutes.">
                         <ResourceTableV1
                             rows={stats.videos}
                             getRowKey={(video) => video.id}
@@ -349,11 +362,11 @@ export function StatisticsPanelV1({
                             }}
                             columns={videoColumns}
                         />
-                    </TableCard>
+                    </TableSection>
                 </TabsContent>
 
                 <TabsContent value="folders" className="mt-4">
-                    <TableCard title="Folders" description="Storage is the video files inside each folder.">
+                    <TableSection description="Storage is the video files inside each folder.">
                         <ResourceTableV1
                             rows={stats.folders}
                             getRowKey={(folder) => folder.id}
@@ -365,13 +378,12 @@ export function StatisticsPanelV1({
                             }}
                             columns={folderColumns}
                         />
-                    </TableCard>
+                    </TableSection>
                 </TabsContent>
 
                 {showAccounts ? (
                     <TabsContent value="accounts" className="mt-4">
-                        <TableCard
-                            title={isWorkspace ? "Members" : "Accounts"}
+                        <TableSection
                             description={isWorkspace
                                 ? "Videos and storage each member uploaded to this workspace."
                                 : "Storage is the video files that account owns."}
@@ -389,23 +401,22 @@ export function StatisticsPanelV1({
                                 }}
                                 columns={accountColumns}
                             />
-                        </TableCard>
+                        </TableSection>
                     </TabsContent>
                 ) : null}
 
                 {showApiKeys ? (
                     <TabsContent value="api-keys" className="mt-4">
-                        <TableCard
-                            title="API keys"
+                        <TableSection
                             description={canDisableKeys
                                 ? "Disabling a key stops it from playing videos."
                                 : "Playback starts made with each key."}
                         >
                             <ApiKeysTableV1 apiKeys={stats.apiKeys} canDisable={canDisableKeys} />
-                        </TableCard>
+                        </TableSection>
                     </TabsContent>
                 ) : null}
             </Tabs>
-        </div>
+        </main>
     )
 }

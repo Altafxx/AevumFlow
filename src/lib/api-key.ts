@@ -1,10 +1,9 @@
 import { createHash, randomBytes } from "crypto"
 import { db } from "@/lib/db-client"
 import { isApiKeyExpired } from "@/lib/api-key-expiry"
-import { readApiKeyWrite, type ApiKeyWriteInput } from "@/lib/schemas/api-key"
+import { MAX_ACTIVE_API_KEYS as MAX_ACTIVE_KEYS, readApiKeyWrite, type ApiKeyWriteInput } from "@/lib/schemas/api-key"
 
 const KEY_PREFIX = "af_"
-const MAX_ACTIVE_KEYS = 10
 const USE_WRITE_INTERVAL_MS = 60_000
 
 export { API_KEY_EXPIRY_MONTHS, defaultApiKeyExpiry, isApiKeyExpired } from "@/lib/api-key-expiry"

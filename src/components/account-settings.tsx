@@ -20,7 +20,7 @@ import type { AccountSettingsView } from "@/lib/account-settings"
 import { AvatarUploader } from "@/components/avatar-uploader"
 import { TwoFactorSettings } from "@/components/two-factor-settings"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { SettingsSection } from "@/components/settings-section"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { LoaderPinwheel } from "lucide-react"
@@ -98,31 +98,27 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
     const passwordCodes = settings.passwordCodeRequired && Boolean(settings.email)
 
     return (
-        <div className="space-y-6">
-            <div className="space-y-2">
-                <h1 className="text-3xl font-bold">Settings</h1>
-                <p className="text-muted-foreground">Update your name, email, and password.</p>
-            </div>
+        <div>
+            <header className="pb-8">
+                <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Settings</h1>
+                <p className="mt-2 text-muted-foreground">Your profile, sign-in details, and account security.</p>
+            </header>
 
-            <Card>
-                <CardHeader>
-                    <CardTitle>Profile</CardTitle>
-                    <CardDescription>Update your photo, name, and date of birth.</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
+            <SettingsSection title="Profile" description="Your photo and name appear on your videos and profile page.">
+                <div className="space-y-5">
                     <AvatarUploader
                         name={settings.name}
                         username={settings.username}
                         initialImage={settings.image}
                         size="lg"
                     />
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                         <div className="space-y-2">
                             <Label htmlFor="account-first-name">First name</Label>
                             <Input id="account-first-name" value={firstName} onChange={(event) => setFirstName(event.target.value)} maxLength={40} />
                         </div>
                         <div className="space-y-2">
-                            <Label htmlFor="account-middle-name">Middle name (optional)</Label>
+                            <Label htmlFor="account-middle-name">Middle name <span className="font-normal text-muted-foreground">(optional)</span></Label>
                             <Input id="account-middle-name" value={middleName} onChange={(event) => setMiddleName(event.target.value)} maxLength={40} />
                         </div>
                         <div className="space-y-2">
@@ -130,7 +126,7 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                             <Input id="account-last-name" value={lastName} onChange={(event) => setLastName(event.target.value)} maxLength={40} />
                         </div>
                     </div>
-                    <div className="space-y-2">
+                    <div className="space-y-2 sm:max-w-[calc((100%-2rem)/3)]">
                         <Label htmlFor="account-dob">Date of birth</Label>
                         <Input
                             id="account-dob"
@@ -155,26 +151,27 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                         {busy === "profile" ? <LoaderPinwheel className="h-4 w-4 animate-spin" /> : null}
                         Save profile
                     </Button>
-                </CardContent>
-            </Card>
+                </div>
+            </SettingsSection>
 
-            <Card>
-                <CardHeader>
-                    <CardTitle>Username</CardTitle>
-                    <CardDescription>
-                        Your unique handle. You can change your username once per day, and your previous username cannot be claimed by others for 7 days.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
+            <SettingsSection
+                title="Username"
+                description="Your profile link and sign-in name. You can change it once a day, and nobody else can take your old one for 7 days."
+            >
+                <div className="space-y-4">
                     <div className="space-y-2">
                         <Label htmlFor="account-username">Username</Label>
-                        <Input
-                            id="account-username"
-                            value={username}
-                            onChange={(event) => setUsername(event.target.value.toLowerCase())}
-                            maxLength={36}
-                            disabled={busy !== null || settings.usernameNextChangeAt !== null}
-                        />
+                        <div className="flex items-center rounded-md border bg-transparent shadow-xs focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 has-[:disabled]:opacity-50">
+                            <span aria-hidden className="pl-3 text-sm text-muted-foreground">@</span>
+                            <Input
+                                id="account-username"
+                                value={username}
+                                onChange={(event) => setUsername(event.target.value.toLowerCase())}
+                                maxLength={36}
+                                disabled={busy !== null || settings.usernameNextChangeAt !== null}
+                                className="border-0 pl-1 shadow-none focus-visible:ring-0 disabled:opacity-100"
+                            />
+                        </div>
                         {settings.usernameNextChangeAt ? (
                             <p className="text-xs text-muted-foreground">
                                 You can change your username again after {new Date(settings.usernameNextChangeAt).toLocaleString()}.
@@ -196,22 +193,24 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                         {busy === "username" ? <LoaderPinwheel className="h-4 w-4 animate-spin" /> : null}
                         Save username
                     </Button>
-                </CardContent>
-            </Card>
+                </div>
+            </SettingsSection>
 
-            <Card>
-                <CardHeader>
-                    <CardTitle>Email</CardTitle>
-                    <CardDescription>
-                        {settings.email ? `Current email: ${settings.email}.` : "No email address yet."}
-                        {emailCodes && settings.email ? " A code is sent to your current email. After that code is confirmed, a second code is sent to the new email." : ""}
+            <SettingsSection
+                title="Email"
+                description={
+                    <>
+                        {settings.email ? <>Currently <span className="font-medium text-foreground">{settings.email}</span>.</> : "No email address yet."}
+                        {emailCodes && settings.email ? " To change it, confirm a code sent to this address, then a second code sent to the new one." : ""}
                         {emailCodes && !settings.email ? " A code is sent to the new address before it is saved." : ""}
-                    </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
+                    </>
+                }
+            >
+                <div className="space-y-4">
                     {emailCodes && settings.email && settings.emailStep === "idle" ? (
                         <Button
                             type="button"
+                            variant="outline"
                             disabled={busy !== null}
                             onClick={() => apply("email-send", () => requestCurrentEmailCode(), "Code sent to your current email")}
                         >
@@ -345,22 +344,20 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                             </Button>
                         </>
                     ) : null}
-                </CardContent>
-            </Card>
+                </div>
+            </SettingsSection>
 
-            <Card>
-                <CardHeader>
-                    <CardTitle>Password</CardTitle>
-                    <CardDescription>
-                        {passwordCodes
-                            ? "A code is sent to your current email. After that code is confirmed, you can choose a new password."
-                            : "Choose a new password for this account."}
-                    </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
+            <SettingsSection
+                title="Password"
+                description={passwordCodes
+                    ? "Confirm a code sent to your email, then choose a new password."
+                    : "Choose a new password for this account."}
+            >
+                <div className="space-y-4">
                     {passwordCodes && settings.passwordStep === "idle" ? (
                         <Button
                             type="button"
+                            variant="outline"
                             disabled={busy !== null}
                             onClick={() => apply("password-send", () => requestPasswordCode(), "Code sent to your email")}
                         >
@@ -476,8 +473,8 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                             </Button>
                         </>
                     ) : null}
-                </CardContent>
-            </Card>
+                </div>
+            </SettingsSection>
 
             <TwoFactorSettings
                 initialTotpEnabled={settings.totpEnabled}

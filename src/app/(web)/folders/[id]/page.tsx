@@ -41,7 +41,7 @@ export default async function FolderDetailPage({ params }: { params: Promise<{ i
                             <Button asChild>
                                 <Link href={ROUTES.upload} className="flex items-center gap-2">
                                     <Upload size={18} />
-                                    Upload video
+                                    Upload
                                 </Link>
                             </Button>
                         )}

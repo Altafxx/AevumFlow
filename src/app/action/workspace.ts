@@ -101,7 +101,7 @@ export async function fetchWorkspaceSettings() {
         db.workspaceMember.findMany({
             where: { workspaceId: workspace.id },
             orderBy: { createdAt: "asc" },
-            select: { role: true, createdAt: true, user: { select: { id: true, name: true, username: true, email: true } } },
+            select: { role: true, createdAt: true, user: { select: { id: true, name: true, username: true, email: true, image: true } } },
         }),
         workspaceRoleHas(role, "INVITE_MANAGE")
             ? db.workspaceInvite.findMany({
@@ -124,6 +124,7 @@ export async function fetchWorkspaceSettings() {
             name: member.user.name,
             username: member.user.username,
             email: member.user.email,
+            image: member.user.image,
             role: member.role,
             joinedAt: member.createdAt.toISOString(),
             isYou: member.user.id === actor.id,

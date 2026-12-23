@@ -76,6 +76,15 @@
   }
 }
 
+@keyframes encoding-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
 @keyframes landing-playhead {
   from {
     left: 0%;
@@ -95,10 +104,20 @@
     animation: landing-playhead 2.6s cubic-bezier(0.65, 0, 0.35, 1) 0.3s both;
   }
 
+  .encoding-sweep {
+    width: 40%;
+    animation: encoding-sweep 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .landing-buffer,
-    .landing-playhead {
+    .landing-playhead,
+    .encoding-sweep {
       animation: none;
+    }
+
+    .encoding-sweep {
+      width: 100%;
     }
 
     .landing-playhead {

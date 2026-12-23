@@ -1,68 +1,38 @@
-import { ROUTES } from "@/lib/routes"
-import { Button } from "@/components/ui/button";
-import Link from "next/link";
 import { fetchExploreVideos } from "../../action/video";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth-options";
-import { Globe, Upload } from "lucide-react";
-import { fetchWorkspaceNav } from "@/app/action/workspace";
 import { getSiteSettings } from "@/lib/site-settings";
 import { VideoGrid } from "@/components/video-grid";
 
 export default async function ExplorePage() {
-  const session = await getServerSession(authOptions);
-  const nav = session?.user?.id ? await fetchWorkspaceNav() : null;
-  const canUpload = nav?.canUpload ?? false;
-
   const [videos, settings] = await Promise.all([
     fetchExploreVideos(),
     getSiteSettings(),
   ]);
 
   return (
-    <main className="flex flex-col min-h-screen py-24 space-y-16">
-      <div className="text-center space-y-6 relative">
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-32 h-32 bg-primary/10 rounded-full blur-3xl" />
-        <h1 className="relative text-5xl font-bold inline-flex items-center justify-center gap-3">
-          Explore
-        </h1>
-        <p className="text-muted-foreground max-w-2xl mx-auto text-lg">
-          Public videos from every workspace on AevumFlow.
-        </p>
-        <div className="flex items-center justify-center gap-4">
-          {canUpload && (
-            <Button asChild size="lg">
-              <Link href={ROUTES.upload} className="flex items-center gap-2">
-                <Upload size={20} />
-                Upload video
-              </Link>
-            </Button>
-          )}
-          {session?.user?.id && (
-            <Button variant="outline" size="lg" asChild>
-              <Link href={ROUTES.home}>Your workspace</Link>
-            </Button>
-          )}
-        </div>
-      </div>
+    <main className="relative isolate mx-auto w-full max-w-7xl pb-24 pt-10 sm:pt-14">
+      <div aria-hidden className="fixed inset-0 -z-10 bg-background" />
 
-      <div id="explore" className="max-w-7xl w-full py-8 mx-auto">
+      <header>
+        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Explore</h1>
+        <p className="mt-2 text-muted-foreground">
+          Public videos from every workspace, newest first.
+        </p>
+      </header>
+
+      <section aria-label="Public videos" className="mt-10">
         <VideoGrid
           videos={videos.map((video) => ({ ...video, workspaceName: video.workspace.name }))}
           hoverPreview={settings.homeHoverPreview}
           empty={
-            <div className="flex flex-col items-center justify-center py-16 space-y-4">
-              <div className="w-16 h-16 border-2 rounded-full flex items-center justify-center">
-                <Globe size={24} className="text-muted-foreground" />
-              </div>
-              <p className="text-lg font-medium">No public videos yet</p>
-              <p className="text-muted-foreground">
-                Videos set to Public show up here.
+            <div className="rounded-2xl border px-6 py-12 sm:px-10">
+              <p className="text-lg font-semibold">No public videos yet</p>
+              <p className="mt-1 max-w-[60ch] text-sm text-muted-foreground">
+                When someone sets a video&apos;s audience to Public, it shows up here for everyone.
               </p>
             </div>
           }
         />
-      </div>
+      </section>
     </main>
   );
 }

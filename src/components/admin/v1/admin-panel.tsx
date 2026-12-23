@@ -3,18 +3,19 @@ import Link from "next/link"
 import { BarChart3 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { FolderVisibility } from "@/lib/folder-visibility"
+import { VideoVisibility } from "@/lib/video-visibility"
 import { FoldersTableV1 } from "./folders-table"
-import { SummaryCardsV1 } from "./summary-cards"
 import type { AdminDirectory } from "./types"
 import { isSuperAdminRole, type Role } from "@/lib/permission-map"
 import { UsersTableV1 } from "./users-table"
 import { VideosTableV1 } from "./videos-table"
-import { QueueLive, QueuePanel, QueueTabBadge } from "./queue-panel"
-import { TableCard } from "./resource-table"
+import { NowEncoding, QueueLive, QueuePanel, QueueTabBadge } from "./queue-panel"
+import { TableSection } from "./resource-table"
 import { SiteSettingsForm } from "./settings-form"
 import { SmtpSettingsForm } from "./smtp-form"
+import { TotalsStrip } from "./totals-strip"
 import type { VideoQueueJob } from "./types"
 import type { HomeHoverPreview } from "@/lib/hover-preview"
 import type { SmtpAdminView } from "@/lib/smtp"
@@ -45,118 +46,130 @@ export function AdminPanelV1({
     queue: VideoQueueJob[]
 }) {
     const canManage = isSuperAdminRole(actorRole)
+    const publicVideos = directory.videos.filter((video) => video.visibility === VideoVisibility.PUBLIC).length
+    const notReady = directory.videos.filter((video) => !video.isProcessing && !video.isReady).length
+    const foldersWith = (visibility: FolderVisibility) => directory.folders.filter((folder) => folder.visibility === visibility).length
+    const folderParts = [
+        [foldersWith(FolderVisibility.WORKSPACE), "workspace wide"],
+        [foldersWith(FolderVisibility.INVITATION), "by invitation"],
+        [foldersWith(FolderVisibility.PRIVATE), "private"],
+    ] as const
+    const folderDetail = directory.folders.length === 0
+        ? "None yet."
+        : `${folderParts.filter(([count]) => count > 0).map(([count, label]) => `${count} ${label}`).join(", ")}.`
+    const unverified = directory.users.filter((user) => !user.emailVerified).length
+
+    const totals = [
+        {
+            label: "Videos",
+            value: directory.videos.length.toLocaleString(),
+            detail: `${publicVideos} public${notReady > 0 ? `, ${notReady} not ready` : ""}.`,
+        },
+        {
+            label: "Folders",
+            value: directory.folders.length.toLocaleString(),
+            detail: folderDetail,
+        },
+        {
+            label: "Users",
+            value: directory.users.length.toLocaleString(),
+            detail: unverified > 0 ? `${unverified} unverified.` : "All verified.",
+        },
+    ]
+
     return (
-        <div className="flex flex-col gap-8 py-16">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-                <div className="flex flex-col gap-2">
-                    <h1 className="text-3xl font-bold">Admin</h1>
-                    <p className="text-muted-foreground">Folders, videos, users, and site settings.</p>
+        <main className="relative isolate mx-auto flex w-full max-w-7xl flex-col gap-10 pb-24 pt-10 sm:pt-14">
+            <div aria-hidden className="fixed inset-0 -z-10 bg-background" />
+            <header className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+                <div className="min-w-0">
+                    <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Admin</h1>
+                    <p className="mt-2 max-w-[65ch] text-muted-foreground">
+                        Every video, folder, and account on this server, and the settings that apply to all of them.
+                    </p>
                 </div>
-                <Button variant="outline" asChild>
-                    <Link href={ROUTES.adminStatistics} className="gap-2">
+                <Button variant="outline" asChild className="w-fit">
+                    <Link href={ROUTES.adminStatistics}>
                         <BarChart3 />
                         Statistics
                     </Link>
                 </Button>
-            </div>
-
-            <SummaryCardsV1 directory={directory} />
+            </header>
 
             <QueueLive initial={queue}>
-            <Tabs defaultValue="videos">
-                <TabsList className="h-auto flex-wrap justify-start">
-                    <TabsTrigger value="queue" className="gap-2">
-                        Queue
-                        <QueueTabBadge />
-                    </TabsTrigger>
-                    <TabsTrigger value="videos" className="gap-2">
-                        Videos
-                        <Badge variant="secondary">{directory.videos.length}</Badge>
-                    </TabsTrigger>
-                    <TabsTrigger value="folders" className="gap-2">
-                        Folders
-                        <Badge variant="secondary">{directory.folders.length}</Badge>
-                    </TabsTrigger>
-                    <TabsTrigger value="users" className="gap-2">
-                        Users
-                        <Badge variant="secondary">{directory.users.length}</Badge>
-                    </TabsTrigger>
-                    <TabsTrigger value="settings">Settings</TabsTrigger>
-                </TabsList>
+                <NowEncoding />
 
-                <TabsContent value="queue" className="mt-4">
-                    <QueuePanel />
-                </TabsContent>
+                <TotalsStrip totals={totals} />
 
-                <TabsContent value="videos" className="mt-4">
-                    <TableCard
-                        title="Videos"
-                        description={canManage
-                            ? "You can edit or delete any video."
-                            : "Every upload, including ones still processing."}
-                    >
-                        <VideosTableV1 videos={directory.videos} canManage={canManage} />
-                    </TableCard>
-                </TabsContent>
+                <Tabs defaultValue="videos" className="border-t pt-10">
+                    <TabsList className="h-auto flex-wrap justify-start">
+                        <TabsTrigger value="videos" className="gap-2">
+                            Videos
+                            <Badge variant="secondary">{directory.videos.length}</Badge>
+                        </TabsTrigger>
+                        <TabsTrigger value="folders" className="gap-2">
+                            Folders
+                            <Badge variant="secondary">{directory.folders.length}</Badge>
+                        </TabsTrigger>
+                        <TabsTrigger value="users" className="gap-2">
+                            Users
+                            <Badge variant="secondary">{directory.users.length}</Badge>
+                        </TabsTrigger>
+                        <TabsTrigger value="queue" className="gap-2">
+                            Queue
+                            <QueueTabBadge />
+                        </TabsTrigger>
+                        <TabsTrigger value="settings">Settings</TabsTrigger>
+                    </TabsList>
 
-                <TabsContent value="folders" className="mt-4">
-                    <TableCard
-                        title="Folders"
-                        description={canManage
-                            ? "You can rename a folder or delete it. Videos in a deleted folder move outside it, and folder-only videos become private."
-                            : "Folders used to group uploads."}
-                    >
-                        <FoldersTableV1 folders={directory.folders} canManage={canManage} />
-                    </TableCard>
-                </TabsContent>
+                    <TabsContent value="videos" className="mt-6">
+                        <TableSection
+                            description={canManage
+                                ? "Every upload on the server. You can edit or delete any of them."
+                                : "Every upload on the server, including ones still processing."}
+                        >
+                            <VideosTableV1 videos={directory.videos} canManage={canManage} />
+                        </TableSection>
+                    </TabsContent>
 
-                <TabsContent value="users" className="mt-4">
-                    <TableCard
-                        title="Users"
-                        description={canManage
-                            ? "You can edit any account. Promoting someone to super admin demotes you to admin. There is only one super admin."
-                            : "You can change a guest or user to guest, user, or admin. Passwords are not shown."}
-                    >
-                        <UsersTableV1 users={directory.users} actorRole={actorRole} />
-                    </TableCard>
-                </TabsContent>
+                    <TabsContent value="folders" className="mt-6">
+                        <TableSection
+                            description={canManage
+                                ? "You can rename or delete any folder. Deleting one moves its videos out of it, and its folder-only videos become private."
+                                : "Folders in every workspace."}
+                        >
+                            <FoldersTableV1 folders={directory.folders} canManage={canManage} />
+                        </TableSection>
+                    </TabsContent>
 
-                <TabsContent value="settings" className="mt-4" forceMount>
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Settings</CardTitle>
-                            <CardDescription>
-                                Signup verification, email and password changes, and what an Explore video shows while the pointer is over it.
-                                A GIF or muted preview is created for new uploads. A video that does not have one yet keeps the zoom.
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <SiteSettingsForm
-                                requireEmailVerification={requireEmailVerification}
-                                requireApiKeyForPublic={requireApiKeyForPublic}
-                                requireEmailChangeCode={requireEmailChangeCode}
-                                requirePasswordChangeCode={requirePasswordChangeCode}
-                                homeHoverPreview={homeHoverPreview}
-                                encodeWorkerConcurrency={encodeWorkerConcurrency}
-                                thumbnailWorkerConcurrency={thumbnailWorkerConcurrency}
-                                smtpEnabled={smtp.enabled}
-                            />
-                        </CardContent>
-                    </Card>
-                    <Card className="mt-4">
-                        <CardHeader>
-                            <CardTitle>Email</CardTitle>
-                            <CardDescription>
-                                SMTP settings used to send email. Email name is what people see, and From is the address. Turn SMTP off to stop every message. The password is not shown after it is saved.
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <SmtpSettingsForm {...smtp} />
-                        </CardContent>
-                    </Card>
-                </TabsContent>
-            </Tabs>
+                    <TabsContent value="users" className="mt-6">
+                        <TableSection
+                            description={canManage
+                                ? "You can edit any account. Making someone super admin turns you into an admin, because there is only one."
+                                : "You can change a guest or user to guest, user, or admin. Passwords are never shown."}
+                        >
+                            <UsersTableV1 users={directory.users} actorRole={actorRole} />
+                        </TableSection>
+                    </TabsContent>
+
+                    <TabsContent value="queue" className="mt-6">
+                        <QueuePanel />
+                    </TabsContent>
+
+                    <TabsContent value="settings" className="mt-6" forceMount>
+                        <SiteSettingsForm
+                            requireEmailVerification={requireEmailVerification}
+                            requireApiKeyForPublic={requireApiKeyForPublic}
+                            requireEmailChangeCode={requireEmailChangeCode}
+                            requirePasswordChangeCode={requirePasswordChangeCode}
+                            homeHoverPreview={homeHoverPreview}
+                            encodeWorkerConcurrency={encodeWorkerConcurrency}
+                            thumbnailWorkerConcurrency={thumbnailWorkerConcurrency}
+                            smtpEnabled={smtp.enabled}
+                        />
+                        <SmtpSettingsForm {...smtp} />
+                    </TabsContent>
+                </Tabs>
             </QueueLive>
-        </div>
+        </main>
     )
 }

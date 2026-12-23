@@ -10,7 +10,8 @@ export async function fetchVideoByIDWithAuth(publicId: string) {
         include: {
             folder: true,
             versions: true,
-            owner: { select: { id: true, name: true } },
+            owner: { select: { id: true, name: true, username: true, image: true } },
+            workspace: { select: { name: true } },
             allowedUsers: { select: { userId: true } },
         },
     })

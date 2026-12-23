@@ -2,9 +2,10 @@ import { ROUTES } from "@/lib/routes"
 import { fetchVideoByIDWithAuth } from "@/lib/video-queries";
 import { VideoPlayerSlot } from "@/components/video-player-slot";
 import VideoPermissions from "@/components/video-permissions";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { UserAvatar } from "@/components/user-avatar";
+import { relativeTimeLabel } from "@/lib/relative-time";
 import { notFound } from "next/navigation";
-import { Clock, FolderIcon, Loader2 } from "lucide-react";
+import { FolderClosed } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import { getActor } from "@/lib/access";
@@ -82,92 +83,50 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
         ? `${video.path}?key=${encodeURIComponent(createPlaybackToken(userId ?? null, video.path))}`
         : video.path
 
+    const createdAt = new Date(video.createdAt)
+    const owner = video.owner ?? { name: null, username: null, image: null }
+    const ownerName = owner.name?.trim() || (owner.username ? `@${owner.username}` : "Unknown uploader")
+
     return (
-        <main className="flex flex-col min-h-screen py-24 px-4 space-y-8">
-            <div className="max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-3 gap-8">
-                <div className="lg:col-span-3 space-y-6">
-                    {/* Video Player Section */}
-                    <div className="rounded-xl overflow-hidden bg-card/50 backdrop-blur-xs border">
-                        {playerSrc && !video.isProcessing ? (
-                            <VideoPlayerSlot src={playerSrc} title={video.title} availableResolutions={availableResolutions} />
-                        ) : (
-                            <div className="aspect-video bg-card/50 backdrop-blur-xs relative">
-                                <Image
-                                    src={videoThumbnailUrl(video) ?? placeholderThumbnailUrl}
-                                    alt={video?.title}
-                                    fill
-                                    unoptimized
-                                    className="object-cover"
-                                />
-                                <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
-                                    {video.isProcessing ? (
-                                        <div className="flex items-center gap-2 text-white">
-                                            <Loader2 className="w-6 h-6 animate-spin" />
-                                            <span>Processing video...</span>
-                                        </div>
-                                    ) : (
-                                        <div className="text-muted-foreground">Video not available</div>
-                                    )}
-                                </div>
-                            </div>
-                        )}
-                    </div>
+        <main className="relative isolate mx-auto w-full max-w-6xl pb-24 pt-6 sm:pt-10">
+            <div aria-hidden className="fixed inset-0 -z-10 bg-background" />
 
-                    {/* Video Info Card */}
-                    <Card className="bg-card/50 backdrop-blur-xs border">
-                        <CardHeader className="space-y-4">
-                            <div className="flex items-center justify-between">
-                                <h1 className="text-2xl font-bold">{video?.title}</h1>
-                                {folderName && (
-                                    <Link href={ROUTES.folders} className="flex items-center gap-2 text-sm bg-primary/10 text-primary rounded-full px-4 py-2 hover:bg-primary/20 transition-colors">
-                                        <FolderIcon size={16} />
-                                        {folderName}
-                                    </Link>
-                                )}
-                            </div>
-                            <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                                <div className="flex items-center gap-2">
-                                    <span>{video.viewCount.toLocaleString()} {video.viewCount === 1 ? "view" : "views"}</span>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                    <Clock size={16} />
-                                    {new Date(video?.createdAt).toLocaleDateString(undefined, {
-                                        year: 'numeric',
-                                        month: 'long',
-                                        day: 'numeric'
-                                    })}
-                                </div>
-                            </div>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                            <p className="text-muted-foreground whitespace-pre-wrap">
-                                {video?.description || "No description provided."}
-                            </p>
-                            {streamUrl && <PlaybackUrl url={streamUrl} requireApiKey={publicPlaybackNeedsKey} />}
-                        </CardContent>
-                    </Card>
-
-                    {/* Available Resolutions Card */}
-                    <Card className="bg-card/50 backdrop-blur-xs border">
-                        <CardHeader>
-                            <h2 className="text-xl font-semibold">Available Resolutions</h2>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="flex flex-wrap gap-2">
-                                {sortedVersions.map((version) => (
-                                    <div
-                                        key={version.id}
-                                        className="px-3 py-1.5 bg-primary/10 text-primary rounded-full text-sm"
-                                    >
-                                        {version.resolution}
+            <div className="overflow-hidden rounded-xl bg-[#1B1F3A] shadow-[0_30px_60px_-30px_rgba(27,31,58,0.6)]">
+                {playerSrc && !video.isProcessing ? (
+                    <VideoPlayerSlot src={playerSrc} title={video.title} availableResolutions={availableResolutions} />
+                ) : (
+                    <div className="relative aspect-video">
+                        <Image
+                            src={videoThumbnailUrl(video) ?? placeholderThumbnailUrl}
+                            alt=""
+                            fill
+                            unoptimized
+                            className="object-cover opacity-60"
+                        />
+                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1B1F3A] to-transparent px-5 pb-5 pt-24 text-white sm:px-8 sm:pb-7">
+                            {video.isProcessing ? (
+                                <>
+                                    <p className="font-semibold">Processing</p>
+                                    <p className="mt-1 text-sm text-white/70">This video is being encoded. It plays here as soon as it&apos;s ready.</p>
+                                    <div className="relative mt-4 h-1.5 overflow-hidden rounded-full bg-white/20">
+                                        <div className="encoding-sweep absolute inset-y-0 left-0 rounded-full bg-[#F5A524]" />
                                     </div>
-                                ))}
-                            </div>
-                        </CardContent>
-                    </Card>
+                                </>
+                            ) : (
+                                <>
+                                    <p className="font-semibold">This video can&apos;t play yet</p>
+                                    <p className="mt-1 text-sm text-white/70">Its stream isn&apos;t available. Try again later, or ask the uploader to re-upload it.</p>
+                                </>
+                            )}
+                        </div>
+                    </div>
+                )}
+            </div>
 
-                    {/* Video details and delete */}
-                    {(canUpdate || canDelete) && (
+            <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
+                <article className="min-w-0">
+                    <div className="flex items-start justify-between gap-4">
+                        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{video.title}</h1>
                         <VideoManage
                             videoId={video.id}
                             title={video.title}
@@ -175,16 +134,74 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
                             canUpdate={canUpdate}
                             canDelete={canDelete}
                         />
-                    )}
+                    </div>
 
-                    <VideoPermissions
-                        videoId={video.id}
-                        visibility={video.visibility}
-                        inFolder={video.folderID != null}
-                        allowedUsers={video.ownerId === userId ? video.allowedUsers.map((allowed) => allowed.userId) : []}
-                        isOwner={video.ownerId === userId}
-                    />
-                </div>
+                    <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3 text-sm text-muted-foreground">
+                        {owner.username ? (
+                            <Link href={ROUTES.profile(owner.username)} className="group flex items-center gap-2.5 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                                <UserAvatar name={owner.name} username={owner.username} image={owner.image} size="sm" />
+                                <span className="font-medium text-foreground underline-offset-4 group-hover:underline">{ownerName}</span>
+                            </Link>
+                        ) : (
+                            <span className="flex items-center gap-2.5">
+                                <UserAvatar name={owner.name} image={owner.image} size="sm" />
+                                <span className="font-medium text-foreground">{ownerName}</span>
+                            </span>
+                        )}
+                        <span className="tabular-nums">{video.viewCount.toLocaleString()} {video.viewCount === 1 ? "view" : "views"}</span>
+                        <time dateTime={createdAt.toISOString()} title={createdAt.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })}>
+                            {relativeTimeLabel(createdAt)}
+                        </time>
+                        {folderName && video.folder ? (
+                            <Link href={ROUTES.folder(video.folder.publicId)} className="inline-flex items-center gap-1.5 underline-offset-4 hover:text-foreground hover:underline">
+                                <FolderClosed size={14} aria-hidden />
+                                {folderName}
+                            </Link>
+                        ) : null}
+                    </div>
+
+                    <div className="mt-6 border-t pt-6">
+                        {video.description ? (
+                            <p className="max-w-[70ch] whitespace-pre-wrap leading-relaxed">{video.description}</p>
+                        ) : (
+                            <p className="text-muted-foreground">No description.</p>
+                        )}
+                    </div>
+                </article>
+
+                <aside className="min-w-0 space-y-8 lg:border-l lg:pl-10" aria-label="Video details">
+                    <section aria-labelledby="who-can-watch">
+                        <h2 id="who-can-watch" className="mb-3 text-sm font-semibold">Who can watch</h2>
+                        <VideoPermissions
+                            videoId={video.id}
+                            visibility={video.visibility}
+                            inFolder={video.folderID != null}
+                            allowedUsers={video.ownerId === userId ? video.allowedUsers.map((allowed) => allowed.userId) : []}
+                            isOwner={video.ownerId === userId}
+                        />
+                    </section>
+
+                    {sortedVersions.length > 0 ? (
+                        <section aria-labelledby="resolutions">
+                            <h2 id="resolutions" className="mb-3 text-sm font-semibold">Resolutions</h2>
+                            <ul className="flex flex-wrap gap-1.5">
+                                {sortedVersions.map((version) => (
+                                    <li key={version.id} className="rounded-md border px-2 py-0.5 text-sm tabular-nums text-muted-foreground">
+                                        {version.resolution}
+                                    </li>
+                                ))}
+                            </ul>
+                        </section>
+                    ) : null}
+
+                    {streamUrl ? (
+                        <section>
+                            <PlaybackUrl url={streamUrl} requireApiKey={publicPlaybackNeedsKey} />
+                        </section>
+                    ) : null}
+
+                    <p className="text-sm text-muted-foreground">In {video.workspace.name}</p>
+                </aside>
             </div>
         </main>
     );

@@ -2,7 +2,7 @@
 
 This is the guide for people using the site. Install and server setup are in the [project README](../README.md).
 
-Open the site at `http://localhost:3000` unless it is hosted somewhere else. The account menu is the person icon at the right of the bar.
+Open the site at `http://localhost:3000` unless it is hosted somewhere else. The account menu is your avatar at the right of the bar.
 
 ## First visit
 
@@ -20,11 +20,12 @@ Signed-out visitors see **Sign in** and **Sign up**. Registration asks for a nam
 
 **Forgot password?** appears on the sign-in page when SMTP is on and configured. It sends a one-hour link to the address on the account. The page says a link was sent even when that address has no account. The link opens a page to choose a new password and works once. Changing a password while signed in stays on **Settings**.
 
-The account menu has:
+The account menu has, from top to bottom:
 
-- **Workspace** section: **Settings** (workspace name, members, invites, leave/delete), **Folders**, and **Statistics** (for workspace Owners and Admins)
-- **Admin** section (staff only): **Admin** and site-wide **Statistics**
-- Personal section: **Settings** (your name, email, and password), **Statistics** (your own uploads), **API keys** (playback in another player), and **Sign out**
+- Your name, which opens your profile, then **Account settings** (your name, email, and password), **API keys** (playback in another player), and **Your statistics** (your own uploads)
+- **Workspace** section, labelled with the current workspace's name: **Settings** (workspace name, members, invites, leave/delete), **Folders**, and **Statistics** (for workspace Owners and Admins)
+- **Admin** section (staff only): **Admin panel** and site-wide **Statistics**
+- **Theme** and **Sign out**
 
 ## Roles
 
@@ -77,10 +78,10 @@ A view is one start of `master.m3u8` for a viewer. The same viewer counts again 
 
 **Upload** is in the bar for users and staff.
 
-- The file must be a video, such as MP4, MOV, or WebM, and under 100MB.
+- Drop a video onto the frame or click it to choose one. It must be a video, such as MP4, MOV, or WebM, and under 100MB. The frame previews the file before you upload it, and the title starts as the file name.
 - The title must be 2 to 50 characters.
-- Description and folder are optional (you can also create a folder inline with its privacy setting).
-- **Privacy Settings** sets who can watch the video (defaults to **Workspace**). **Also allow these user IDs** is available when **Private** is selected.
+- Description and folder are optional. **New folder**, next to the folder field, creates a folder with its privacy setting and selects it.
+- **Who can watch** sets the video's scope (defaults to **Workspace**). **Also allow these user IDs** is available when **Private** is selected.
 
 While an upload is running, a notice stays on screen. Opening another page in this tab keeps the upload going. Refreshing or closing the tab cancels it. After a successful upload, the video appears on Explore while processing continues. Videos are processed one at a time. A restart continues an unfinished video from the beginning.
 
@@ -88,13 +89,13 @@ While an upload is running, a notice stays on screen. Opening another page in th
 
 **Folders** lists folders you can access in the current workspace, with their privacy setting and video count.
 
-Users with folder permission can create a folder from **New Folder** (or inline from **Upload**) and choose one of three privacy settings:
+Users with folder permission can create a folder from **New folder** on the Folders page (or inline from **Upload**) and choose one of three privacy settings:
 
 - **Workspace wide**: every member of the workspace can see, open, and upload into the folder.
 - **Private**: only the folder creator can access it.
 - **Invitation**: only the creator and invited members of the same workspace can access it.
 
-The folder creator can change privacy and invite/remove workspace members from the folder's Privacy Settings button. The creator and the workspace Owner can delete a folder; deleting a folder moves its videos to the workspace root and turns Folder-scope videos Private.
+The folder creator can change privacy and invite/remove workspace members from the folder's **Access** button on the Folders page. The creator and the workspace Owner can delete a folder; deleting a folder moves its videos to the workspace root and turns Folder-scope videos Private.
 
 Renaming a folder is done in Admin, and only the super admin can do it.
 

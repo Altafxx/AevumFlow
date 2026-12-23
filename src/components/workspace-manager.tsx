@@ -3,7 +3,7 @@ import { ROUTES } from "@/lib/routes"
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { Copy, LogOut, Trash2 } from "lucide-react"
+import { Copy, Link as LinkIcon, LogOut, Mail, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import {
     changeWorkspaceMemberRole,
@@ -15,9 +15,9 @@ import {
     revokeWorkspaceInvite,
     type fetchWorkspaceSettings,
 } from "@/app/action/workspace"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { SettingsSection } from "@/components/settings-section"
+import { UserAvatar } from "@/components/user-avatar"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -26,6 +26,19 @@ import { WORKSPACE_CHANGED_EVENT } from "@/components/workspace-switcher"
 import { formatWorkspaceRole, WorkspaceRole } from "@/lib/workspace-roles"
 
 type Settings = NonNullable<Awaited<ReturnType<typeof fetchWorkspaceSettings>>>
+
+function roleSentence(role: WorkspaceRole, workspaceName: string) {
+    switch (role) {
+        case WorkspaceRole.OWNER:
+            return `You own ${workspaceName}.`
+        case WorkspaceRole.ADMIN:
+            return `You're an admin in ${workspaceName}.`
+        case WorkspaceRole.MEMBER:
+            return `You're a member of ${workspaceName}.`
+        default:
+            return `You're a viewer in ${workspaceName}.`
+    }
+}
 
 function ConfirmButton(props: {
     label: string
@@ -183,66 +196,64 @@ export function WorkspaceManager({ initial }: { initial: Settings }) {
     }
 
     return (
-        <div className="space-y-6">
-            <div>
-                <h1 className="text-3xl font-bold">Workspace</h1>
-                <p className="text-muted-foreground">
-                    Your role here: <span className="font-medium text-foreground">{formatWorkspaceRole(workspace.role)}</span>
-                </p>
-            </div>
+        <div>
+            <header className="pb-8">
+                <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Workspace settings</h1>
+                <p className="mt-2 text-muted-foreground">{roleSentence(workspace.role, workspace.name)}</p>
+            </header>
 
-            <Card>
-                <CardHeader>
-                    <CardTitle>Name</CardTitle>
-                    <CardDescription>Members see this name in the workspace switcher.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    {initial.canRename ? (
-                        <form
-                            className="flex gap-2"
-                            onSubmit={(event) => {
-                                event.preventDefault()
-                                void rename()
-                            }}
-                        >
-                            <Input
-                                aria-label="Workspace name"
-                                value={name}
-                                maxLength={80}
-                                onChange={(event) => setName(event.target.value)}
-                            />
-                            <Button type="submit" disabled={renaming || !name.trim() || name.trim() === workspace.name}>
-                                {renaming ? "Saving..." : "Save"}
-                            </Button>
-                        </form>
-                    ) : (
-                        <p className="font-medium">{workspace.name}</p>
-                    )}
-                </CardContent>
-            </Card>
+            <SettingsSection title="Name" description="Members see this name in the workspace switcher.">
+                {initial.canRename ? (
+                    <form
+                        className="flex max-w-lg gap-2"
+                        onSubmit={(event) => {
+                            event.preventDefault()
+                            void rename()
+                        }}
+                    >
+                        <Input
+                            aria-label="Workspace name"
+                            value={name}
+                            maxLength={80}
+                            onChange={(event) => setName(event.target.value)}
+                        />
+                        <Button type="submit" disabled={renaming || !name.trim() || name.trim() === workspace.name}>
+                            {renaming ? "Saving…" : "Save"}
+                        </Button>
+                    </form>
+                ) : (
+                    <p className="font-medium">{workspace.name}</p>
+                )}
+            </SettingsSection>
 
-            <Card>
-                <CardHeader>
-                    <CardTitle>Members</CardTitle>
-                    <CardDescription>
-                        Owners and admins manage every folder and video here. Members upload and manage their own. Viewers watch.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent className="divide-y">
+            <SettingsSection
+                title="Members"
+                count={initial.members.length}
+                description="Owners and admins manage every folder and video here. Members upload and manage their own. Viewers only watch."
+            >
+                <ul className="-my-3 divide-y">
                     {initial.members.map((member) => (
-                        <div key={member.userId} className="flex items-center gap-3 py-3">
+                        <li key={member.userId} className="flex items-center gap-3 py-3">
+                            <UserAvatar
+                                name={member.name}
+                                username={member.username}
+                                image={member.image}
+                                size="md"
+                                className={member.isYou ? "ring-2 ring-[#F5A524] ring-offset-2 ring-offset-background" : undefined}
+                            />
                             <div className="min-w-0 flex-1">
                                 <p className="truncate font-medium">
                                     {member.name || (member.username ? `@${member.username}` : member.email) || "Unnamed account"}
-                                    {member.isYou && <span className="ml-2 text-xs text-muted-foreground">(you)</span>}
+                                    {member.isYou && <span className="ml-1.5 text-sm font-normal text-muted-foreground">(you)</span>}
                                 </p>
-                                <p className="truncate text-sm text-muted-foreground">
-                                    {[member.username ? `@${member.username}` : null, member.email].filter(Boolean).join(" · ")}
+                                <p className="flex min-w-0 gap-x-3 text-sm text-muted-foreground">
+                                    {member.username ? <span className="truncate">@{member.username}</span> : null}
+                                    {member.email ? <span className="hidden truncate sm:inline">{member.email}</span> : null}
                                 </p>
                             </div>
                             {member.canChangeRole ? (
                                 <Select value={member.role} onValueChange={(value) => void changeRole(member.userId, value)}>
-                                    <SelectTrigger className="w-32" aria-label={`Role for ${member.name || member.email}`}>
+                                    <SelectTrigger className="w-28" aria-label={`Role for ${member.name || member.email}`}>
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -252,7 +263,7 @@ export function WorkspaceManager({ initial }: { initial: Settings }) {
                                     </SelectContent>
                                 </Select>
                             ) : (
-                                <Badge variant={member.role === WorkspaceRole.OWNER ? "default" : "secondary"}>{formatWorkspaceRole(member.role)}</Badge>
+                                <span className="w-28 px-3 text-sm text-muted-foreground">{formatWorkspaceRole(member.role)}</span>
                             )}
                             {member.canRemove ? (
                                 <ConfirmButton
@@ -274,23 +285,19 @@ export function WorkspaceManager({ initial }: { initial: Settings }) {
                             ) : (
                                 <span className="w-8" />
                             )}
-                        </div>
+                        </li>
                     ))}
-                </CardContent>
-            </Card>
+                </ul>
+            </SettingsSection>
 
             {initial.canInvite && (
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Invite people</CardTitle>
-                        <CardDescription>
-                            {initial.emailAvailable
-                                ? "Leave email empty for a shareable link, or enter an email to send a single-use invite."
-                                : "Email is off, so share the invite link yourself. Adding an email limits the link to that address."}
-                            {" "}Invites expire in 7 days.
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
+                <SettingsSection
+                    title="Invite people"
+                    description={`${initial.emailAvailable
+                        ? "Leave email empty for a shareable link, or enter an email to send a single-use invite."
+                        : "Email is off, so share the invite link yourself. Adding an email limits the link to that address."} Invites expire in 7 days.`}
+                >
+                    <div className="space-y-6">
                         <form
                             className="flex flex-col gap-3 sm:flex-row sm:items-end"
                             onSubmit={(event) => {
@@ -311,7 +318,7 @@ export function WorkspaceManager({ initial }: { initial: Settings }) {
                             <div className="flex flex-col gap-2">
                                 <Label htmlFor="invite-role">Role</Label>
                                 <Select value={inviteRole} onValueChange={(value) => setInviteRole(value as WorkspaceRole)}>
-                                    <SelectTrigger id="invite-role" className="w-32">
+                                    <SelectTrigger id="invite-role" className="w-full sm:w-32">
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -322,12 +329,12 @@ export function WorkspaceManager({ initial }: { initial: Settings }) {
                                 </Select>
                             </div>
                             <Button type="submit" disabled={inviting}>
-                                {inviting ? "Creating..." : "Create invite"}
+                                {inviting ? "Creating…" : "Create invite"}
                             </Button>
                         </form>
 
                         {createdLink && (
-                            <div className="space-y-2 rounded-md border p-3">
+                            <div className="space-y-2 rounded-lg border border-[#F5A524]/50 bg-[#F5A524]/5 p-3">
                                 <div className="flex gap-2">
                                     <Input readOnly aria-label="Invite link" value={createdLink.link} onFocus={(event) => event.target.select()} />
                                     <Button type="button" variant="outline" size="icon" aria-label="Copy invite link" onClick={() => void copyLink(createdLink.link)}>
@@ -339,16 +346,21 @@ export function WorkspaceManager({ initial }: { initial: Settings }) {
                         )}
 
                         {initial.invites.length > 0 && (
-                            <div className="divide-y">
+                            <div>
+                                <h3 className="text-sm font-medium">Pending invites</h3>
+                                <ul className="mt-2 divide-y border-y">
                                 {initial.invites.map((pending) => (
-                                    <div key={pending.id} className="flex items-center gap-3 py-3">
+                                    <li key={pending.id} className="flex items-center gap-3 py-3">
+                                        <span aria-hidden className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-dashed text-muted-foreground">
+                                            {pending.email ? <Mail size={16} /> : <LinkIcon size={16} />}
+                                        </span>
                                         <div className="min-w-0 flex-1">
                                             <p className="truncate font-medium">{pending.email ?? "Shareable link"}</p>
                                             <p className="text-sm text-muted-foreground">
-                                                Expires {new Date(pending.expiresAt).toLocaleDateString()}
+                                                Expires {new Date(pending.expiresAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
                                             </p>
                                         </div>
-                                        <Badge variant="secondary">{formatWorkspaceRole(pending.role)}</Badge>
+                                        <span className="w-28 px-3 text-sm text-muted-foreground">{formatWorkspaceRole(pending.role)}</span>
                                         <ConfirmButton
                                             label={`Revoke invite for ${pending.email ?? "shareable link"}`}
                                             title="Revoke this invite?"
@@ -365,39 +377,40 @@ export function WorkspaceManager({ initial }: { initial: Settings }) {
                                                 return true
                                             }}
                                         />
-                                    </div>
+                                    </li>
                                 ))}
+                                </ul>
                             </div>
                         )}
-                    </CardContent>
-                </Card>
+                    </div>
+                </SettingsSection>
             )}
 
             {!workspace.isOwner && (
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Leave workspace</CardTitle>
-                        <CardDescription>You lose access to its private videos. Videos you uploaded stay in the workspace.</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <Button type="button" variant="outline" onClick={() => void leave()} disabled={leaving}>
-                            <LogOut />
-                            {leaving ? "Leaving..." : "Leave workspace"}
-                        </Button>
-                    </CardContent>
-                </Card>
+                <SettingsSection
+                    title="Leave workspace"
+                    description="You lose access to its private videos. Videos you uploaded stay in the workspace."
+                >
+                    <Button type="button" variant="outline" onClick={() => void leave()} disabled={leaving}>
+                        <LogOut />
+                        {leaving ? "Leaving…" : "Leave workspace"}
+                    </Button>
+                </SettingsSection>
             )}
 
             {initial.canDelete && (
-                <Card className="border-destructive/50">
-                    <CardHeader>
-                        <CardTitle>Delete workspace</CardTitle>
-                        <CardDescription>
-                            Deletes every folder and video in {workspace.name}, removes all members, and cancels pending invites. This cannot be undone.
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <Button type="button" variant="destructive" onClick={() => setDeleteOpen(true)}>
+                <SettingsSection
+                    title="Delete workspace"
+                    tone="danger"
+                    description={`Deletes every folder and video in ${workspace.name}, removes all members, and cancels pending invites. This can't be undone.`}
+                >
+                    <div>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            className="border-destructive/50 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                            onClick={() => setDeleteOpen(true)}
+                        >
                             <Trash2 />
                             Delete workspace
                         </Button>
@@ -431,13 +444,13 @@ export function WorkspaceManager({ initial }: { initial: Settings }) {
                                         onClick={() => void remove()}
                                         disabled={deleting || deleteConfirm.trim() !== workspace.name}
                                     >
-                                        {deleting ? "Deleting..." : "Delete workspace"}
+                                        {deleting ? "Deleting…" : "Delete workspace"}
                                     </Button>
                                 </DialogFooter>
                             </DialogContent>
                         </Dialog>
-                    </CardContent>
-                </Card>
+                    </div>
+                </SettingsSection>
             )}
         </div>
     )

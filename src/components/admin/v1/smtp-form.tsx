@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
+import { SettingsSection } from "@/components/settings-section"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 import { toast } from "sonner"
@@ -119,7 +120,12 @@ export function SmtpSettingsForm({
     }
 
     return (
-        <div className="flex flex-col gap-6">
+        <div>
+            <SettingsSection
+                title="Email"
+                description="The mail server for sign-in links, codes, and verification. Email name is what recipients see, and From is the address. The password isn't shown after it's saved."
+            >
+            <div className="max-w-2xl space-y-6">
             <div className="flex items-start justify-between gap-6">
                 <div className="space-y-1">
                     <Label htmlFor="smtp-enabled">Enable SMTP</Label>
@@ -222,19 +228,20 @@ export function SmtpSettingsForm({
 
             <div>
                 <Button type="button" onClick={onSave} disabled={isSaving || isTesting || isToggling}>
-                    {isSaving ? "Saving..." : "Save SMTP"}
+                    {isSaving ? "Saving…" : "Save SMTP"}
                 </Button>
             </div>
+            </div>
+            </SettingsSection>
 
-            <div className="space-y-3 border-t pt-6">
-                <div className="space-y-1">
-                    <Label htmlFor="smtp-test-to">Send a test email</Label>
-                    <p className="text-sm text-muted-foreground">
-                        {smtpEnabled
-                            ? "Uses the fields above, including a saved password if this one is blank."
-                            : "Turn SMTP on before sending a test email."}
-                    </p>
-                </div>
+            <SettingsSection
+                title="Test email"
+                description={smtpEnabled
+                    ? "Sends one message with the fields above, including the saved password if the field is blank."
+                    : "Turn SMTP on before sending a test email."}
+            >
+            <div className="max-w-2xl space-y-2">
+                <Label htmlFor="smtp-test-to">Send to</Label>
                 <div className="flex flex-col gap-3 sm:flex-row">
                     <Input
                         id="smtp-test-to"
@@ -245,10 +252,11 @@ export function SmtpSettingsForm({
                         autoComplete="off"
                     />
                     <Button type="button" variant="outline" onClick={onTest} disabled={!smtpEnabled || isTesting || isSaving || isToggling}>
-                        {isTesting ? "Sending..." : "Send test email"}
+                        {isTesting ? "Sending…" : "Send test email"}
                     </Button>
                 </div>
             </div>
+            </SettingsSection>
         </div>
     )
 }

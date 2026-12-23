@@ -1,136 +1,137 @@
 import { ROUTES } from "@/lib/routes"
 import { fetchWorkspaceHome } from "@/app/action/video"
-import { Button } from "@/components/ui/button"
 import { VideoGrid } from "@/components/video-grid"
 import { getSiteSettings } from "@/lib/site-settings"
-import { ArrowRight, FolderClosed, Lock, Upload } from "lucide-react"
+import { FolderClosed, Lock, Upload } from "lucide-react"
 import Link from "next/link"
 import { redirect } from "next/navigation"
 
 export const dynamic = "force-dynamic"
+
+function videoCount(count: number) {
+    return `${count} ${count === 1 ? "video" : "videos"}`
+}
 
 export default async function HomePage() {
     const [home, settings] = await Promise.all([fetchWorkspaceHome(), getSiteSettings()])
     if (!home) redirect(ROUTES.explore)
 
     const openFolders = home.folders.filter((folder) => !folder.locked)
-    const recentFolders = openFolders.slice(0, 3)
+    const filledFolders = openFolders.filter((folder) => folder.videos.length > 0)
     const lockedFolders = home.folders.filter((folder) => folder.locked)
-    const nothingYet = home.videos.length === 0 && openFolders.every((folder) => folder.videos.length === 0)
+    const nothingYet = home.videos.length === 0 && filledFolders.length === 0
 
     return (
-        <main className="flex min-h-screen flex-col py-24 px-4">
-            <div className="mx-auto w-full max-w-7xl space-y-12">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                        <h1 className="text-3xl font-bold">{home.workspace.name}</h1>
-                        <p className="text-muted-foreground">Videos you can watch in this workspace.</p>
-                    </div>
-                    {home.canUpload && (
-                        <Button asChild>
-                            <Link href={ROUTES.upload} className="flex items-center gap-2">
-                                <Upload size={18} />
-                                Upload video
+        <main className="relative isolate mx-auto w-full max-w-7xl pb-24 pt-10 sm:pt-14">
+            <div aria-hidden className="fixed inset-0 -z-10 bg-background" />
+
+            <header>
+                <h1 className="truncate text-3xl font-bold tracking-tight sm:text-4xl">{home.workspace.name}</h1>
+                <p className="mt-2 text-muted-foreground">Videos you can watch in this workspace.</p>
+            </header>
+
+            {openFolders.length > 0 ? (
+                <nav aria-label="Folders" className="mt-8 flex flex-wrap items-center gap-2">
+                    {openFolders.slice(0, 8).map((folder) => (
+                        <Link
+                            key={folder.id}
+                            href={ROUTES.folder(folder.publicId)}
+                            className="inline-flex max-w-full items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors hover:border-foreground/30 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                            <FolderClosed size={14} aria-hidden className="shrink-0 text-muted-foreground" />
+                            <span className="truncate">{folder.name}</span>
+                            <span className="text-muted-foreground tabular-nums">{folder.videos.length}</span>
+                        </Link>
+                    ))}
+                    <Link
+                        href={ROUTES.folders}
+                        className="rounded-full px-3 py-1.5 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                        All folders
+                    </Link>
+                </nav>
+            ) : null}
+
+            {nothingYet ? (
+                home.canUpload ? (
+                    <Link
+                        href={ROUTES.upload}
+                        className="group mt-10 flex flex-col items-start gap-4 rounded-2xl border-2 border-dashed px-6 py-12 transition-colors hover:border-foreground/30 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-row sm:items-center sm:px-10"
+                    >
+                        <span aria-hidden className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                            <Upload size={20} />
+                        </span>
+                        <span>
+                            <span className="block text-lg font-semibold">Upload your first video</span>
+                            <span className="mt-1 block max-w-[60ch] text-sm text-muted-foreground">
+                                It&apos;s encoded in the background and shows up here when it&apos;s ready. New uploads can be watched by everyone in this workspace until you change who can watch.
+                            </span>
+                        </span>
+                    </Link>
+                ) : (
+                    <div className="mt-10 rounded-2xl border px-6 py-12 sm:px-10">
+                        <p className="text-lg font-semibold">No videos you can watch yet</p>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                            Videos shared with you in this workspace show up here. In the meantime, browse{" "}
+                            <Link href={ROUTES.explore} className="font-medium text-foreground underline underline-offset-4">
+                                public videos
                             </Link>
-                        </Button>
-                    )}
-                </div>
-
-                <section className="space-y-4" aria-labelledby="recent-folders">
-                    <div className="flex items-center justify-between gap-4">
-                        <h2 id="recent-folders" className="text-xl font-semibold">Recent folders</h2>
-                        <Button variant="outline" size="sm" asChild>
-                            <Link href={ROUTES.folders} className="flex items-center gap-1.5">
-                                All folders
-                                <ArrowRight size={15} />
-                            </Link>
-                        </Button>
+                            .
+                        </p>
                     </div>
-                    {recentFolders.length > 0 ? (
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                            {recentFolders.map((folder) => (
-                                <Link
-                                    key={folder.id}
-                                    href={ROUTES.folder(folder.publicId)}
-                                    className="group flex items-center justify-between gap-3 rounded-lg border bg-card/50 p-4 transition-colors hover:border-primary/50 hover:bg-card"
-                                >
-                                    <div className="flex min-w-0 items-center gap-3">
-                                        <FolderClosed size={20} className="shrink-0 text-primary" />
-                                        <div className="min-w-0">
-                                            <p className="truncate font-medium group-hover:text-primary">{folder.name}</p>
-                                            <p className="text-xs text-muted-foreground">
-                                                {folder.videos.length} {folder.videos.length === 1 ? "video" : "videos"}
-                                            </p>
-                                        </div>
-                                    </div>
-                                    <ArrowRight size={16} className="shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
-                                </Link>
-                            ))}
-                        </div>
-                    ) : (
-                        <p className="text-sm text-muted-foreground">No folders yet.</p>
-                    )}
-                </section>
+                )
+            ) : null}
 
-                <section className="space-y-4" aria-labelledby="workspace-videos">
-                    <h2 id="workspace-videos" className="text-xl font-semibold">Workspace</h2>
-                    <VideoGrid
-                        videos={home.videos}
-                        hoverPreview={settings.homeHoverPreview}
-                        empty={
-                            <p className="py-8 text-center text-muted-foreground">
-                                {nothingYet
-                                    ? home.canUpload ? "No videos yet. Upload one to get started." : "No videos you can watch yet."
-                                    : "No videos outside folders."}
-                            </p>
-                        }
-                    />
+            {home.videos.length > 0 ? (
+                <section className="mt-12" aria-labelledby="loose-videos">
+                    <div className="mb-5 flex items-baseline gap-3">
+                        <h2 id="loose-videos" className="text-lg font-semibold">
+                            {filledFolders.length > 0 ? "Not in a folder" : "Videos"}
+                        </h2>
+                        <span className="text-sm text-muted-foreground">{videoCount(home.videos.length)}</span>
+                    </div>
+                    <VideoGrid videos={home.videos} hoverPreview={settings.homeHoverPreview} />
                 </section>
+            ) : null}
 
-                {openFolders.map((folder) => (
-                    <section key={folder.id} className="space-y-4" aria-labelledby={`folder-${folder.id}`}>
-                        <div className="flex items-center justify-between gap-4">
-                            <h2 id={`folder-${folder.id}`} className="flex items-center gap-2 text-xl font-semibold">
-                                <FolderClosed size={20} className="text-primary" />
-                                <Link href={ROUTES.folder(folder.publicId)} className="hover:text-primary">
+            {filledFolders.map((folder) => (
+                <section key={folder.id} className="mt-14" aria-labelledby={`folder-${folder.id}`}>
+                    <div className="mb-5 flex items-baseline justify-between gap-4">
+                        <div className="flex min-w-0 items-baseline gap-3">
+                            <h2 id={`folder-${folder.id}`} className="truncate text-lg font-semibold">
+                                <Link href={ROUTES.folder(folder.publicId)} className="underline-offset-4 hover:underline">
                                     {folder.name}
                                 </Link>
                             </h2>
-                            <Link
-                                href={ROUTES.folder(folder.publicId)}
-                                className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-                            >
-                                Open folder
-                                <ArrowRight size={14} />
-                            </Link>
+                            <span className="shrink-0 text-sm text-muted-foreground">{videoCount(folder.videos.length)}</span>
                         </div>
-                        <VideoGrid
-                            videos={folder.videos}
-                            hoverPreview={settings.homeHoverPreview}
-                            empty={<p className="py-8 text-center text-muted-foreground">No videos in this folder.</p>}
-                        />
-                    </section>
-                ))}
+                        <Link
+                            href={ROUTES.folder(folder.publicId)}
+                            className="shrink-0 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                        >
+                            Open folder
+                        </Link>
+                    </div>
+                    <VideoGrid videos={folder.videos} hoverPreview={settings.homeHoverPreview} />
+                </section>
+            ))}
 
-                {lockedFolders.length > 0 && (
-                    <section className="space-y-4" aria-labelledby="locked-folders">
-                        <div>
-                            <h2 id="locked-folders" className="text-xl font-semibold">Folders you are not in</h2>
-                            <p className="text-sm text-muted-foreground">
-                                As the workspace owner you can see these folders exist. Ask a folder&apos;s creator to add you to open it.
-                            </p>
-                        </div>
-                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-                            {lockedFolders.map((folder) => (
-                                <div key={folder.id} className="flex items-center gap-3 rounded-lg border bg-card/50 p-4 text-muted-foreground">
-                                    <Lock size={18} />
-                                    <span className="font-medium">{folder.name}</span>
-                                </div>
-                            ))}
-                        </div>
-                    </section>
-                )}
-            </div>
+            {lockedFolders.length > 0 ? (
+                <section className="mt-14 border-t pt-8" aria-labelledby="locked-folders">
+                    <h2 id="locked-folders" className="text-lg font-semibold">Folders you are not in</h2>
+                    <p className="mt-1 max-w-[65ch] text-sm text-muted-foreground">
+                        As the workspace owner you can see these folders exist. Ask a folder&apos;s creator to add you to open it.
+                    </p>
+                    <ul className="mt-4 flex flex-wrap gap-2">
+                        {lockedFolders.map((folder) => (
+                            <li key={folder.id} className="inline-flex max-w-full items-center gap-2 rounded-full border border-dashed px-3 py-1.5 text-sm text-muted-foreground">
+                                <Lock size={13} aria-hidden className="shrink-0" />
+                                <span className="truncate">{folder.name}</span>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            ) : null}
         </main>
     )
 }
