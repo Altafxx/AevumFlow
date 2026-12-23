@@ -228,8 +228,8 @@ describe("folder members", () => {
         signIn(teammate, ws)
         const seen = await folders.fetchFolderMembers(folder.id)
         expect(seen).toMatchObject({ canManage: false, candidates: [] })
-        expect(await folders.removeFolderMember(folder.id, creator.id)).toEqual({ error: "Only the folder creator can change its members" })
-        expect(await folders.addFolderMember(folder.id, owner.id)).toEqual({ error: "Only the folder creator can change its members" })
+        expect(await folders.removeFolderMember(folder.id, creator.id)).toEqual({ error: "Only the folder creator or a folder admin can change its members" })
+        expect(await folders.addFolderMember(folder.id, owner.id)).toEqual({ error: "Only the folder creator or a folder admin can change its members" })
 
         signIn(creator, ws)
         expect(await folders.removeFolderMember(folder.id, teammate.id)).toEqual({ ok: true })
@@ -249,6 +249,52 @@ describe("folder members", () => {
         await lib.leaveWorkspaceRows(ws, leaver.id)
         expect(await db.folderMember.count({ where: { userId: leaver.id } })).toBe(0)
         expect(await db.workspaceMember.count({ where: { workspaceId: ws, userId: leaver.id } })).toBe(0)
+    })
+
+    it("lets the folder creator add a folder admin who can manage privacy and regular members, but not admins", async () => {
+        const creator = await user("creator")
+        const ws = await personalWorkspace(creator)
+        const folderAdmin = await user("folder-admin")
+        const secondAdmin = await user("second-admin")
+        const regular = await user("regular")
+        await addMember(ws, folderAdmin, WorkspaceRole.MEMBER)
+        await addMember(ws, secondAdmin, WorkspaceRole.MEMBER)
+        await addMember(ws, regular, WorkspaceRole.MEMBER)
+
+        const folder = await createFolderAs(creator, ws, "Managed")
+        signIn(creator, ws)
+        expect(await folders.addFolderMember(folder.id, folderAdmin.id, "ADMIN")).toEqual({ ok: true })
+        expect(await folders.addFolderMember(folder.id, secondAdmin.id, "ADMIN")).toEqual({ ok: true })
+
+        // Folder admin can manage privacy and invite/remove regular members
+        signIn(folderAdmin, ws)
+        expect(await folders.fetchFolderMembers(folder.id)).toMatchObject({ canManage: true, isCreator: false })
+        expect(await folders.addFolderMember(folder.id, regular.id)).toEqual({ ok: true })
+        expect(await folders.addFolderMember(folder.id, regular.id, "ADMIN")).toEqual({
+            error: "Only the folder creator can add folder admins",
+        })
+        expect(await folders.setFolderMemberRole(folder.id, regular.id, "ADMIN")).toEqual({
+            error: "Only the folder creator can change folder admin roles",
+        })
+        expect(await folders.removeFolderMember(folder.id, secondAdmin.id)).toEqual({
+            error: "Only the folder creator can remove a folder admin",
+        })
+        expect(await folders.removeFolderMember(folder.id, creator.id)).toEqual({
+            error: "The folder creator stays a member",
+        })
+        expect(await folders.removeFolderMember(folder.id, regular.id)).toEqual({ ok: true })
+        expect(await folders.updateFolderVisibility(folder.id, "WORKSPACE")).toEqual({
+            ok: true,
+            visibility: "WORKSPACE",
+        })
+
+        // Creator can demote and remove a folder admin
+        signIn(creator, ws)
+        expect(await folders.setFolderMemberRole(folder.id, folderAdmin.id, "MEMBER")).toEqual({
+            ok: true,
+            role: "MEMBER",
+        })
+        expect(await folders.removeFolderMember(folder.id, secondAdmin.id)).toEqual({ ok: true })
     })
 })
 
@@ -388,7 +434,7 @@ describe("folder privacy (WORKSPACE / PRIVATE / INVITATION)", () => {
         // Non-creator cannot change privacy
         signIn(teammate, ws)
         expect(await folders.updateFolderVisibility(folderId, FolderVisibility.WORKSPACE)).toEqual({
-            error: "Only the folder creator can change its privacy",
+            error: "Only the folder creator or a folder admin can change its privacy",
         })
 
         // WORKSPACE: all workspace members can access and watch; outsider still cannot; inviting is rejected

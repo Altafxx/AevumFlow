@@ -15,8 +15,10 @@ import {
     fetchFolderMembers,
     fetchFoldersWithStats,
     removeFolderMember,
+    setFolderMemberRole,
     updateFolderVisibility,
 } from "@/app/action/folder";
+import { FolderMemberRole, formatFolderMemberRole } from "@/lib/folder-roles";
 import {
     DEFAULT_FOLDER_VISIBILITY,
     FOLDER_VISIBILITY_OPTIONS,
@@ -130,18 +132,34 @@ function FolderAccessDialog({ folder, onChanged }: { folder: FolderRow; onChange
         }
     }
 
-    const add = async (target?: string) => {
+    const add = async (target?: string, role: FolderMemberRole = FolderMemberRole.MEMBER) => {
         const value = (target ?? picked).trim()
         if (!value) return
         setBusy(true)
         try {
-            const result = await addFolderMember(folder.id, value)
+            const result = await addFolderMember(folder.id, value, role)
             if ("error" in result) {
                 toast.error(result.error)
                 return
             }
-            toast.success("Member invited")
+            toast.success(role === FolderMemberRole.ADMIN ? "Folder admin added" : "Member invited")
             setUsernameInput("")
+            await load()
+            onChanged()
+        } finally {
+            setBusy(false)
+        }
+    }
+
+    const changeMemberRole = async (userId: string, role: FolderMemberRole) => {
+        setBusy(true)
+        try {
+            const result = await setFolderMemberRole(folder.id, userId, role)
+            if ("error" in result) {
+                toast.error(result.error)
+                return
+            }
+            toast.success(`Role set to ${formatFolderMemberRole(result.role)}`)
             await load()
             onChanged()
         } finally {
@@ -184,7 +202,7 @@ function FolderAccessDialog({ folder, onChanged }: { folder: FolderRow; onChange
                         <DialogTitle>Who can access {folder.name}</DialogTitle>
                         <DialogDescription>
                             People with access see the folder and its folder-only videos, and can upload into it.
-                            {list && !list.canManage ? " Only the folder's creator can change this." : ""}
+                            {list && !list.canManage ? " Only the folder's creator or a folder admin can change this." : ""}
                         </DialogDescription>
                     </DialogHeader>
                     {!list ? (
@@ -204,24 +222,46 @@ function FolderAccessDialog({ folder, onChanged }: { folder: FolderRow; onChange
                                 <div className="space-y-3">
                                     <h3 className="text-sm font-medium">Invited members</h3>
                                     <ul className="divide-y rounded-lg border">
-                                        {list.members.map((member) => (
-                                            <li key={member.id} className="flex items-center justify-between gap-3 px-3 py-2">
-                                                <div className="min-w-0">
-                                                    <p className="truncate text-sm font-medium">{personLabel(member)}</p>
-                                                    {member.isCreator && <p className="text-xs text-muted-foreground">Creator</p>}
-                                                </div>
-                                                {list.canManage && !member.isCreator && (
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        aria-label={`Remove ${personLabel(member)}`}
-                                                        onClick={() => setConfirmRemove(member)}
-                                                    >
-                                                        <Trash2 className="h-4 w-4 text-destructive" />
-                                                    </Button>
-                                                )}
-                                            </li>
-                                        ))}
+                                        {list.members.map((member) => {
+                                            const canRemoveMember = list.canManage && !member.isCreator && (list.isCreator || member.role !== FolderMemberRole.ADMIN)
+                                            return (
+                                                <li key={member.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                                                    <div className="min-w-0">
+                                                        <p className="truncate text-sm font-medium">{personLabel(member)}</p>
+                                                        <p className="text-xs text-muted-foreground">
+                                                            {member.isCreator ? "Creator" : formatFolderMemberRole(member.role)}
+                                                        </p>
+                                                    </div>
+                                                    <div className="flex shrink-0 items-center gap-1.5">
+                                                        {list.isCreator && !member.isCreator && (
+                                                            <Select
+                                                                value={member.role}
+                                                                onValueChange={(next) => void changeMemberRole(member.id, next as FolderMemberRole)}
+                                                                disabled={busy}
+                                                            >
+                                                                <SelectTrigger className="h-8 w-24 text-xs" aria-label={`Role for ${personLabel(member)}`}>
+                                                                    <SelectValue />
+                                                                </SelectTrigger>
+                                                                <SelectContent>
+                                                                    <SelectItem value={FolderMemberRole.MEMBER}>Member</SelectItem>
+                                                                    <SelectItem value={FolderMemberRole.ADMIN}>Admin</SelectItem>
+                                                                </SelectContent>
+                                                            </Select>
+                                                        )}
+                                                        {canRemoveMember && (
+                                                            <Button
+                                                                variant="ghost"
+                                                                size="icon"
+                                                                aria-label={`Remove ${personLabel(member)}`}
+                                                                onClick={() => setConfirmRemove(member)}
+                                                            >
+                                                                <Trash2 className="h-4 w-4 text-destructive" />
+                                                            </Button>
+                                                        )}
+                                                    </div>
+                                                </li>
+                                            )
+                                        })}
                                     </ul>
                                     {list.canManage && (
                                         <div className="space-y-2">
@@ -251,6 +291,67 @@ function FolderAccessDialog({ folder, onChanged }: { folder: FolderRow; onChange
                                                 />
                                                 <Button type="button" variant="outline" onClick={() => void add(usernameInput)} disabled={!usernameInput.trim() || busy}>
                                                     Invite
+                                                </Button>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                            {visibility === FolderVisibility.WORKSPACE && (list.isCreator || list.members.some((m) => !m.isCreator && m.role === FolderMemberRole.ADMIN)) && (
+                                <div className="space-y-3">
+                                    <h3 className="text-sm font-medium">Folder admins</h3>
+                                    <ul className="divide-y rounded-lg border">
+                                        {list.members
+                                            .filter((member) => member.isCreator || member.role === FolderMemberRole.ADMIN)
+                                            .map((member) => (
+                                                <li key={member.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                                                    <div className="min-w-0">
+                                                        <p className="truncate text-sm font-medium">{personLabel(member)}</p>
+                                                        <p className="text-xs text-muted-foreground">
+                                                            {member.isCreator ? "Creator" : "Admin"}
+                                                        </p>
+                                                    </div>
+                                                    {list.isCreator && !member.isCreator && (
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            aria-label={`Remove ${personLabel(member)}`}
+                                                            onClick={() => setConfirmRemove(member)}
+                                                        >
+                                                            <Trash2 className="h-4 w-4 text-destructive" />
+                                                        </Button>
+                                                    )}
+                                                </li>
+                                            ))}
+                                    </ul>
+                                    {list.isCreator && (
+                                        <div className="space-y-2">
+                                            <div className="flex gap-2">
+                                                <Select value={picked} onValueChange={setPicked} disabled={list.candidates.length === 0 || busy}>
+                                                    <SelectTrigger aria-label="Workspace member to make folder admin">
+                                                        <SelectValue placeholder={list.candidates.length === 0 ? "No other workspace members" : "Choose a workspace member"} />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        {list.candidates.map((person) => (
+                                                            <SelectItem key={person.id} value={person.id}>{personLabel(person)}</SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                                <Button type="button" onClick={() => void add(undefined, FolderMemberRole.ADMIN)} disabled={!picked || busy}>
+                                                    Add admin
+                                                </Button>
+                                            </div>
+                                            <div className="flex gap-2">
+                                                <Input
+                                                    aria-label="Username to make folder admin"
+                                                    placeholder="Or enter @username"
+                                                    value={usernameInput}
+                                                    onChange={(e) => setUsernameInput(e.target.value)}
+                                                    onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), void add(usernameInput, FolderMemberRole.ADMIN))}
+                                                    disabled={busy}
+                                                />
+                                                <Button type="button" variant="outline" onClick={() => void add(usernameInput, FolderMemberRole.ADMIN)} disabled={!usernameInput.trim() || busy}>
+                                                    Add admin
                                                 </Button>
                                             </div>
                                         </div>
@@ -410,7 +511,7 @@ export default function Folders() {
                 <ul className="mt-8 divide-y border-y">
                     {folders.map((folder) => {
                         const PrivacyIcon = PRIVACY_ICONS[folder.visibility]
-                        const showAccess = !folder.locked && (folder.isCreator || folder.visibility === FolderVisibility.INVITATION)
+                        const showAccess = !folder.locked && (folder.canManage || folder.visibility === FolderVisibility.INVITATION)
                         return (
                             <li key={folder.id} className="flex items-center gap-4 py-4">
                                 <span

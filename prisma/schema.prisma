@@ -123,13 +123,19 @@ enum VideoVisibility {
   PRIVATE
 }
 
+enum FolderMemberRole {
+  ADMIN
+  MEMBER
+}
+
 // Only members open a folder and watch its FOLDER videos. Members must belong to the folder's workspace.
 model FolderMember {
   folderId  Int
   userId    String
-  createdAt DateTime @default(now())
-  folder    Folder   @relation(fields: [folderId], references: [id], onDelete: Cascade)
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      FolderMemberRole @default(MEMBER)
+  createdAt DateTime         @default(now())
+  folder    Folder           @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([folderId, userId])
   @@index([userId])

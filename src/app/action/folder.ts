@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { randomUUID } from "crypto";
 import { getActor } from "@/lib/access";
 import { deleteFolderAndReleaseVideos } from "@/lib/folder-release";
+import { FolderMemberRole, isFolderMemberRole } from "@/lib/folder-roles";
 import { DEFAULT_FOLDER_VISIBILITY, FolderVisibility, isFolderVisibility } from "@/lib/folder-visibility";
 import { Permission, roleHasPermission } from "@/lib/permission-map";
 import { visibleVideoWhere } from "@/lib/video-visibility";
@@ -107,8 +108,16 @@ export async function updateFolderVisibility(folderId: number, visibility: Folde
     })
     if (!folder) return failure("Folder not found")
     const role = await workspaceRoleFor(actor.id, folder.workspaceId)
-    if (!role || folder.ownerId !== actor.id) {
-        return failure("Only the folder creator can change its privacy")
+    if (!role) return failure("Only the folder creator or a folder admin can change its privacy")
+    const isCreator = folder.ownerId === actor.id
+    const membership = isCreator
+        ? null
+        : await db.folderMember.findUnique({
+            where: { folderId_userId: { folderId, userId: actor.id } },
+            select: { role: true },
+        })
+    if (!isCreator && membership?.role !== FolderMemberRole.ADMIN) {
+        return failure("Only the folder creator or a folder admin can change its privacy")
     }
 
     await db.folder.update({
@@ -168,7 +177,7 @@ export async function fetchFoldersWithStats() {
             orderBy: { createdAt: "desc" },
             select: {
                 ...folderFields,
-                members: { where: { userId: actorId }, select: { userId: true } },
+                members: { where: { userId: actorId }, select: { userId: true, role: true } },
                 _count: { select: { members: true } },
             },
         }),
@@ -186,6 +195,7 @@ export async function fetchFoldersWithStats() {
             ...toFolderRecord(folder),
             locked: !canAccessFolder(actorId, folder),
             isCreator: folder.ownerId === actorId,
+            canManage: folder.ownerId === actorId || folder.members.some((m) => m.role === FolderMemberRole.ADMIN),
             memberCount: folder._count.members,
             videoCount: videoCounts[index],
             canDelete: canDeleteFolder(actor, folder, role),
@@ -201,11 +211,19 @@ async function folderForMembers(folderId: number) {
         select: { id: true, publicId: true, ownerId: true, workspaceId: true, visibility: true },
     })
     if (!folder || !(await isFolderMember(actor.id, folder.id))) return { error: "Folder not found" }
-    const isCreator = folder.ownerId === actor.id && (await workspaceRoleFor(actor.id, folder.workspaceId)) != null
-    return { error: null, actorId: actor.id, folder, isCreator }
+    const inWorkspace = (await workspaceRoleFor(actor.id, folder.workspaceId)) != null
+    const isCreator = folder.ownerId === actor.id && inWorkspace
+    const membership = !isCreator && inWorkspace
+        ? await db.folderMember.findUnique({
+            where: { folderId_userId: { folderId, userId: actor.id } },
+            select: { role: true },
+        })
+        : null
+    const isAdmin = membership?.role === FolderMemberRole.ADMIN
+    return { error: null, actorId: actor.id, folder, isCreator, canManage: isCreator || isAdmin }
 }
 
-/** Any member can see who else is in the folder. Only the creator gets the people they can add. */
+/** Any member can see who else is in the folder. Creator and folder admins get the people they can add. */
 export async function fetchFolderMembers(folderId: number) {
     const found = await folderForMembers(folderId)
     if (found.error != null) return failure(found.error)
@@ -214,9 +232,12 @@ export async function fetchFolderMembers(folderId: number) {
         db.folderMember.findMany({
             where: { folderId },
             orderBy: { createdAt: "asc" },
-            select: { user: { select: { id: true, name: true, username: true, email: true } } },
+            select: {
+                role: true,
+                user: { select: { id: true, name: true, username: true, email: true } },
+            },
         }),
-        found.isCreator
+        found.canManage
             ? db.workspaceMember.findMany({
                 where: { workspaceId: found.folder.workspaceId, user: { folderMemberships: { none: { folderId } } } },
                 orderBy: { createdAt: "asc" },
@@ -226,17 +247,31 @@ export async function fetchFolderMembers(folderId: number) {
     ])
 
     return {
-        canManage: found.isCreator,
-        members: members.map(({ user }) => ({ ...user, isCreator: user.id === found.folder.ownerId })),
+        canManage: found.canManage,
+        isCreator: found.isCreator,
+        members: members.map(({ role, user }) => ({
+            ...user,
+            role: role as FolderMemberRole,
+            isCreator: user.id === found.folder.ownerId,
+        })),
         candidates: workspaceMembers.map(({ user }) => user),
     }
 }
 
-export async function addFolderMember(folderId: number, userIdOrUsername: string) {
+export async function addFolderMember(
+    folderId: number,
+    userIdOrUsername: string,
+    role: FolderMemberRole = FolderMemberRole.MEMBER,
+) {
+    if (!isFolderMemberRole(role)) return failure("Choose a valid folder role")
+
     const found = await folderForMembers(folderId)
     if (found.error != null) return failure(found.error)
-    if (!found.isCreator) return failure("Only the folder creator can change its members")
-    if (found.folder.visibility !== FolderVisibility.INVITATION) {
+    if (!found.canManage) return failure("Only the folder creator or a folder admin can change its members")
+    if (role === FolderMemberRole.ADMIN && !found.isCreator) {
+        return failure("Only the folder creator can add folder admins")
+    }
+    if (found.folder.visibility !== FolderVisibility.INVITATION && role !== FolderMemberRole.ADMIN) {
         return failure("Switch folder privacy to Invitation to invite workspace members")
     }
 
@@ -256,8 +291,8 @@ export async function addFolderMember(folderId: number, userIdOrUsername: string
 
     await db.folderMember.upsert({
         where: { folderId_userId: { folderId, userId } },
-        update: {},
-        create: { folderId, userId },
+        update: found.isCreator ? { role } : {},
+        create: { folderId, userId, role },
     })
     revalidatePath(ROUTES.folders)
     revalidatePath(ROUTES.folder(found.folder.publicId))
@@ -265,11 +300,44 @@ export async function addFolderMember(folderId: number, userIdOrUsername: string
     return { ok: true as const }
 }
 
+export async function setFolderMemberRole(folderId: number, userId: string, role: FolderMemberRole) {
+    if (!isFolderMemberRole(role)) return failure("Choose a valid folder role")
+
+    const found = await folderForMembers(folderId)
+    if (found.error != null) return failure(found.error)
+    if (!found.isCreator) return failure("Only the folder creator can change folder admin roles")
+    if (userId === found.folder.ownerId) return failure("The folder creator's role cannot be changed")
+
+    const existing = await db.folderMember.findUnique({
+        where: { folderId_userId: { folderId, userId } },
+        select: { userId: true },
+    })
+    if (!existing) return failure("Member not found in this folder")
+
+    await db.folderMember.update({
+        where: { folderId_userId: { folderId, userId } },
+        data: { role },
+    })
+    revalidatePath(ROUTES.folders)
+    revalidatePath(ROUTES.folder(found.folder.publicId))
+    return { ok: true as const, role }
+}
+
 export async function removeFolderMember(folderId: number, userId: string) {
     const found = await folderForMembers(folderId)
     if (found.error != null) return failure(found.error)
-    if (!found.isCreator) return failure("Only the folder creator can change its members")
-    if (userId === found.actorId) return failure("The folder creator stays a member")
+    if (!found.canManage) return failure("Only the folder creator or a folder admin can change its members")
+    if (userId === found.folder.ownerId) return failure("The folder creator stays a member")
+
+    if (!found.isCreator) {
+        const target = await db.folderMember.findUnique({
+            where: { folderId_userId: { folderId, userId } },
+            select: { role: true },
+        })
+        if (target?.role === FolderMemberRole.ADMIN) {
+            return failure("Only the folder creator can remove a folder admin")
+        }
+    }
 
     await db.folderMember.deleteMany({ where: { folderId, userId } })
     revalidatePath(ROUTES.folders)

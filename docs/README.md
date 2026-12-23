@@ -99,7 +99,7 @@ Users with folder permission can create a folder from **New folder** on the Fold
 - **Private**: only the folder creator can access it.
 - **Invitation**: only the creator and invited members of the same workspace can access it.
 
-The folder creator can change privacy and invite/remove workspace members from the folder's **Access** button on the Folders page. The creator and the workspace Owner can delete a folder; deleting a folder moves its videos to the workspace root and turns Folder-scope videos Private.
+The folder creator can assign workspace members as **folder admins** from the folder's **Access** button on the Folders page. Both the creator and folder admins can change privacy and invite/remove regular workspace members; only the creator can add, demote, or remove folder admins. The creator and the workspace Owner can delete a folder; deleting a folder moves its videos to the workspace root and turns Folder-scope videos Private.
 
 Renaming a folder is done in Admin, and only the super admin can do it.
 

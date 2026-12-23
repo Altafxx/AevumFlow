@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "FolderMember" ADD COLUMN "role" TEXT NOT NULL DEFAULT 'MEMBER';
