@@ -21,6 +21,8 @@ Unset `DATABASE_URL` first. Wait until the changed route responds, normally thro
 
 Use the available browser tools. Exercise the changed path the way a user would: open it, type, submit, and confirm the result. Also check a nearby page that reads the same data. A single screenshot is not the check.
 
+Then add or update a Playwright spec for the flow in `e2e/`, and run `env -u DATABASE_URL bun run test:e2e` (see `.cursor/rules/e2e-testing.mdc`).
+
 Leave these alone:
 
 - The existing super admin and guest account

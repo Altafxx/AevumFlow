@@ -9,7 +9,7 @@ alwaysApply: false
 - After a backend change, run `npm run test`, `npm run typecheck`, and `npm run lint`. CI runs `npx prisma generate` first because `src/generated/` is gitignored.
 - A new or changed server action, route, or rule from `product-invariants.mdc` gets a test. Fix the code when a test exposes a bug. Do not weaken the assertion to make it pass.
 - Put pure logic tests in `<name>.test.ts` next to the source. Put database tests in `<name>.integration.test.ts`.
-- There are no UI tests yet. Check pages in the browser as `local-stack.mdc` describes.
+- Browser flows are tested with Playwright in `e2e/`, as `e2e-testing.mdc` describes. Still check a changed page in the browser, as `local-stack.mdc` describes.
 
 ## Database tests
 

@@ -9,6 +9,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
     "migrate": "bunx prisma migrate dev",
     "generate-secret": "bun scripts/generate-auth-secret.ts",
     "worker:encode": "node --import ./scripts/register-alias.mjs src/workers/run-encode.ts",
@@ -61,6 +63,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/bcrypt": "^6.0.0",
     "@types/fluent-ffmpeg": "^2.1.28",

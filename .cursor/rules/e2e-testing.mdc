@@ -1,0 +1,38 @@
+---
+description: How browser end-to-end tests are written and run with Playwright against the local Docker app
+globs: e2e/**/*.ts,playwright.config.ts
+alwaysApply: false
+---
+
+# End-to-end tests (Playwright)
+
+- Playwright covers user flows in a real browser. Vitest stays the tool for pure logic, server actions, and database rules (see `testing.mdc`). Do not add Cypress, Maestro, or another browser runner.
+- A new or changed page, form, or access rule a user can see gets a spec in `e2e/` in addition to its Vitest tests. An access rule gets both sides: one probe user who can, one who cannot.
+
+## Running
+
+- Start the dev app first: `env -u DATABASE_URL docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d app`.
+- Run `env -u DATABASE_URL bun run test:e2e` (or `test:e2e:ui` to debug). `E2E_BASE_URL` overrides the default `http://localhost:3000`.
+- Use `localhost`, not `127.0.0.1`. The Next dev server blocks its dev assets for other origins, so the page never hydrates and forms post natively.
+- Specs run with one worker because they share the live SQLite file and one dev server. Do not turn on `fullyParallel`.
+- In CI, `.github/workflows/e2e.yml` runs on `v*` tag pushes (and manual `workflow_dispatch`). Run it locally before finishing a UI change.
+- On failure, read `test-results/<test>/error-context.md` and the screenshot, or open the trace with `bunx playwright show-trace`. `test-results/` and `playwright-report/` are gitignored.
+
+## Writing specs
+
+- Name files `e2e/<area>.spec.ts`. Import `test`, `expect`, and `signIn` from `./fixtures`, not from `@playwright/test`.
+- Get accounts only from the `probeUser(role, label)` fixture. It creates a verified user and personal workspace inside the app container and deletes them, with their workspaces, after the test. It also checks that there is still exactly one super admin.
+- Never sign in as the existing super admin or guest account. Never hard-code or print passwords, API keys, or other secrets.
+- Leave existing videos, folders, and site settings alone (`requireApiKeyForPublic`, the email-change and password-change code flags, SMTP). Create the data a test needs under its probe users. If a test uploads a video, it permanently deletes that video before it ends.
+- Never trigger real email. The dev stack has live SMTP, so do not click Send code or Resend, submit forgot password, send email invites, or send a test email. Cover those flows in Vitest, where mail is faked.
+- Find elements the way a user would: `getByRole`, `getByLabel`, then `getByText`. Avoid CSS selectors, `nth()`, and test IDs. If an element has no accessible name, give it an `aria-label` in the component.
+- Use web-first assertions (`await expect(locator).toBeVisible()`, `toHaveURL`). Never use `waitForTimeout`.
+- Keep a spec independent. It must not depend on another spec's data or order.
+- An open dialog hides the rest of the page from the accessibility tree, so `toHaveCount(0)` on a background element passes before the action finishes. After confirming a dialog, wait for the dialog to close or for the success toast before checking the result, especially from another browser context.
+
+## Helpers
+
+- `expectSignedOut(page)` in `fixtures.ts`: use it for a device whose session was revoked or whose account was banned. It waits for `/api/auth/session` to clear the stale cookie before checking `/login`.
+- `e2e/support/folders.ts` `createFolder(page, name, privacy)`, and `e2e/support/invites.ts` `createInviteLink(page)` / `acceptInvite(page, path)` (accepting also makes that workspace current).
+- `e2e/support/sample-video.ts` `sampleVideoPath()`: a 3-second MP4 made once with the `worker-encode` container's ffmpeg and cached in the gitignored `playwright/.cache/`. Video specs need `worker-encode` running, and they wait for "Ready" by reloading inside `expect(...).toPass()`.
+- Probe cleanup deletes probe-owned workspaces' VideoVersion, Video, and Folder rows before the Workspace (they are RESTRICT), then the workspaces' `data/vod`, `data/json`, and `data/previews` directories. Extend `DELETE_SCRIPT` in `e2e/support/probe-users.ts` when a new RESTRICT table points at a probe's data.
