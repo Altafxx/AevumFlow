@@ -17,6 +17,10 @@ export async function fetchVideoByIDWithAuth(publicId: string) {
             owner: { select: { id: true, name: true, username: true, image: true } },
             workspace: { select: { name: true } },
             allowedUsers: { select: { userId: true } },
+            tags: {
+                include: { tag: { select: { name: true } } },
+                orderBy: { tag: { name: "asc" } },
+            },
         },
     })
 

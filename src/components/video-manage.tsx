@@ -20,18 +20,21 @@ import { useState } from "react"
 import { toast } from "sonner"
 import { ownerVideoSchema } from "@/lib/schemas/video"
 import { zodError } from "@/lib/schemas/result"
+import { formatTagsInput } from "@/lib/video-tags"
 
 /** Renders edit and trash-delete icon buttons with dialogs on the video watch page, backed by `updateVideoDetails` and `deleteVideo`. */
 export function VideoManage({
     videoId,
     title,
     description,
+    tags,
     canUpdate,
     canDelete,
 }: {
     videoId: number
     title: string
     description: string
+    tags: string[]
     canUpdate: boolean
     canDelete: boolean
 }) {
@@ -39,6 +42,7 @@ export function VideoManage({
     const [editOpen, setEditOpen] = useState(false)
     const [nextTitle, setNextTitle] = useState(title)
     const [nextDescription, setNextDescription] = useState(description)
+    const [nextTags, setNextTags] = useState(() => formatTagsInput(tags))
     const [isSaving, setIsSaving] = useState(false)
     const [isDeleting, setIsDeleting] = useState(false)
     const [confirmDelete, setConfirmDelete] = useState(false)
@@ -48,18 +52,19 @@ export function VideoManage({
     const openEdit = () => {
         setNextTitle(title)
         setNextDescription(description)
+        setNextTags(formatTagsInput(tags))
         setEditOpen(true)
     }
 
     const save = async () => {
-        const parsed = ownerVideoSchema.safeParse({ title: nextTitle, description: nextDescription })
+        const parsed = ownerVideoSchema.safeParse({ title: nextTitle, description: nextDescription, tags: nextTags })
         if (!parsed.success) {
             toast.error(zodError(parsed.error))
             return
         }
         try {
             setIsSaving(true)
-            const result = await updateVideoDetails(videoId, parsed.data.title, parsed.data.description ?? undefined)
+            const result = await updateVideoDetails(videoId, parsed.data.title, parsed.data.description ?? undefined, parsed.data.tags ?? "")
             if ("error" in result) {
                 toast.error(result.error)
                 return
@@ -131,6 +136,18 @@ export function VideoManage({
                                 value={nextDescription}
                                 onChange={(event) => setNextDescription(event.target.value)}
                             />
+                        </div>
+                        <div className="flex flex-col gap-2">
+                            <Label htmlFor="video-tags">Tags</Label>
+                            <Input
+                                id="video-tags"
+                                placeholder="#tutorial #demo"
+                                value={nextTags}
+                                onChange={(event) => setNextTags(event.target.value)}
+                            />
+                            <p className="text-xs text-muted-foreground">
+                                Use #tags separated by spaces or commas (up to 10).
+                            </p>
                         </div>
                         <DialogFooter>
                             <Button type="button" variant="outline" onClick={() => setEditOpen(false)} disabled={isSaving}>

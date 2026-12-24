@@ -33,6 +33,7 @@ import { zodError } from "@/lib/schemas/result";
 import { createUploadFileSchema, ownerVideoSchema, uploadDetailsSchema } from "@/lib/schemas/video";
 import { getSiteSettings } from "@/lib/site-settings";
 import { isPrismaError } from "@/lib/prisma-errors";
+import { collectVideoTags, normalizeTag, syncVideoTags } from "@/lib/video-tags";
 import { allowedUserIdsFor, DEFAULT_VIDEO_VISIBILITY, visibilityError, visibleVideoWhere, VideoVisibility } from "@/lib/video-visibility";
 
 function failure(error: string) {
@@ -56,17 +57,25 @@ async function allowedUsersError(userIds: readonly string[]) {
     return missing.length > 0 ? `No account has the user ID ${missing.join(", ")}` : null
 }
 
-/** Public videos from every workspace. */
-export async function fetchExploreVideos() {
+/** Public videos from every workspace, optionally filtered by a `#tag` name. */
+export async function fetchExploreVideos(tag?: string) {
     const actor = await getActor()
     if (!roleHasPermission(actor.role, Permission.VIDEO_READ)) return []
 
+    const normalizedTag = tag ? normalizeTag(tag) : null
+    if (tag && !normalizedTag) return []
+
     return await db.video.findMany({
-        where: { visibility: VideoVisibility.PUBLIC },
+        where: {
+            visibility: VideoVisibility.PUBLIC,
+            trashedAt: null,
+            ...(normalizedTag ? { tags: { some: { tag: { name: normalizedTag } } } } : {}),
+        },
         orderBy: { createdAt: 'desc' },
         include: {
             workspace: { select: { id: true, name: true } },
             owner: { select: { id: true, name: true } },
+            tags: { include: { tag: { select: { name: true } } }, orderBy: { tag: { name: 'asc' } } },
         },
     })
 }
@@ -177,9 +186,9 @@ export async function fetchHomeVideoStatuses(ids: number[]) {
     }))
 }
 
-/** Updates a video's title and description for users who can manage the item in its workspace, then revalidates video lists and the watch page. */
-export async function updateVideoDetails(videoId: number, title: string, description?: string) {
-    const parsed = ownerVideoSchema.safeParse({ title, description })
+/** Updates a video's title, description, and `#tags` for users who can manage the item in its workspace, then revalidates video lists and the watch page. */
+export async function updateVideoDetails(videoId: number, title: string, description?: string, tags?: string) {
+    const parsed = ownerVideoSchema.safeParse({ title, description, tags })
     if (!parsed.success) return failure(zodError(parsed.error))
     const trimmedTitle = parsed.data.title
     const nextDescription = parsed.data.description
@@ -202,6 +211,10 @@ export async function updateVideoDetails(videoId: number, title: string, descrip
     } catch (error) {
         if (isPrismaError(error, "P2025")) return failure("Video not found")
         throw error
+    }
+
+    if (tags !== undefined) {
+        await syncVideoTags(videoId, collectVideoTags(tags, nextDescription))
     }
 
     log.info("Video updated", { event: "video.updated", userId: actor.id, videoId, workspaceId: video.workspaceId })
@@ -397,6 +410,7 @@ export async function uploadVideo(
     folderID?: string,
     visibility: VideoVisibility = DEFAULT_VIDEO_VISIBILITY,
     allowedUsers?: string[],
+    tags?: string,
 ) {
     const details = uploadDetailsSchema.safeParse({ title, description, folder: folderID })
     if (!details.success) return failure(zodError(details.error))
@@ -487,6 +501,11 @@ export async function uploadVideo(
         await rm(jsonpath, { force: true }).catch(() => undefined)
         log.error("Could not store the upload", { err: error })
         return failure("Could not store the upload")
+    }
+
+    const tagNames = collectVideoTags(tags, description)
+    if (tagNames.length > 0) {
+        await syncVideoTags(video.id, tagNames)
     }
 
     await enqueueVideoJobs(video.id)

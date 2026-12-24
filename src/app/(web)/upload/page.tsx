@@ -102,6 +102,7 @@ export default function Upload() {
         defaultValues: {
             title: "",
             description: "",
+            tags: "",
             folder: "",
         },
     })
@@ -157,7 +158,7 @@ export default function Upload() {
 
     const onSubmit = async (data: z.infer<typeof uploadFormSchema>) => {
         if (hasActiveUpload()) return
-        const { title, description, video, folder } = data;
+        const { title, description, tags, video, folder } = data;
         const finishUpload = beginActiveUpload()
 
         try {
@@ -175,6 +176,7 @@ export default function Upload() {
                     folder || undefined,
                     visibility,
                     visibility === VideoVisibility.PRIVATE ? allowedUsers : [],
+                    tags,
                 ).then((result) => {
                     if ("error" in result) throw new Error(result.error)
                     return router.refresh()
@@ -186,7 +188,7 @@ export default function Upload() {
                 }
             ).unwrap()
 
-            form.reset({ title: "", description: "", folder: data.folder ?? "" });
+            form.reset({ title: "", description: "", tags: "", folder: data.folder ?? "" });
             clearSelectedFile();
         } catch (error) {
             console.error(error);
@@ -346,6 +348,27 @@ export default function Upload() {
                                             {...field}
                                         />
                                     </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+
+                        <FormField
+                            control={form.control}
+                            name="tags"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Tags</FormLabel>
+                                    <FormControl>
+                                        <Input
+                                            placeholder="#tutorial #demo"
+                                            disabled={isUploading}
+                                            {...field}
+                                        />
+                                    </FormControl>
+                                    <p className="text-xs text-muted-foreground">
+                                        Use #tags separated by spaces or commas (up to 10). #tags in the description are also added.
+                                    </p>
                                     <FormMessage />
                                 </FormItem>
                             )}

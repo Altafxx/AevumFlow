@@ -133,6 +133,7 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
                             videoId={video.id}
                             title={video.title}
                             description={video.description ?? ""}
+                            tags={video.tags.map((entry) => entry.tag.name)}
                             canUpdate={canUpdate}
                             canDelete={canDelete}
                         />
@@ -168,6 +169,20 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
                         ) : (
                             <p className="text-muted-foreground">No description.</p>
                         )}
+                        {video.tags.length > 0 ? (
+                            <ul className="mt-4 flex flex-wrap gap-2" aria-label="Video tags">
+                                {video.tags.map((entry) => (
+                                    <li key={entry.tag.name}>
+                                        <Link
+                                            href={`${ROUTES.explore}?tag=${encodeURIComponent(entry.tag.name)}`}
+                                            className="inline-flex items-center rounded-full border bg-muted/50 px-3 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+                                        >
+                                            #{entry.tag.name}
+                                        </Link>
+                                    </li>
+                                ))}
+                            </ul>
+                        ) : null}
                     </div>
                 </article>
 

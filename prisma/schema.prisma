@@ -42,6 +42,7 @@ model Video {
   playbackDedupes PlaybackDedupe[]
   allowedUsers VideoAllowedUser[]
   processingJobs ProcessingJob[]
+  tags         VideoTag[]
 
   @@index([workspaceId])
   @@index([trashedAt])
@@ -87,6 +88,24 @@ model VideoAllowedUser {
 
   @@id([videoId, userId])
   @@index([userId])
+}
+
+model Tag {
+  id        Int        @id @default(autoincrement())
+  name      String     @unique
+  createdAt DateTime   @default(now())
+  videos    VideoTag[]
+}
+
+model VideoTag {
+  videoId   Int
+  tagId     Int
+  createdAt DateTime @default(now())
+  video     Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  tag       Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([videoId, tagId])
+  @@index([tagId])
 }
 
 model Folder {
