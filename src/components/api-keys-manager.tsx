@@ -12,8 +12,18 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Check, Copy, KeyRound, Pencil, Trash2 } from "lucide-react"
-import { useState } from "react"
+import { useState, useSyncExternalStore } from "react"
 import { toast } from "sonner"
+
+const emptySubscribe = () => () => {}
+
+function useLocalToday() {
+    return useSyncExternalStore(emptySubscribe, () => toDateInputValue(new Date()), () => undefined)
+}
+
+function useDefaultExpiryDate() {
+    return useSyncExternalStore(emptySubscribe, defaultExpiryDate, () => "")
+}
 
 function defaultExpiryDate() {
     return toDateInputValue(defaultApiKeyExpiry())
@@ -41,10 +51,11 @@ function EditApiKeyButton({
     apiKey: ApiKeyRecord
     onSaved: (next: { name: string; expiresAt: string | null }) => void
 }) {
+    const today = useLocalToday()
     const [open, setOpen] = useState(false)
     const [name, setName] = useState(apiKey.name)
     const [disableExpiry, setDisableExpiry] = useState(apiKey.expiresAt == null)
-    const [expiresOn, setExpiresOn] = useState(defaultExpiryDate)
+    const [expiresOn, setExpiresOn] = useState("")
     const [saving, setSaving] = useState(false)
 
     const openDialog = () => {
@@ -116,7 +127,7 @@ function EditApiKeyButton({
                             <Input
                                 id={`expiry-${apiKey.id}`}
                                 type="date"
-                                min={toDateInputValue(new Date())}
+                                min={today}
                                 value={expiresOn}
                                 disabled={disableExpiry}
                                 onChange={(event) => setExpiresOn(event.target.value)}
@@ -205,17 +216,20 @@ function RevokeApiKeyButton({ apiKey, onRevoked }: { apiKey: ApiKeyRecord; onRev
 }
 
 export function ApiKeysManager({ initialKeys }: { initialKeys: ApiKeyRecord[] }) {
+    const today = useLocalToday()
+    const defaultExpiry = useDefaultExpiryDate()
     const [keys, setKeys] = useState(initialKeys)
     const [name, setName] = useState("")
     const [disableExpiry, setDisableExpiry] = useState(false)
-    const [expiresOn, setExpiresOn] = useState(defaultExpiryDate)
+    const [expiresOn, setExpiresOn] = useState<string | null>(null)
+    const activeExpiresOn = expiresOn ?? defaultExpiry
     const [secret, setSecret] = useState<string | null>(null)
     const [created, setCreated] = useState<ApiKeyRecord | null>(null)
     const [creating, setCreating] = useState(false)
     const [copied, setCopied] = useState(false)
 
     const create = async () => {
-        const expiresAt = disableExpiry ? null : expiryInstantFromDateInput(expiresOn)
+        const expiresAt = disableExpiry ? null : expiryInstantFromDateInput(activeExpiresOn)
         const parsed = readApiKeyWrite(name, { disableExpiry, expiresAt })
         if ("error" in parsed) {
             toast.error(parsed.error)
@@ -236,7 +250,7 @@ export function ApiKeysManager({ initialKeys }: { initialKeys: ApiKeyRecord[] })
             setCreated(result.apiKey)
             setName("")
             setDisableExpiry(false)
-            setExpiresOn(defaultExpiryDate())
+            setExpiresOn(null)
             setCopied(false)
             toast.success("API key created")
         } catch {
@@ -326,8 +340,8 @@ export function ApiKeysManager({ initialKeys }: { initialKeys: ApiKeyRecord[] })
                         <Input
                             id="api-key-expiry"
                             type="date"
-                            min={toDateInputValue(new Date())}
-                            value={expiresOn}
+                            min={today}
+                            value={activeExpiresOn}
                             disabled={disableExpiry}
                             onChange={(event) => setExpiresOn(event.target.value)}
                         />

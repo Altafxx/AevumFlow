@@ -137,6 +137,7 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                             value={dateOfBirth}
                             onChange={(event) => setDateOfBirth(event.target.value)}
                             max={new Date().toISOString().slice(0, 10)}
+                            suppressHydrationWarning
                         />
                     </div>
                     <Button
