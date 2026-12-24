@@ -34,10 +34,20 @@ export async function fetchExploreVideos(tag?: string, page = 1) {
         },
         orderBy: newestFirst,
         ...pageRange(page),
-        include: {
+        // Only the fields the card and the public list show: no filenames, owner IDs, folder IDs, or storage sizes.
+        select: {
+            id: true,
+            publicId: true,
+            title: true,
+            description: true,
+            path: true,
+            thumbnail: true,
+            createdAt: true,
+            isProcessing: true,
+            isReady: true,
             workspace: { select: { id: true, name: true } },
             owner: { select: { id: true, name: true } },
-            tags: { include: { tag: { select: { name: true } } }, orderBy: { tag: { name: 'asc' } } },
+            tags: { select: { tag: { select: { name: true } } }, orderBy: { tag: { name: 'asc' } } },
         },
     })
     return splitPage(rows)

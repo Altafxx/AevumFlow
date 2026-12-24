@@ -133,6 +133,8 @@ export const serverEn = {
     "server.setup.complete": "Setup is already complete",
     "server.setup.passwordMin": "Password must be at least 8 characters",
     "server.setup.adminExists": "An admin account already exists",
+    "server.setup.smtpTestFailed": "Could not send the test email. Check the SMTP settings and try again.",
+    "server.common.tooManyRequests": "Too many requests from this network. Try again in 15 minutes.",
 
     "server.settings.noPermission": "You do not have permission to change these settings",
     "server.settings.maxUploadRange": "Max upload size must be between {min} and {max} MB",
@@ -355,6 +357,8 @@ export const serverMs: Record<keyof typeof serverEn, string> = {
     "server.setup.complete": "Persediaan sudah selesai",
     "server.setup.passwordMin": "Kata laluan mestilah sekurang-kurangnya 8 aksara",
     "server.setup.adminExists": "Akaun pentadbir sudah wujud",
+    "server.setup.smtpTestFailed": "Tidak dapat menghantar e-mel ujian. Semak tetapan SMTP dan cuba lagi.",
+    "server.common.tooManyRequests": "Terlalu banyak permintaan dari rangkaian ini. Cuba lagi selepas 15 minit.",
 
     "server.settings.noPermission": "Anda tiada kebenaran untuk menukar tetapan ini",
     "server.settings.maxUploadRange": "Saiz muat naik maksimum mestilah antara {min} dan {max} MB",

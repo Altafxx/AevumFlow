@@ -83,7 +83,7 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
     const publicPlaybackNeedsKey = settings.requireApiKeyForPublic && video.visibility === VideoVisibility.PUBLIC
     const folderName = video.folder && (await isFolderMember(userId ?? null, video.folder.id)) ? video.folder.name : null
     const playerSrc = video.path && publicPlaybackNeedsKey
-        ? `${video.path}?key=${encodeURIComponent(createPlaybackToken(userId ?? null, video.path))}`
+        ? `${video.path}?key=${encodeURIComponent(createPlaybackToken(userId ?? null, video.path, null, null))}`
         : video.path
 
     const createdAt = new Date(video.createdAt)

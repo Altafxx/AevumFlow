@@ -552,7 +552,11 @@ describe("public API", () => {
 
         const list = await get("/api/videos")
         expect(list.status).toBe(200)
-        expect(((await list.json()) as { title: string }[]).map((item) => item.title)).toEqual(["pub"])
+        const rows = (await list.json()) as Record<string, unknown>[]
+        expect(rows.map((item) => item.title)).toEqual(["pub"])
+        for (const field of ["filename", "ownerId", "folderID", "storageBytes", "visibility", "trashedAt", "updatedAt"]) {
+            expect(rows[0], field).not.toHaveProperty(field)
+        }
 
         const one = await get(`/api/videos/${pub.publicId}`)
         expect(one.status).toBe(200)

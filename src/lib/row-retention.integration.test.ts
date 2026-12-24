@@ -72,8 +72,22 @@ describe("pruneStaleRows", () => {
             .toEqual(["live", "revoked-recently"])
     })
 
+    it("removes idle throttle rows and keeps rows whose lock is still running", async () => {
+        await db.loginThrottle.createMany({
+            data: [
+                { key: "ip:idle", failures: 1, windowStart: days(2) },
+                { key: "ip:locked", failures: 0, windowStart: days(2), lockedUntil: minutes(-5) },
+                { key: "ip:recent", failures: 1, windowStart: minutes(5) },
+            ],
+        })
+
+        expect(await retention.pruneStaleRows(NOW)).toMatchObject({ loginThrottles: 1 })
+        expect((await db.loginThrottle.findMany({ select: { key: true }, orderBy: { key: "asc" } })).map((row) => row.key))
+            .toEqual(["ip:locked", "ip:recent"])
+    })
+
     it("does nothing when nothing is stale", async () => {
         await seedUser()
-        expect(await retention.pruneStaleRows(NOW)).toEqual({ playbackDedupes: 0, userSessions: 0 })
+        expect(await retention.pruneStaleRows(NOW)).toEqual({ playbackDedupes: 0, userSessions: 0, loginThrottles: 0 })
     })
 })

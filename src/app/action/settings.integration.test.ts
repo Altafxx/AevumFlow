@@ -7,9 +7,25 @@ import { clearTables, createTestDatabase } from "@/test-utils/test-db"
 
 const state = vi.hoisted(() => ({
     session: null as null | { user: { id: string; email: string } },
+    ip: "198.51.100.50" as string | null,
 }))
+const mailer = vi.hoisted(() => ({ failWith: null as null | string }))
 
 vi.mock("next-auth", () => ({ getServerSession: async () => state.session }))
+vi.mock("next/headers", () => ({
+    headers: async () => new Headers(state.ip ? { "x-real-ip": state.ip } : {}),
+    cookies: async () => ({ get: () => undefined }),
+}))
+vi.mock("nodemailer", () => {
+    const createTransport = () => ({
+        sendMail: async () => {
+            if (mailer.failWith) throw new Error(mailer.failWith)
+            return { messageId: "test" }
+        },
+        close: () => undefined,
+    })
+    return { default: { createTransport }, createTransport }
+})
 vi.mock("@/lib/auth-options", () => ({ authOptions: {} }))
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }))
 vi.mock("next/server", async (importOriginal) => ({
@@ -136,6 +152,22 @@ describe("createInitialAdmin", () => {
     it("checks the SMTP test recipient during setup", async () => {
         expect(await setup.testSetupSmtp({ ...SMTP, to: "not-an-email" })).toEqual({ error: "Enter a valid recipient email" })
         expect(await setup.testSetupSmtp({ ...SMTP, to: "a@example.test" })).toEqual({ ok: true })
+    })
+
+    it("limits setup SMTP tests per IP and never echoes connection details", async () => {
+        state.ip = "198.51.100.60"
+        mailer.failWith = "connect ECONNREFUSED 10.0.0.9:25"
+        try {
+            const generic = { error: "Could not send the test email. Check the SMTP settings and try again." }
+            for (let i = 0; i < 5; i++) {
+                expect(await setup.testSetupSmtp({ ...SMTP, to: "a@example.test" })).toEqual(generic)
+            }
+            expect(await setup.testSetupSmtp({ ...SMTP, to: "a@example.test" })).toEqual({
+                error: "Too many requests from this network. Try again in 15 minutes.",
+            })
+        } finally {
+            mailer.failWith = null
+        }
     })
 })
 

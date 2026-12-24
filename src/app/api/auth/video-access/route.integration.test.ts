@@ -230,6 +230,67 @@ describe("GET/HEAD /api/auth/video-access", () => {
         expect((await GET(makeRequest(privateVideo.path, { "x-api-key": created.secret }))).status).toBe(401)
     })
 
+    it("playback tokens follow their API key: origin, revocation, expiry, and owner bans are checked on every request", async () => {
+        const { owner, privateVideo } = await seedFixture()
+        const created = await createApiKeyForUser(owner.id, "Site key")
+        expect("secret" in created).toBe(true)
+        if (!("secret" in created)) return
+        const site = "https://app.example.test"
+        await db.apiKey.update({ where: { id: created.apiKey.id }, data: { allowedOrigin: site } })
+
+        const minted = (await GET(makeRequest(privateVideo.path, { "x-api-key": created.secret, origin: site }))).headers.get("x-playback-token")
+        expect(minted?.startsWith("afp.")).toBe(true)
+        const seg = privateVideo.path.replace("master.m3u8", "seg-1-v1-a1.ts")
+        const segment = (headers: Record<string, string> = {}) => GET(makeRequest(`${seg}?key=${encodeURIComponent(minted!)}`, headers))
+
+        // A copied token still works from the key's own origin and is refused from any other origin.
+        expect((await segment({ origin: site })).status).toBe(200)
+        expect((await segment({ origin: "https://elsewhere.example.test" })).status).toBe(403)
+        expect((await segment()).status).toBe(403)
+
+        // Revoking or expiring the key stops the token at once, even though it is not yet past its 4-hour expiry.
+        await db.apiKey.update({ where: { id: created.apiKey.id }, data: { revokedAt: new Date() } })
+        expect((await segment({ origin: site })).status).toBe(401)
+        await db.apiKey.update({ where: { id: created.apiKey.id }, data: { revokedAt: null, expiresAt: new Date(Date.now() - 1000) } })
+        expect((await segment({ origin: site })).status).toBe(401)
+
+        // A banned owner loses personal key playback too.
+        await db.apiKey.update({ where: { id: created.apiKey.id }, data: { expiresAt: null } })
+        expect((await segment({ origin: site })).status).toBe(200)
+        await db.user.update({ where: { id: owner.id }, data: { bannedAt: new Date() } })
+        expect((await segment({ origin: site })).status).toBe(401)
+    })
+
+    it("watch-page tokens open only their Public video and stop when the signed-in viewer is banned", async () => {
+        const { owner, publicVideo, privateVideo } = await seedFixture()
+        const { createPlaybackToken } = await import("@/lib/playback-token")
+        const seg = publicVideo.path.replace("master.m3u8", "seg-1-v1-a1.ts")
+        const token = createPlaybackToken(owner.id, publicVideo.path, null, null)
+        expect((await GET(makeRequest(`${seg}?key=${encodeURIComponent(token)}`))).status).toBe(200)
+
+        await db.user.update({ where: { id: owner.id }, data: { bannedAt: new Date() } })
+        expect((await GET(makeRequest(`${seg}?key=${encodeURIComponent(token)}`))).status).toBe(401)
+
+        const anonymous = createPlaybackToken(null, publicVideo.path, null, null)
+        expect((await GET(makeRequest(`${seg}?key=${encodeURIComponent(anonymous)}`))).status).toBe(200)
+        expect((await GET(makeRequest(`${privateVideo.path}?key=${encodeURIComponent(anonymous)}`))).status).toBe(403)
+    })
+
+    it("workspace playback tokens stop when their workspace key is revoked", async () => {
+        const { owner, workspace, publicVideo } = await seedFixture()
+        const created = await createApiKeyForWorkspace(workspace.id, owner.id, "Team key")
+        expect("secret" in created).toBe(true)
+        if (!("secret" in created)) return
+        const minted = (await GET(makeRequest(publicVideo.path, { "x-api-key": created.secret }))).headers.get("x-playback-token")
+        expect(minted?.startsWith("afp.")).toBe(true)
+        const seg = publicVideo.path.replace("master.m3u8", "seg-1-v1-a1.ts")
+        const segment = () => GET(makeRequest(`${seg}?key=${encodeURIComponent(minted!)}`))
+
+        expect((await segment()).status).toBe(200)
+        await db.apiKey.update({ where: { id: created.apiKey.id }, data: { revokedAt: new Date() } })
+        expect((await segment()).status).toBe(401)
+    })
+
     it("workspace API keys play Public, Workspace, and Workspace-wide Folder videos in their workspace only", async () => {
         const { owner, workspace, publicVideo, privateVideo } = await seedFixture()
         const workspaceVideo = await db.video.create({
@@ -377,12 +438,14 @@ describe("GET/HEAD /api/auth/video-access", () => {
         process.env.NEXTAUTH_SECRET ||= "test-secret"
         const { owner, privateVideo, publicVideo } = await seedFixture()
         const { createPlaybackToken } = await import("@/lib/playback-token")
-        const token = createPlaybackToken(owner.id, publicVideo.path)
+        const created = await createApiKeyForUser(owner.id, "Token key")
+        if (!("secret" in created)) throw new Error("key not created")
+        const token = createPlaybackToken(owner.id, publicVideo.path, null, created.apiKey.id)
 
         expect((await GET(makeRequest(`${publicVideo.path}?key=${token}`))).status).toBe(200)
         expect((await GET(makeRequest(`${privateVideo.path}?key=${token}`))).status).toBe(403)
 
-        const ownToken = createPlaybackToken(owner.id, privateVideo.path)
+        const ownToken = createPlaybackToken(owner.id, privateVideo.path, null, created.apiKey.id)
         expect((await GET(makeRequest(`${privateVideo.path}?key=${ownToken}`))).status).toBe(200)
     })
 

@@ -11,9 +11,14 @@ const state = vi.hoisted(() => ({
     session: null as null | { user: { id?: string; email?: string } },
     mail: [] as Mail[],
     failMail: false,
+    ip: "198.51.100.1" as string | null,
 }))
 
 vi.mock("next-auth", () => ({ getServerSession: async () => state.session }))
+vi.mock("next/headers", () => ({
+    headers: async () => new Headers(state.ip ? { "x-real-ip": state.ip } : {}),
+    cookies: async () => ({ get: () => undefined }),
+}))
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }))
 vi.mock("next/navigation", () => ({
     redirect: (url: string) => {
@@ -58,6 +63,7 @@ beforeEach(async () => {
     state.session = null
     state.mail = []
     state.failMail = false
+    state.ip = "198.51.100.1"
 })
 
 async function settings(data: { requireEmailVerification?: boolean; smtp?: boolean; smtpEnabled?: boolean }) {
@@ -366,5 +372,29 @@ describe("getActor", () => {
         expect(await access.requirePermission(Permission.VIDEO_READ)).toMatchObject({ allowed: false })
         state.session = { user: { id: "ghost", email: "ghost@example.test" } }
         expect(await access.getActor()).toEqual({ id: null, role: null })
+    })
+})
+
+describe("per-IP limits on sign-up, resend, and reset actions", () => {
+    const tooMany = { error: "Too many requests from this network. Try again in 15 minutes." }
+
+    it("refuses sign-ups from one IP after 20 attempts and leaves other IPs alone", async () => {
+        state.ip = "198.51.100.30"
+        for (let i = 0; i < 20; i++) {
+            expect(await auth.registerUser(`bad${i}`, "Name", "password1")).not.toEqual(tooMany)
+        }
+        expect(await auth.registerUser("bad20", "Name", "password1")).toEqual(tooMany)
+        state.ip = "198.51.100.31"
+        expect(await auth.registerUser("bad21", "Name", "password1")).not.toEqual(tooMany)
+    })
+
+    it("refuses reset requests and verification resends after 10 attempts from one IP", async () => {
+        state.ip = "198.51.100.32"
+        for (let i = 0; i < 10; i++) {
+            expect(await reset.requestPasswordResetAction(`r${i}@example.test`)).not.toEqual(tooMany)
+            expect(await auth.resendVerificationEmail(`v${i}@example.test`)).not.toEqual(tooMany)
+        }
+        expect(await reset.requestPasswordResetAction("r10@example.test")).toEqual(tooMany)
+        expect(await auth.resendVerificationEmail("v10@example.test")).toEqual(tooMany)
     })
 })

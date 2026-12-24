@@ -271,6 +271,36 @@ export type ApiKeyViewer =
     | { kind: "workspace"; workspaceId: string; apiKeyId: string; allowedOrigin: string | null }
 
 /**
+ * Re-checks the API key that minted a playback token on every request. The key must still exist, not be revoked or
+ * expired, and for a personal key its owner must not be banned, the same rules `viewerForApiKey` applies. Returns the
+ * key's scope and origin rule, or null.
+ */
+export async function activePlaybackKey(apiKeyId: string): Promise<{
+    userId: string | null
+    workspaceId: string | null
+    allowedOrigin: string | null
+} | null> {
+    const row = await db.apiKey.findUnique({
+        where: { id: apiKeyId },
+        select: {
+            userId: true,
+            workspaceId: true,
+            allowedOrigin: true,
+            revokedAt: true,
+            expiresAt: true,
+            user: { select: { bannedAt: true, banExpiresAt: true } },
+        },
+    })
+    if (!row || row.revokedAt || isApiKeyExpired(row.expiresAt)) return null
+    if (!row.workspaceId && isUserBanned(row.user)) return null
+    return {
+        userId: row.workspaceId ? null : row.userId,
+        workspaceId: row.workspaceId,
+        allowedOrigin: row.allowedOrigin,
+    }
+}
+
+/**
  * Authenticates a raw API key secret, returning a user or workspace viewer or null if malformed,
  * revoked, or expired. Throttles `lastUsedAt` database writes to at most once per minute.
  */

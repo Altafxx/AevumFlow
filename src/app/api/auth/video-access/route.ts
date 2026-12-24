@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getToken } from "next-auth/jwt"
 import { db } from "@/lib/db-client"
-import { viewerForApiKey } from "@/lib/api-key"
+import { activePlaybackKey, viewerForApiKey } from "@/lib/api-key"
 import { requestOriginMatches } from "@/lib/schemas/api-key"
 import { createPlaybackToken, verifyPlaybackToken, videoFileKey } from "@/lib/playback-token"
 import { isMasterPlaylist, playbackViewerKey, recordPlayback } from "@/lib/playback-stats"
@@ -9,6 +9,7 @@ import { getSiteSettings } from "@/lib/site-settings"
 import { viewerIp } from "@/lib/viewer-ip"
 import { canWatchVideo, watchRole } from "@/lib/watch-access"
 import { activeSessionViewer } from "@/lib/session-viewer"
+import { isUserBanned } from "@/lib/user-ban"
 import { canAccessFolder } from "@/lib/workspace"
 import { VideoVisibility } from "@/lib/video-visibility"
 import { FolderVisibility } from "@/generated/prisma/client"
@@ -52,19 +53,47 @@ function readApiKey(request: NextRequest) {
     return request.nextUrl.searchParams.get("key")?.trim() || null
 }
 
+/** Reports whether a user account exists and is not banned at this moment. */
+async function isViewerActive(userId: string) {
+    const user = await db.user.findUnique({ where: { id: userId }, select: { bannedAt: true, banExpiresAt: true } })
+    return Boolean(user) && !isUserBanned(user)
+}
+
 /** Resolves the caller from an API key, playback token, or NextAuth session, enforcing API key origin restrictions. */
 async function resolveViewer(request: NextRequest): Promise<ResolvedViewer> {
     const apiKey = readApiKey(request)
     if (apiKey) {
         if (apiKey.startsWith("afp.")) {
+            // A playback token lives for 4 hours, so the key that minted it is checked again on every request:
+            // revoking or expiring the key, banning its owner, or sending another origin stops playback at once.
             const playback = verifyPlaybackToken(apiKey)
             if (!playback) {
+                return { error: NextResponse.json({ error: "Invalid API key" }, { status: 401 }) }
+            }
+            if (playback.apiKeyId) {
+                const key = await activePlaybackKey(playback.apiKeyId)
+                if (!key || key.workspaceId !== playback.workspaceId) {
+                    return { error: NextResponse.json({ error: "Invalid API key" }, { status: 401 }) }
+                }
+                if (!requestOriginMatches(key.allowedOrigin, request.headers.get("origin"), request.headers.get("referer"))) {
+                    log.warn("Playback token origin rejected", { event: "playback.origin_rejected", apiKeyId: playback.apiKeyId })
+                    return { error: NextResponse.json({ error: "Origin not allowed" }, { status: 403 }) }
+                }
+                return {
+                    via: "playback",
+                    fileKey: playback.fileKey,
+                    workspaceId: key.workspaceId,
+                    viewer: { userId: key.userId, role: null },
+                }
+            }
+            // A watch-page token only opens a Public video, so the signed-in viewer's ban is the only thing to re-check.
+            if (playback.userId && !(await isViewerActive(playback.userId))) {
                 return { error: NextResponse.json({ error: "Invalid API key" }, { status: 401 }) }
             }
             return {
                 via: "playback",
                 fileKey: playback.fileKey,
-                workspaceId: playback.workspaceId,
+                workspaceId: null,
                 viewer: { userId: playback.userId, role: null },
             }
         }
@@ -130,9 +159,9 @@ async function allow(
     const playbackToken =
         originalUri.toLowerCase().endsWith(".m3u8")
             ? resolved.via === "api-key" && resolved.viewer.userId
-                ? createPlaybackToken(resolved.viewer.userId, video.path)
+                ? createPlaybackToken(resolved.viewer.userId, video.path, null, resolved.apiKeyId)
                 : resolved.via === "workspace-api-key"
-                    ? createPlaybackToken(null, video.path, resolved.workspaceId)
+                    ? createPlaybackToken(null, video.path, resolved.workspaceId, resolved.apiKeyId)
                     : undefined
             : undefined
     return granted(playbackToken)

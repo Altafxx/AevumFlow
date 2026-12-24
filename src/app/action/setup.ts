@@ -1,4 +1,7 @@
 "use server"
+import { headers } from "next/headers"
+import { takeActionSlot } from "@/lib/action-rate-limit"
+import { viewerIp } from "@/lib/viewer-ip"
 import { WorkspaceRole } from "@/lib/workspace-roles"
 import { getServerTranslations } from "@/lib/i18n/server"
 import { Role } from "@/lib/permission-map"
@@ -53,6 +56,7 @@ export async function testSetupSmtp(input: SmtpInput & { to: string }) {
     const { t } = await getServerTranslations()
     const closed = await assertSetupOpen()
     if (closed) return closed
+    if (!await takeActionSlot("setupSmtpTest", viewerIp(await headers()))) return { error: t("server.common.tooManyRequests") }
 
     const to = normalizeEmail(input.to || "")
     if (!to) return { error: t("server.common.enterValidRecipient") }
@@ -63,8 +67,9 @@ export async function testSetupSmtp(input: SmtpInput & { to: string }) {
     try {
         await deliverMail(parsed.settings, smtpTestMessage(parsed.settings, to, "setup"))
     } catch (error) {
+        // Connection errors name hosts and ports, so they stay in the server log and the reply is generic.
         log.error("Setup SMTP test failed", { detail: mailErrorMessage(error, parsed.settings.pass) })
-        return { error: mailErrorMessage(error, parsed.settings.pass) }
+        return { error: t("server.setup.smtpTestFailed") }
     }
 
     return { ok: true as const }

@@ -2,13 +2,15 @@ import { db } from "@/lib/db-client"
 import { VIEW_WINDOW_MS } from "@/lib/playback-stats"
 
 const REVOKED_SESSION_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
+const THROTTLE_RETENTION_MS = 24 * 60 * 60 * 1000
 
 /**
- * Deletes rows that no longer change any behaviour: playback dedupe rows older than the view window, and user sessions that
- * expired or were revoked more than 30 days ago (an unknown or expired session is already rejected). Returns the counts removed.
+ * Deletes rows that no longer change any behaviour: playback dedupe rows older than the view window, user sessions that
+ * expired or were revoked more than 30 days ago (an unknown or expired session is already rejected), and throttle rows
+ * whose window closed more than a day ago without a lock still running. Returns the counts removed.
  */
 export async function pruneStaleRows(now = new Date()) {
-    const [playbackDedupes, userSessions] = await Promise.all([
+    const [playbackDedupes, userSessions, loginThrottles] = await Promise.all([
         db.playbackDedupe.deleteMany({ where: { countedAt: { lt: new Date(now.getTime() - VIEW_WINDOW_MS) } } }),
         db.userSession.deleteMany({
             where: {
@@ -18,6 +20,12 @@ export async function pruneStaleRows(now = new Date()) {
                 ],
             },
         }),
+        db.loginThrottle.deleteMany({
+            where: {
+                windowStart: { lt: new Date(now.getTime() - THROTTLE_RETENTION_MS) },
+                OR: [{ lockedUntil: null }, { lockedUntil: { lt: now } }],
+            },
+        }),
     ])
-    return { playbackDedupes: playbackDedupes.count, userSessions: userSessions.count }
+    return { playbackDedupes: playbackDedupes.count, userSessions: userSessions.count, loginThrottles: loginThrottles.count }
 }

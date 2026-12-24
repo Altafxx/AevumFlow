@@ -2,10 +2,13 @@
 
 import { Prisma } from "@/generated/prisma/client"
 import { hash } from "bcrypt"
+import { headers } from "next/headers"
 import { redirect } from "next/navigation"
+import { takeActionSlot } from "@/lib/action-rate-limit"
 import { db } from "@/lib/db-client"
 import { getServerTranslations } from "@/lib/i18n/server"
 import { createLogger } from "@/lib/logger"
+import { viewerIp } from "@/lib/viewer-ip"
 
 const log = createLogger("action:auth")
 import {
@@ -30,6 +33,7 @@ function logMailFailure(error: unknown) {
  */
 export async function registerUser(email: string, name: string, password: string) {
     const { t, locale } = await getServerTranslations()
+    if (!await takeActionSlot("register", viewerIp(await headers()))) return { error: t("server.common.tooManyRequests") }
     const parsed = registerSchema.safeParse({ email, name, password })
     if (!parsed.success) return { error: zodError(parsed.error, locale) }
     const normalizedEmail = parsed.data.email
@@ -129,6 +133,7 @@ export async function registerUser(email: string, name: string, password: string
 /** Re-sends a verification email for the given address when SMTP is configured, reporting whether the request was rate-limited. */
 export async function resendVerificationEmail(email: string) {
     const { t } = await getServerTranslations()
+    if (!await takeActionSlot("resendVerification", viewerIp(await headers()))) return { error: t("server.common.tooManyRequests") }
     const normalizedEmail = normalizeEmail(email || "")
     if (!normalizedEmail) {
         return { error: t("server.common.enterValidEmail") }
