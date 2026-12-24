@@ -33,7 +33,8 @@ import { zodError } from "@/lib/schemas/result";
 import { createUploadFileSchema, ownerVideoSchema, uploadDetailsSchema } from "@/lib/schemas/video";
 import { getSiteSettings } from "@/lib/site-settings";
 import { isPrismaError } from "@/lib/prisma-errors";
-import { collectVideoTags, normalizeTag, syncVideoTags } from "@/lib/video-tags";
+import { collectVideoTags, normalizeTag } from "@/lib/video-tags";
+import { syncVideoTags } from "@/lib/video-tags-db";
 import { allowedUserIdsFor, DEFAULT_VIDEO_VISIBILITY, visibilityError, visibleVideoWhere, VideoVisibility } from "@/lib/video-visibility";
 
 function failure(error: string) {

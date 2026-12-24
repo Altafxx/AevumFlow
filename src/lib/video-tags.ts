@@ -1,5 +1,3 @@
-import { db } from "@/lib/db-client"
-
 export const MAX_VIDEO_TAGS = 10
 const TAG_PATTERN = /^[a-z0-9][a-z0-9_-]{0,29}$/
 const HASHTAG_IN_TEXT = /(?:^|[\s,(])#([a-zA-Z0-9][a-zA-Z0-9_-]{0,29})(?=$|[\s,.)!?;:])/g
@@ -47,28 +45,4 @@ export function collectVideoTags(tagsInput?: string | null, description?: string
 /** Formats normalized tag names as space-separated `#tag` tokens for form inputs. */
 export function formatTagsInput(tags: readonly string[]): string {
     return tags.map((tag) => `#${tag}`).join(" ")
-}
-
-/** Upserts `Tag` rows and replaces all `VideoTag` links for `videoId` inside a transaction. */
-export async function syncVideoTags(videoId: number, tagNames: readonly string[]): Promise<void> {
-    const unique = [...new Set(tagNames.map(normalizeTag).filter((t): t is string => t !== null))].slice(0, MAX_VIDEO_TAGS)
-
-    await db.$transaction(async (tx) => {
-        await tx.videoTag.deleteMany({ where: { videoId } })
-        if (unique.length === 0) return
-
-        const tags = await Promise.all(
-            unique.map((name) =>
-                tx.tag.upsert({
-                    where: { name },
-                    update: {},
-                    create: { name },
-                    select: { id: true },
-                }),
-            ),
-        )
-        await tx.videoTag.createMany({
-            data: tags.map((tag) => ({ videoId, tagId: tag.id })),
-        })
-    })
 }
