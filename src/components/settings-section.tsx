@@ -1,3 +1,4 @@
+/** Renders a two-column settings section layout with a title, description, optional count, and body content. */
 export function SettingsSection({
     title,
     description,

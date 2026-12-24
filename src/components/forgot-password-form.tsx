@@ -8,6 +8,7 @@ import Link from "next/link"
 import { useState } from "react"
 import { toast } from "sonner"
 
+/** Renders the `/forgot-password` form that requests a one-time reset link via `requestPasswordResetAction` without revealing account existence. */
 export function ForgotPasswordForm() {
     const [email, setEmail] = useState("")
     const [pending, setPending] = useState(false)

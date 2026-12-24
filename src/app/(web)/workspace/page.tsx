@@ -10,6 +10,7 @@ export const metadata: Metadata = {
     title: "Workspace",
 }
 
+/** Workspace settings page for managing members, invites, and workspace API keys; redirects unauthenticated visitors to `/login`. */
 export default async function WorkspacePage() {
     const settings = await fetchWorkspaceSettings()
     if (!settings) redirect(ROUTES.loginFrom(ROUTES.workspace))

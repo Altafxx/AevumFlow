@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server"
 
 export const dynamic = "force-dynamic"
 
+/** Serves a user's stored avatar image with long-lived immutable caching when versioned via `?v=`. */
 export async function GET(request: NextRequest, context: { params: Promise<{ userId: string }> }) {
     const { userId } = await context.params
     const avatar = await readAvatarFile(userId)

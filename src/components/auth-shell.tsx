@@ -3,6 +3,7 @@ import { Play } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
 
+/** Renders the split-screen authentication layout with the brand link, form slot, and decorative hero preview panel. */
 export function AuthShell({
     children,
     caption,

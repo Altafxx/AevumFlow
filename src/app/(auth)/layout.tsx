@@ -4,6 +4,7 @@ import { redirect } from "next/navigation"
 
 export const dynamic = "force-dynamic"
 
+/** Layout for authentication routes that redirects to `/setup` until an initial super admin exists. */
 export default async function AuthLayout({
     children,
 }: Readonly<{

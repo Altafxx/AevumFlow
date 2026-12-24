@@ -67,6 +67,7 @@ export type ResourceColumn<Row> = {
     sortValue?: (row: Row) => string | number | null
 }
 
+/** Renders an icon button that triggers `router.refresh()` with a spinning indicator while pending. */
 export function RefreshTableButton() {
     const router = useRouter()
     const [pending, startTransition] = useTransition()
@@ -140,6 +141,7 @@ function columnClassName<Row extends Record<string, unknown>>(column: { columnDe
     return (column.columnDef.meta as ColumnMeta | undefined)?.className
 }
 
+/** Renders a sortable, paginated data table powered by TanStack Table with an empty state fallback, used across admin and statistics tabs. */
 export function ResourceTableV1<Row extends Record<string, unknown>>({
     rows,
     columns,

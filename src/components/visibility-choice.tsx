@@ -13,6 +13,7 @@ export const VISIBILITY_ICONS: Record<VideoVisibility, LucideIcon> = {
     [VideoVisibility.PRIVATE]: Lock,
 }
 
+/** Renders a radio group for choosing a video's visibility scope, disabling the Folder option when the video is not in a folder. */
 export function VisibilityChoice({
     name,
     value,
@@ -60,6 +61,7 @@ export function VisibilityChoice({
     )
 }
 
+/** Renders a tag-style input for adding and removing extra allowed user IDs on a Private video. */
 export function AllowedUserIdsField({
     id,
     value,

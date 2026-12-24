@@ -16,6 +16,7 @@ import { zodError } from "@/lib/schemas/result"
 import { displayName } from "./format"
 import type { AdminUser } from "./types"
 
+/** Renders a role selector (or read-only label) for a user row, calling `updateUserRole` and confirming super-admin handoff. */
 export function UserRoleControl({ user, actorRole }: { user: AdminUser; actorRole: Role }) {
     const { update } = useSession()
     const [pendingRole, setPendingRole] = useState<Role | null>(null)
@@ -98,6 +99,7 @@ export function UserRoleControl({ user, actorRole }: { user: AdminUser; actorRol
     )
 }
 
+/** Renders a super-admin edit icon button and dialog to update a user's name and email via `updateUserProfile`. */
 export function UserProfileButton({ user, actorRole }: { user: AdminUser; actorRole: Role }) {
     const [open, setOpen] = useState(false)
     const [firstName, setFirstName] = useState("")

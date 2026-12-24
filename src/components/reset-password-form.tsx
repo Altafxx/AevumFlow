@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation"
 import { useState } from "react"
 import { toast } from "sonner"
 
+/** Renders the `/reset-password` form that submits a one-time reset token and new password via `resetPasswordAction`. */
 export function ResetPasswordForm({ token }: { token: string }) {
     const router = useRouter()
     const [password, setPassword] = useState("")

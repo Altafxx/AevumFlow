@@ -9,6 +9,10 @@ import { createLogger } from "@/lib/logger"
 
 const log = createLogger("action:placeholder")
 
+/**
+ * Stores the shared placeholder thumbnail image (up to 1.5 MB). Allowed without auth while initial setup is open;
+ * afterwards requires `Permission.VIDEO_CREATE` and is a no-op if the placeholder already exists.
+ */
 export async function savePlaceholderThumbnail(formData: FormData) {
     const setupOpen = !(await hasSuperAdmin())
     if (!setupOpen) {

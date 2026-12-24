@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dialog"
 import { daysUntilPurge, TRASH_RETENTION_DAYS } from "@/lib/trash-retention"
 
+/** Renders the `/trash` list for the current workspace with 30-day purge countdowns, restore actions, and permanent-delete confirmation dialogs. */
 export function TrashList({
     workspaceName,
     videos,

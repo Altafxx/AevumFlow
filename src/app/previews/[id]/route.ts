@@ -12,6 +12,7 @@ import { NextRequest, NextResponse } from "next/server"
 
 export const dynamic = "force-dynamic"
 
+/** Streams an MP4 preview file, supporting HTTP Range requests for partial-content playback. */
 function fileResponse(filePath: string, size: number, request: NextRequest) {
     const range = request.headers.get("range")
     if (range) {
@@ -43,6 +44,7 @@ function fileResponse(filePath: string, size: number, request: NextRequest) {
     return new NextResponse(Readable.toWeb(stream) as ReadableStream, { status: 200, headers })
 }
 
+/** Serves a video's thumbnail (from private MinIO), hover GIF, or MP4 preview after running the same watch access check as the video. */
 export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
     const { id } = await context.params
     if (!id.trim()) {

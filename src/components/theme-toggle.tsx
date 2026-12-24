@@ -11,6 +11,7 @@ const options = [
   { value: "system", label: "System", icon: Monitor },
 ] as const
 
+/** Renders a compact segmented radio group for switching between Light, Dark, and System themes. */
 export function ThemeSegment() {
   const { theme, setTheme } = useTheme()
   return (
@@ -38,6 +39,7 @@ export function ThemeSegment() {
   )
 }
 
+/** Renders a dropdown icon button for selecting Light, Dark, or System themes. */
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme()
   const { open, close, toggle, rootRef, menuRef, triggerRef, onMenuKeyDown, onRootBlur } = useMenu()

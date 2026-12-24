@@ -22,6 +22,7 @@ const SCOPE_LINKS: Record<StatisticsScope, { label: string; href: string }> = {
     admin: { label: "Admin", href: ROUTES.adminStatistics },
 }
 
+/** Renders the shared statistics dashboard for `/statistics`, `/statistics/workspace`, and `/admin/statistics` with scope switcher, charts, storage meter, and tabbed resource tables. */
 export function StatisticsPanelV1({
     stats,
     scope,

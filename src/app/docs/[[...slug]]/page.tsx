@@ -4,6 +4,7 @@ import { DocsBody, DocsDescription, DocsPage, DocsTitle } from "fumadocs-ui/layo
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 
+/** Renders an MDX documentation page for the requested `/docs` slug, or returns 404 if not found. */
 export default async function Page(props: {
     params: Promise<{ slug?: string[] }>
 }) {
@@ -24,10 +25,12 @@ export default async function Page(props: {
     )
 }
 
+/** Returns all documentation slugs for static generation. */
 export async function generateStaticParams() {
     return docsSource.generateParams()
 }
 
+/** Generates page title and description metadata for a `/docs` MDX page. */
 export async function generateMetadata(props: {
     params: Promise<{ slug?: string[] }>
 }): Promise<Metadata> {

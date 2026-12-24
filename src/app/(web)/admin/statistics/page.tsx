@@ -8,6 +8,7 @@ export const metadata = {
     title: "Statistics",
 }
 
+/** Staff-wide statistics page at `/admin/statistics` showing usage across all users and workspaces. */
 export default async function StatisticsPage() {
     const usage = await fetchUsageStatistics()
     const scopes = await availableStatisticsScopes()

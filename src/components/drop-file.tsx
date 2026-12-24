@@ -3,6 +3,7 @@ import React, { useCallback } from 'react'
 import { useDropzone } from 'react-dropzone'
 import { Card, CardContent, CardFooter, CardHeader } from './ui/card'
 
+/** Renders a basic drag-and-drop file selection card powered by `react-dropzone`. */
 export default function Filezone() {
     const onDrop = useCallback((acceptedFiles: File[]) => {
         if (acceptedFiles.length > 0) {

@@ -3,6 +3,7 @@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { isVideoVisibility, VIDEO_VISIBILITY_OPTIONS, VideoVisibility } from "@/lib/video-visibility"
 
+/** Renders a dropdown select for choosing a video's visibility scope, disabling Folder when the video is not in a folder. */
 export function VisibilitySelect({
     id,
     value,

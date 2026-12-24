@@ -12,6 +12,7 @@ function videoCount(count: number) {
     return `${count} ${count === 1 ? "video" : "videos"}`
 }
 
+/** Signed-in workspace home page showing watchable videos grouped by folder; redirects guests or unauthenticated users to `/explore`. */
 export default async function HomePage() {
     const [home, settings] = await Promise.all([fetchWorkspaceHome(), getSiteSettings()])
     if (!home) redirect(ROUTES.explore)

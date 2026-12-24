@@ -156,6 +156,7 @@ export async function fetchFolderPage(publicId: string) {
     }
 }
 
+/** Polls processing state and thumbnail paths for up to 50 visible video IDs so the home view can refresh pending uploads. */
 export async function fetchHomeVideoStatuses(ids: number[]) {
     const actor = await getActor()
     if (!roleHasPermission(actor.role, Permission.VIDEO_READ)) return []
@@ -176,6 +177,7 @@ export async function fetchHomeVideoStatuses(ids: number[]) {
     }))
 }
 
+/** Updates a video's title and description for users who can manage the item in its workspace, then revalidates video lists and the watch page. */
 export async function updateVideoDetails(videoId: number, title: string, description?: string) {
     const parsed = ownerVideoSchema.safeParse({ title, description })
     if (!parsed.success) return failure(zodError(parsed.error))
@@ -208,6 +210,7 @@ export async function updateVideoDetails(videoId: number, title: string, descrip
     return { message: 'Video updated', video: updated }
 }
 
+/** Moves a finished video to Trash (`trashedAt` set) for users who can manage it, rejecting videos that are still processing and revalidating video pages. */
 export async function deleteVideo(videoId: number) {
     const actor = await getActor()
     const video = await db.video.findUnique({ where: { id: videoId } })
@@ -237,6 +240,7 @@ export async function deleteVideo(videoId: number) {
     return { message: 'Moved to trash' }
 }
 
+/** Restores a trashed video (`trashedAt` cleared) for users who can manage it and revalidates video lists and the watch page. */
 export async function restoreVideo(videoId: number) {
     const actor = await getActor()
     const video = await db.video.findUnique({ where: { id: videoId } })
@@ -263,6 +267,7 @@ export async function restoreVideo(videoId: number) {
     return { message: 'Video restored' }
 }
 
+/** Permanently deletes a trashed, non-processing video's database records and stored files for users who can manage it, then revalidates video pages. */
 export async function permanentlyDeleteVideo(videoId: number) {
     const actor = await getActor()
     const video = await db.video.findUnique({ where: { id: videoId } })
@@ -296,6 +301,7 @@ export type TrashedVideoItem = {
     storageBytes: number
 }
 
+/** Purges expired trash and lists trashed videos in the current workspace (all for Owner/Admin, own for Member, empty for Viewer) with storage sizes. */
 export async function fetchTrashedVideos(): Promise<{ workspaceName: string; videos: TrashedVideoItem[] } | null> {
     const actor = await getActor()
     const context = await getWorkspaceContext(actor)
@@ -339,6 +345,7 @@ export async function fetchTrashedVideos(): Promise<{ workspaceName: string; vid
     }
 }
 
+/** Updates a video's visibility scope and Private allowed-user list; restricted to the video's owner with `VIDEO_UPDATE` permission, then revalidates video pages. */
 export async function updateVideoPermissions(videoId: number, visibility: VideoVisibility, allowedUsers?: string[]) {
     const actor = await getActor()
 
@@ -382,6 +389,7 @@ export async function updateVideoPermissions(videoId: number, visibility: VideoV
     return { message: 'Video permissions updated', video: updatedVideo };
 }
 
+/** Validates and stores an uploaded video under `<workspace-uuid>/<video-uuid>` with an initial manifest, creates the DB record, enqueues processing jobs, and cleans up files/rows on failure. */
 export async function uploadVideo(
     title: string,
     file: File,

@@ -10,6 +10,7 @@ export const metadata: Metadata = {
     title: "Settings",
 }
 
+/** Account settings page for signed-in users; redirects unauthenticated visitors to `/login`. */
 export default async function SettingsPage() {
     const settings = await getAccountSettings()
     if (!settings) redirect(ROUTES.loginFrom(ROUTES.settings))

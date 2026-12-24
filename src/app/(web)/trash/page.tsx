@@ -10,6 +10,7 @@ export const metadata: Metadata = {
     title: "Trash",
 }
 
+/** Workspace trash page where signed-in users restore or permanently delete trashed videos; redirects unauthenticated visitors to `/login`. */
 export default async function TrashPage() {
     const data = await fetchTrashedVideos()
     if (!data) redirect(ROUTES.loginFrom(ROUTES.trash))

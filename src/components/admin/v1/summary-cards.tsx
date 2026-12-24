@@ -3,6 +3,7 @@ import type { AdminDirectory } from "./types"
 import { FolderVisibility } from "@/lib/folder-visibility"
 import { VideoVisibility } from "@/lib/video-visibility"
 
+/** Renders summary metric cards for total videos, folders, and users from the admin directory. */
 export function SummaryCardsV1({ directory }: { directory: AdminDirectory }) {
     const processing = directory.videos.filter((video) => video.isProcessing).length
     const publicVideos = directory.videos.filter((video) => video.visibility === VideoVisibility.PUBLIC).length

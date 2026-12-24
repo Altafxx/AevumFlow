@@ -26,6 +26,7 @@ async function signedInUserId() {
     return actor.id
 }
 
+/** Lists the signed-in user's personal API keys. */
 export async function fetchApiKeys() {
     const userId = await signedInUserId()
     if (!userId) return { error: "Sign in to manage API keys" as const }
@@ -33,6 +34,7 @@ export async function fetchApiKeys() {
     return { keys }
 }
 
+/** Creates a personal API key for the signed-in user and revalidates API key and statistics pages. */
 export async function createApiKey(name: string, input?: ApiKeyExpiryInput | boolean) {
     const userId = await signedInUserId()
     if (!userId) return { error: "Sign in to create an API key" as const }
@@ -45,6 +47,7 @@ export async function createApiKey(name: string, input?: ApiKeyExpiryInput | boo
     return result
 }
 
+/** Revokes one of the signed-in user's personal API keys and revalidates API key and statistics pages. */
 export async function revokeApiKey(id: string) {
     const userId = await signedInUserId()
     if (!userId) return { error: "Sign in to revoke an API key" as const }
@@ -57,6 +60,7 @@ export async function revokeApiKey(id: string) {
     return result
 }
 
+/** Updates a personal API key's name, expiry, and optional allowed origin for the signed-in user, then revalidates API key and statistics pages. */
 export async function updateApiKey(id: string, name: string, input: ApiKeyExpiryInput) {
     const userId = await signedInUserId()
     if (!userId) return { error: "Sign in to change an API key" as const }
@@ -73,6 +77,7 @@ export async function updateApiKey(id: string, name: string, input: ApiKeyExpiry
     return result
 }
 
+/** Resolves the current workspace and verifies that the signed-in actor is its Owner or Admin. */
 async function workspaceKeyManager() {
     const actor = await getActor()
     if (!actor.id) return { error: "Sign in to manage workspace API keys" as const }
@@ -85,6 +90,7 @@ async function workspaceKeyManager() {
     return { userId: actor.id, workspaceId: id }
 }
 
+/** Lists API keys for the current workspace; restricted to workspace Owners and Admins. */
 export async function fetchWorkspaceApiKeys() {
     const manager = await workspaceKeyManager()
     if ("error" in manager) return { error: manager.error }
@@ -92,6 +98,7 @@ export async function fetchWorkspaceApiKeys() {
     return { keys }
 }
 
+/** Creates a workspace API key for the current workspace (Owner or Admin only) and revalidates workspace and admin statistics pages. */
 export async function createWorkspaceApiKey(name: string, input?: ApiKeyExpiryInput | boolean) {
     const manager = await workspaceKeyManager()
     if ("error" in manager) return { error: manager.error }
@@ -109,6 +116,7 @@ export async function createWorkspaceApiKey(name: string, input?: ApiKeyExpiryIn
     return result
 }
 
+/** Revokes a workspace API key in the current workspace (Owner or Admin only) and revalidates workspace and admin statistics pages. */
 export async function revokeWorkspaceApiKey(id: string) {
     const manager = await workspaceKeyManager()
     if ("error" in manager) return { error: manager.error }
@@ -126,6 +134,7 @@ export async function revokeWorkspaceApiKey(id: string) {
     return result
 }
 
+/** Updates a workspace API key's name, expiry, and optional allowed origin (Owner or Admin only), then revalidates workspace and admin statistics pages. */
 export async function updateWorkspaceApiKey(id: string, name: string, input: ApiKeyExpiryInput) {
     const manager = await workspaceKeyManager()
     if ("error" in manager) return { error: manager.error }

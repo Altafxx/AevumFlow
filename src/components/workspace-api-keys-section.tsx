@@ -44,6 +44,7 @@ function expiryLabel(key: ApiKeyRecord) {
     return `Expires ${formatWhen(key.expiresAt)}`
 }
 
+/** Renders an edit icon button and dialog for updating a workspace API key's name, expiry, and allowed origin. */
 function EditWorkspaceApiKeyButton({
     apiKey,
     onSaved,
@@ -173,6 +174,7 @@ function EditWorkspaceApiKeyButton({
     )
 }
 
+/** Renders a trash icon button and confirmation dialog for revoking a workspace API key. */
 function RevokeWorkspaceApiKeyButton({ apiKey, onRevoked }: { apiKey: ApiKeyRecord; onRevoked: () => void }) {
     const [open, setOpen] = useState(false)
     const [revoking, setRevoking] = useState(false)
@@ -229,6 +231,7 @@ function RevokeWorkspaceApiKeyButton({ apiKey, onRevoked }: { apiKey: ApiKeyReco
     )
 }
 
+/** Renders the Workspace API keys settings section on `/workspace` for Owners and Admins to create, edit, and revoke shared playback keys. */
 export function WorkspaceApiKeysSection({
     workspaceName,
     initialKeys,

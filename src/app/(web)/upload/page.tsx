@@ -48,6 +48,7 @@ function titleFromFileName(name: string) {
     return name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 50);
 }
 
+/** Video upload page for users with upload permission in the current workspace, supporting folder creation and audience selection. */
 export default function Upload() {
     const [folders, setFolders] = useState<Folder[]>([]);
     const [isUploading, setIsUploading] = useState<boolean>(false);

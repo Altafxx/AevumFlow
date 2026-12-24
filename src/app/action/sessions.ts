@@ -15,12 +15,14 @@ const log = createLogger("action:sessions")
 
 export type UserSessionItem = Awaited<ReturnType<typeof listActiveUserSessions>>[number]
 
+/** Lists active tracked sessions for the signed-in user, or an empty array when unauthenticated. */
 export async function fetchMySessions(): Promise<UserSessionItem[]> {
     const session = await getServerSession(authOptions)
     if (!session?.user?.id) return []
     return listActiveUserSessions(session.user.id, session.sessionId ?? null)
 }
 
+/** Revokes a single tracked session owned by the signed-in user and revalidates `/settings`. */
 export async function revokeSession(sessionId: string) {
     const session = await getServerSession(authOptions)
     if (!session?.user?.id) return { error: "Sign in to manage sessions" }
@@ -34,6 +36,7 @@ export async function revokeSession(sessionId: string) {
     return { ok: true as const }
 }
 
+/** Revokes all active sessions for the signed-in user except the current one and revalidates `/settings`. */
 export async function revokeOtherSessions() {
     const session = await getServerSession(authOptions)
     if (!session?.user?.id) return { error: "Sign in to manage sessions" }

@@ -13,6 +13,7 @@ const PRIVACY_ICONS: Record<FolderVisibility, LucideIcon> = {
     [FolderVisibility.PRIVATE]: Lock,
 }
 
+/** Renders the sortable Admin → Folders table with privacy icons and optional super-admin edit/delete controls. */
 export function FoldersTableV1({ folders, canManage }: { folders: AdminFolder[]; canManage: boolean }) {
     return (
         <ResourceTableV1

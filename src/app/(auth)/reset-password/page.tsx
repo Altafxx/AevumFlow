@@ -16,6 +16,7 @@ const copy = {
     },
 }
 
+/** Password reset completion page that validates the one-time token before showing the reset form. */
 export default async function ResetPasswordPage({
     searchParams,
 }: {

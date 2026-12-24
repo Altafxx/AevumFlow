@@ -10,6 +10,7 @@ export const metadata = {
     title: "Workspace statistics",
 }
 
+/** Workspace statistics page for the current workspace's Owner and Admins; redirects others to `/statistics`. */
 export default async function WorkspaceStatisticsPage() {
     const [usage, scopes] = await Promise.all([fetchWorkspaceUsageStatistics(), availableStatisticsScopes()])
     if (!usage) redirect(ROUTES.statistics)

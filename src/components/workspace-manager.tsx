@@ -41,6 +41,7 @@ function roleSentence(role: WorkspaceRole, workspaceName: string) {
     }
 }
 
+/** Renders a trash icon button with a destructive confirmation dialog for removing members or revoking invites. */
 function ConfirmButton(props: {
     label: string
     title: string
@@ -92,6 +93,7 @@ function ConfirmButton(props: {
     )
 }
 
+/** Renders the `/workspace` settings page for renaming, managing members and invites, workspace API keys, leaving, and deleting the workspace. */
 export function WorkspaceManager({ initial }: { initial: Settings }) {
     const router = useRouter()
     const { workspace } = initial

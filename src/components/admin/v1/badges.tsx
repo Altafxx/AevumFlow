@@ -1,6 +1,7 @@
 import { VISIBILITY_ICONS } from "@/components/visibility-choice"
 import { formatVideoVisibility, VideoVisibility } from "@/lib/video-visibility"
 
+/** Renders an inline icon and label representing a video's visibility scope. */
 export function AccessBadgeV1({ visibility }: { visibility: VideoVisibility }) {
     const Icon = VISIBILITY_ICONS[visibility]
     return (
@@ -11,6 +12,7 @@ export function AccessBadgeV1({ visibility }: { visibility: VideoVisibility }) {
     )
 }
 
+/** Renders a colored status dot and label indicating whether a video is Processing, Ready, or Not ready. */
 export function VideoStatusBadgeV1({
     isProcessing,
     isReady,

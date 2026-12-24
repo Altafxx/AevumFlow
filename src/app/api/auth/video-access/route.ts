@@ -26,6 +26,7 @@ type ResolvedViewer =
     | { via: "session"; viewer: Viewer }
     | { via: "playback"; viewer: Viewer; workspaceId: string | null; fileKey: string }
 
+/** Extracts an API key or playback token from the `x-api-key` header, Bearer token, `x-original-uri`, or `key` query param. */
 function readApiKey(request: NextRequest) {
     const header = request.headers.get("x-api-key")?.trim()
     if (header) return header
@@ -49,6 +50,7 @@ function readApiKey(request: NextRequest) {
     return request.nextUrl.searchParams.get("key")?.trim() || null
 }
 
+/** Resolves the caller from an API key, playback token, or NextAuth session, enforcing API key origin restrictions. */
 async function resolveViewer(request: NextRequest): Promise<ResolvedViewer> {
     const apiKey = readApiKey(request)
     if (apiKey) {
@@ -95,6 +97,7 @@ function granted(playbackToken?: string) {
     return response
 }
 
+/** Grants playback, recording one view per `master.m3u8` GET and minting a scoped playback token for API key `.m3u8` requests. */
 async function allow(
     request: NextRequest,
     originalUri: string,
@@ -170,6 +173,7 @@ function hasDotSegment(path: string) {
     return path.split(/[/\\]/).some((segment) => segment === "." || segment === "..")
 }
 
+/** Checks whether a workspace API key can watch a video (non-trashed Public, Workspace, or Workspace-wide Folder videos in that workspace). */
 function canWorkspaceKeyWatchVideo(
     workspaceId: string,
     video: {
@@ -189,6 +193,7 @@ function canWorkspaceKeyWatchVideo(
     return false
 }
 
+/** nginx `auth_request` handler that authorizes HLS video playback via session, API key, workspace API key, or playback token. */
 export async function GET(request: NextRequest) {
     try {
         const path = requestedPath(request)
@@ -267,6 +272,7 @@ export async function GET(request: NextRequest) {
     }
 }
 
+/** Delegates HEAD auth checks to `GET` and returns only the status and headers. */
 export async function HEAD(request: NextRequest) {
     const response = await GET(request)
     return new NextResponse(null, {

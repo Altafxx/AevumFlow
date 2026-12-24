@@ -14,6 +14,7 @@ import { adminVideoSchema } from "@/lib/schemas/video"
 import { zodError } from "@/lib/schemas/result"
 import type { AdminVideo } from "./types"
 
+/** Renders super-admin edit and trash-delete icon buttons with dialogs for a video row, backed by `updateAdminVideo` and `deleteAdminVideo`. */
 export function VideoEditDialog({ video }: { video: AdminVideo }) {
     const [open, setOpen] = useState(false)
     const [title, setTitle] = useState(video.title)

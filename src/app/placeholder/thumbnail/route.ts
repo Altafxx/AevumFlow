@@ -4,6 +4,7 @@ import { NextResponse } from "next/server"
 
 export const dynamic = "force-dynamic"
 
+/** Serves the custom WebP placeholder thumbnail if one has been uploaded, or 404 otherwise. */
 export async function GET() {
     try {
         const bytes = await readFile(storedPlaceholderThumbnailPath())

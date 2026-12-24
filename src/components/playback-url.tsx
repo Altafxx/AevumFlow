@@ -7,6 +7,7 @@ import Link from "next/link"
 import { useState } from "react"
 import { toast } from "sonner"
 
+/** Displays a video's HLS playback URL with a copy-to-clipboard button and API key usage hint. */
 export function PlaybackUrl({ url, requireApiKey = false }: { url: string; requireApiKey?: boolean }) {
     const [copied, setCopied] = useState(false)
 

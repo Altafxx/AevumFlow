@@ -17,6 +17,7 @@ type WatchedVideo = PendingVideo & {
     finishedAt: number | null
 }
 
+/** Polls `fetchHomeVideoStatuses` for videos still encoding or awaiting thumbnails and refreshes the route when their status changes. */
 export function HomeProcessingRefresh({ pending }: { pending: PendingVideo[] }) {
     const router = useRouter()
     const watchedRef = useRef<Map<number, WatchedVideo> | null>(null)

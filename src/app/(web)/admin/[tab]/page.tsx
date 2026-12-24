@@ -8,6 +8,7 @@ export const metadata = {
     title: "Admin",
 }
 
+/** Staff-only deep-linked admin tab page (`/admin/[tab]`); returns 404 for unknown tab slugs. */
 export default async function AdminTabPage({
     params,
 }: {

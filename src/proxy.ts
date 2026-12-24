@@ -2,6 +2,7 @@ import { ROUTES } from "@/lib/routes"
 import { NextResponse, NextRequest } from 'next/server'
 import { getToken } from 'next-auth/jwt'
 
+/** Redirects authenticated users away from auth pages and unauthenticated users away from protected routes. */
 export async function proxy(request: NextRequest) {
     const token = await getToken({ req: request })
     const { pathname, search } = request.nextUrl

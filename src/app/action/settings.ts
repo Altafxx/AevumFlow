@@ -22,11 +22,16 @@ import {
 } from "@/lib/site-settings"
 import { composeSmtpSettings, deliverMail, isSmtpEnabled, mailErrorMessage } from "@/lib/smtp"
 
+/** Returns the configured maximum video upload size in megabytes from site settings. */
 export async function fetchMaxUploadSizeMb(): Promise<number> {
     const settings = await getSiteSettings()
     return settings.maxUploadSizeMb
 }
 
+/**
+ * Staff-only action that validates and saves global site settings (auth/code flags, hover preview,
+ * worker concurrency, and max upload size), then revalidates affected pages.
+ */
 export async function updateSiteSettings(input: {
     requireEmailVerification: boolean
     requireApiKeyForPublic: boolean
@@ -93,6 +98,7 @@ export async function updateSiteSettings(input: {
     return { ok: true as const }
 }
 
+/** Ensures the caller is a signed-in staff member, returning an error payload otherwise. */
 async function requireStaff() {
     const actor = await getActor()
     if (!actor.id || !isStaffRole(actor.role)) {
@@ -124,6 +130,7 @@ function smtpFields(input: {
     }
 }
 
+/** Staff-only action that validates and persists SMTP server configuration in site settings. */
 export async function updateSmtpSettings(input: {
     host: string
     port: number
@@ -160,6 +167,7 @@ export async function updateSmtpSettings(input: {
     return { ok: true as const }
 }
 
+/** Staff-only action that toggles SMTP on or off without clearing saved server settings, and revalidates auth and settings pages. */
 export async function setSmtpEnabled(enabled: boolean) {
     const staff = await requireStaff()
     if ("error" in staff) return staff
@@ -179,6 +187,7 @@ export async function setSmtpEnabled(enabled: boolean) {
     return { ok: true as const }
 }
 
+/** Staff-only action that sends a test email using the provided SMTP settings; requires SMTP to be enabled. */
 export async function sendSmtpTest(input: {
     host: string
     port: number

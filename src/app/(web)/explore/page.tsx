@@ -2,6 +2,7 @@ import { fetchExploreVideos } from "../../action/video";
 import { getSiteSettings } from "@/lib/site-settings";
 import { VideoGrid } from "@/components/video-grid";
 
+/** Public explore page listing Public-scope videos from all workspaces, newest first. */
 export default async function ExplorePage() {
   const [videos, settings] = await Promise.all([
     fetchExploreVideos(),

@@ -18,6 +18,7 @@ export type WorkspaceNavItem = {
     role: WorkspaceRole
 }
 
+/** Renders the header workspace dropdown menu, switching the active workspace cookie via `switchWorkspace` and reloading the page. */
 export function WorkspaceSwitcher({ current, workspaces }: { current: WorkspaceNavItem; workspaces: WorkspaceNavItem[] }) {
     const { open, close, toggle, rootRef, menuRef, triggerRef, onMenuKeyDown, onRootBlur } = useMenu()
     const [pending, setPending] = useState<string | null>(null)

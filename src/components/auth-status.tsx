@@ -35,6 +35,7 @@ function SignedOutActions() {
   )
 }
 
+/** Renders the header account control: sign-in/sign-up links when logged out, or the profile dropdown menu with personal, workspace, and admin sections when signed in. */
 export function AuthStatus({
   workspaceRole = null,
   workspaceName = null,

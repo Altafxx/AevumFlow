@@ -29,6 +29,7 @@ export const metadata: Metadata = {
   description: "A simple VOD engine",
 };
 
+/** Main web layout that redirects to `/setup` until a super admin exists, then renders the v2 navbar, page content, and footer. */
 export default async function WebLayout({
   children,
 }: Readonly<{

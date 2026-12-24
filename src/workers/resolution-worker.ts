@@ -30,6 +30,7 @@ interface KalturaManifest {
     }[];
 }
 
+/** Extracts rotation metadata from an ffprobe video stream's tags or side-data list. */
 function getStreamRotation(stream: Ffmpeg.FfprobeStream): number | string | undefined {
     const tagRotate = stream.tags?.rotate;
     if (tagRotate !== undefined) return tagRotate;
@@ -49,6 +50,7 @@ const remuxForVod = (inputPath: string, outputPath: string): Promise<void> => {
     });
 };
 
+/** Encodes a single H.264/AAC MP4 rendition at the target resolution with faststart enabled for nginx-vod. */
 const processVideo = async (inputPath: string, outputPath: string, resolution: Resolution): Promise<void> => {
     const bitrate = getBitrateForResolution(resolution.shortSide);
     return new Promise((resolve, reject) => {
@@ -78,6 +80,7 @@ const processVideo = async (inputPath: string, outputPath: string, resolution: R
     });
 };
 
+/** Writes the Kaltura/nginx-vod JSON manifest listing all encoded rendition paths for a video. */
 const updateJsonManifest = async (fileName: string, storageDir: string, resolutions: Resolution[]): Promise<void> => {
     const jsonPath = join(process.cwd(), '/data/json/', storageDir, `${fileName}.json`);
     const ext = '.mp4';
@@ -96,6 +99,7 @@ const updateJsonManifest = async (fileName: string, storageDir: string, resoluti
     await writeFile(jsonPath, JSON.stringify(manifest, null, 4));
 };
 
+/** Probes an uploaded video, remuxes the original rendition, encodes lower-resolution renditions and hover preview, and writes the nginx-vod manifest. */
 export async function processVideoResolutions(data: VideoJob, onProgress?: (stage: string) => void) {
     await db.videoVersion.deleteMany({ where: { videoId: data.videoId } })
     try {

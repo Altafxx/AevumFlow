@@ -5,6 +5,7 @@ import Link from "next/link"
 
 export const dynamic = "force-dynamic"
 
+/** Password reset request page; shows the form only when SMTP password reset is available. */
 export default async function ForgotPasswordPage() {
     const available = await passwordResetAvailable()
 

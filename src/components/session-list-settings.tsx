@@ -17,6 +17,7 @@ import { Loader2, Monitor, Trash2 } from "lucide-react"
 import { useCallback, useEffect, useState } from "react"
 import { toast } from "sonner"
 
+/** Lists the signed-in user's active sessions on `/settings` and lets them revoke individual or all other sessions with confirmation dialogs. */
 export function SessionListSettings() {
     const [sessions, setSessions] = useState<UserSessionItem[] | null>(null)
     const [busy, setBusy] = useState(false)

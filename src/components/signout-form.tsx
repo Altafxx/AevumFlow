@@ -7,6 +7,7 @@ import { signOut } from "next-auth/react"
 import Link from "next/link"
 import { useState } from "react"
 
+/** Renders the `/signout` confirmation card with the current user's summary and triggers NextAuth `signOut`. */
 export function SignOutForm({
     name,
     username,

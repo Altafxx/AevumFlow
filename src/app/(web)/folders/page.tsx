@@ -382,6 +382,7 @@ function FolderAccessDialog({ folder, onChanged }: { folder: FolderRow; onChange
     )
 }
 
+/** Workspace folders management page for listing, creating, sharing, and deleting folders in the current workspace. */
 export default function Folders() {
     const [folders, setFolders] = useState<FolderRow[]>([]);
     const [isLoading, setIsLoading] = useState(true);

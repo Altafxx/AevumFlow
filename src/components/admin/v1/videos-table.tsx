@@ -10,6 +10,7 @@ import { ResourceTableV1 } from "./resource-table"
 import type { AdminVideo } from "./types"
 import { VideoEditDialog } from "./video-edit-dialog"
 
+/** Renders the sortable Admin → Videos table with access/status badges and optional super-admin edit/delete controls. */
 export function VideosTableV1({ videos, canManage }: { videos: AdminVideo[]; canManage: boolean }) {
     return (
         <ResourceTableV1

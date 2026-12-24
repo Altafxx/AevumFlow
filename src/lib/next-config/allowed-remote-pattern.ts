@@ -15,6 +15,10 @@ const defaultRemoteImages = [
     }
 ] satisfies RemotePattern[];
 
+/**
+ * `next/image` remote patterns: the local MinIO thumbnail paths plus each valid URL in comma-separated
+ * `ALLOWED_REMOTE_IMAGES` (invalid URLs are logged and skipped).
+ */
 export default function allowedRemotePattern(): RemotePattern[] {
     const allowRemoteImagesEnv = process.env.ALLOWED_REMOTE_IMAGES || "";
     const allowRemoteImagesArray = allowRemoteImagesEnv.split(",").filter(url => url.trim() !== "");

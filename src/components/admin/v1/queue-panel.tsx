@@ -17,6 +17,7 @@ const POLL_MS = 3000
 
 const QueueContext = createContext<VideoQueueJob[]>([])
 
+/** Polls `fetchVideoQueue` while the tab is visible and provides the live queue list via React context to admin queue widgets. */
 export function QueueLive({
     initial,
     children,
@@ -74,6 +75,7 @@ export function QueueLive({
     return <QueueContext.Provider value={jobs}>{children}</QueueContext.Provider>
 }
 
+/** Displays the current live queue job count inside the Admin → Queue tab trigger. */
 export function QueueTabBadge() {
     const jobs = useContext(QueueContext)
     return <Badge variant="secondary">{jobs.length}</Badge>
@@ -157,6 +159,7 @@ export function NowEncoding() {
     )
 }
 
+/** Renders the Admin → Queue table showing currently encoding and waiting video jobs from `QueueLive`. */
 export function QueuePanel() {
     const jobs = useContext(QueueContext)
     const running = jobs.filter((job) => job.state === "running").length

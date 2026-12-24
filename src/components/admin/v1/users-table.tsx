@@ -7,6 +7,7 @@ import { ResourceTableV1 } from "./resource-table"
 import type { AdminUser } from "./types"
 import { UserProfileButton, UserRoleControl } from "./user-controls"
 
+/** Renders the sortable Admin → Users table with role controls and super-admin profile editing. */
 export function UsersTableV1({ users, actorRole }: { users: AdminUser[]; actorRole: Role }) {
     return (
         <ResourceTableV1

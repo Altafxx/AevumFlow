@@ -22,6 +22,7 @@ import type { VideoQueueJob } from "./types"
 import type { HomeHoverPreview } from "@/lib/hover-preview"
 import type { SmtpAdminView } from "@/lib/smtp"
 
+/** Renders the staff-only `/admin` panel with live encoding status, summary totals, and deep-linkable tabs for Videos, Folders, Users, Queue, Trash, and Settings. */
 export function AdminPanelV1({
     directory,
     actorRole,

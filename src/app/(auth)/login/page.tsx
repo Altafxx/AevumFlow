@@ -5,6 +5,7 @@ import { Suspense } from "react"
 
 export const dynamic = "force-dynamic"
 
+/** Sign-in page; hides the forgot-password link when SMTP password reset is unavailable. */
 export default async function Login() {
     const mailEnabled = await passwordResetAvailable()
 

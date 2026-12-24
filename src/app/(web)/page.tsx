@@ -43,6 +43,7 @@ const extras = [
     },
 ]
 
+/** Public landing page at `/` introducing AevumFlow and adapting CTAs to the visitor's sign-in and upload permissions. */
 export default async function LandingPage() {
     const session = await getServerSession(authOptions)
     const signedIn = Boolean(session?.user)

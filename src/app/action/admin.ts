@@ -25,6 +25,7 @@ function ownerLabel(owner: { name: string | null; email: string | null } | null)
     return owner?.name || owner?.email || null
 }
 
+/** Ensures the caller is signed in as staff, redirecting unauthenticated users to admin login and non-staff users to `/home`. */
 async function requireStaff(from: string) {
     const actor = await getActor()
     if (!actor.id) {
@@ -42,6 +43,7 @@ async function requireSuperAdmin() {
     return { id: actor.id, role: actor.role }
 }
 
+/** Purges expired trash and returns all videos, folders, and users for the staff-only `/admin` directory. */
 export async function fetchAdminDirectory(): Promise<{ directory: AdminDirectory; actorRole: Role }> {
     const actor = await requireStaff(ROUTES.admin)
     await purgeExpiredTrashedVideos()
@@ -128,6 +130,7 @@ export async function fetchAdminDirectory(): Promise<{ directory: AdminDirectory
     }
 }
 
+/** Lists currently processing videos merged with live worker queue state and stage for the staff-only `/admin/queue` tab. */
 export async function fetchVideoQueue(): Promise<VideoQueueJob[]> {
     await requireStaff(ROUTES.admin)
     const activity = await readVideoQueueActivity()
@@ -162,6 +165,7 @@ export async function fetchVideoQueue(): Promise<VideoQueueJob[]> {
     })
 }
 
+/** Aggregates site-wide video, folder, workspace, account, and API key storage and usage metrics for staff at `/admin/statistics`. */
 export async function fetchUsageStatistics(): Promise<{ stats: UsageStatistics; actorRole: Role }> {
     const actor = await requireStaff(ROUTES.adminStatistics)
 
@@ -290,6 +294,7 @@ export async function fetchUsageStatistics(): Promise<{ stats: UsageStatistics; 
     return { actorRole: actor.role, stats }
 }
 
+/** Changes a user's site role within the staff actor's role ceiling and revalidates `/admin`. */
 export async function updateUserRole(userId: string, role: string) {
     const actor = await getActor()
     if (!actor.id || !isStaffRole(actor.role)) return { error: "Permission denied" }
@@ -301,6 +306,7 @@ export async function updateUserRole(userId: string, role: string) {
     return result
 }
 
+/** Updates a user's name parts and email address (super admin only) and revalidates admin pages. */
 export async function updateUserProfile(
     userId: string,
     input: { firstName: string; middleName?: string; lastName: string; email: string },
@@ -335,6 +341,7 @@ export async function updateUserProfile(
     return { ok: true as const }
 }
 
+/** Updates a video's title, description, and visibility scope (super admin only), clearing Private allowed users when switching away from Private, and revalidates affected pages. */
 export async function updateAdminVideo(videoId: number, title: string, description: string, visibility: VideoVisibility) {
     const actor = await requireSuperAdmin()
     if (!actor) return { error: "Only the super admin can change videos" }
@@ -371,6 +378,7 @@ export async function updateAdminVideo(videoId: number, title: string, descripti
     return { ok: true as const }
 }
 
+/** Renames a folder while enforcing per-workspace name uniqueness (super admin only) and revalidates admin, folder, and home pages. */
 export async function updateAdminFolder(folderId: number, name: string) {
     const actor = await requireSuperAdmin()
     if (!actor) return { error: "Only the super admin can change folders" }
@@ -407,6 +415,7 @@ export async function updateAdminFolder(folderId: number, name: string) {
     return { ok: true as const }
 }
 
+/** Moves a non-processing video to Trash (`trashedAt` set, super admin only) and revalidates admin and video pages. */
 export async function deleteAdminVideo(videoId: number) {
     const actor = await requireSuperAdmin()
     if (!actor) return { error: "Only the super admin can delete videos" }
@@ -435,6 +444,7 @@ export async function deleteAdminVideo(videoId: number) {
     return { ok: true as const }
 }
 
+/** Restores a trashed video (`trashedAt` cleared, super admin only) and revalidates admin and video pages. */
 export async function restoreAdminVideo(videoId: number) {
     const actor = await requireSuperAdmin()
     if (!actor) return { error: "Only the super admin can restore videos" }
@@ -463,6 +473,7 @@ export async function restoreAdminVideo(videoId: number) {
     return { ok: true as const }
 }
 
+/** Permanently deletes a trashed, non-processing video's DB records and stored files (super admin only) and revalidates admin and video pages. */
 export async function permanentlyDeleteAdminVideo(videoId: number) {
     const actor = await requireSuperAdmin()
     if (!actor) return { error: "Only the super admin can delete videos" }
@@ -485,6 +496,7 @@ export async function permanentlyDeleteAdminVideo(videoId: number) {
     return { ok: true as const }
 }
 
+/** Deletes a folder (super admin only), releasing its videos to the workspace root and turning Folder-scope videos Private, then revalidates affected pages. */
 export async function deleteAdminFolder(folderId: number) {
     const actor = await requireSuperAdmin()
     if (!actor) return { error: "Only the super admin can delete folders" }
@@ -502,6 +514,7 @@ export async function deleteAdminFolder(folderId: number) {
     return { ok: true as const }
 }
 
+/** Revokes any active personal or workspace API key (super admin only) and revalidates admin statistics, API keys, and workspace pages. */
 export async function disableApiKey(id: string) {
     const actor = await requireSuperAdmin()
     if (!actor) return { error: "Only the super admin can disable API keys" }

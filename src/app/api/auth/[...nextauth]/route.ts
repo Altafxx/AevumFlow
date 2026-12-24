@@ -9,6 +9,7 @@ type RouteContext = {
     params: Promise<{ nextauth: string[] }>
 }
 
+/** Handles NextAuth GET requests, redirecting `/api/auth/signout` to the custom sign-out page. */
 export async function GET(req: NextRequest, context: RouteContext) {
     const { nextauth } = await context.params
     if (nextauth.length === 1 && nextauth[0] === "signout") {

@@ -25,6 +25,10 @@ function logMailFailure(error: unknown) {
     log.error("Verification email failed", { err: error })
 }
 
+/**
+ * Registers a new user account and creates their personal workspace.
+ * When email verification is required, sends a verification email (rolling back the new user row if delivery fails) or re-sends for an unverified account.
+ */
 export async function registerUser(email: string, name: string, password: string) {
     const parsed = registerSchema.safeParse({ email, name, password })
     if (!parsed.success) return { error: zodError(parsed.error) }
@@ -122,6 +126,7 @@ export async function registerUser(email: string, name: string, password: string
     return { status: "pending" as const, email: normalizedEmail }
 }
 
+/** Re-sends a verification email for the given address when SMTP is configured, reporting whether the request was rate-limited. */
 export async function resendVerificationEmail(email: string) {
     const normalizedEmail = normalizeEmail(email || "")
     if (!normalizedEmail) {
@@ -142,6 +147,7 @@ export async function resendVerificationEmail(email: string) {
     }
 }
 
+/** Consumes the email verification token from form data and redirects to the verification status page. */
 export async function confirmEmailVerification(formData: FormData) {
     const token = String(formData.get("token") ?? "")
     const result = await consumeVerificationToken(token)

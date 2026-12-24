@@ -42,6 +42,7 @@ const uploadsConfig = {
 
 const weekLabel = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", timeZone: "UTC" })
 
+/** Renders a 12-week bar chart of video uploads for personal, workspace, and admin statistics pages. */
 export function UploadsChart({ createdAt }: { createdAt: string[] }) {
     const now = usePageLoadedAt()
     const mounted = now != null
@@ -87,6 +88,7 @@ export function UploadsChart({ createdAt }: { createdAt: string[] }) {
     )
 }
 
+/** Renders a ranked horizontal bar list of the top 6 most-watched videos by all-time view count. */
 export function MostWatchedChart({ videos }: { videos: { id: number; publicId: string; title: string; viewCount: number }[] }) {
     const ranked = useMemo(
         () => videos
@@ -135,6 +137,7 @@ export function MostWatchedChart({ videos }: { videos: { id: number; publicId: s
     )
 }
 
+/** Renders a segmented storage usage bar broken down by group (workspace or folder) with trashed bytes shown as a separate red segment. */
 export function StorageMeter({
     title,
     entries,

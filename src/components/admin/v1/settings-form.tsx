@@ -22,6 +22,7 @@ import {
 import { useState } from "react"
 import { toast } from "sonner"
 
+/** Renders the Admin → Settings form for account verification flags, playback/upload limits, and live worker concurrency, saved via `updateSiteSettings`. */
 export function SiteSettingsForm({
     requireEmailVerification,
     requireApiKeyForPublic,

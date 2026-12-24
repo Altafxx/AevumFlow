@@ -7,6 +7,7 @@ import { redirect } from "next/navigation"
 
 export const dynamic = "force-dynamic"
 
+/** Sign-out confirmation page for authenticated users; redirects signed-out visitors to `/login`. */
 export default async function SignOutPage() {
     const session = await getServerSession(authOptions)
 

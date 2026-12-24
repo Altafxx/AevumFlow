@@ -9,6 +9,7 @@ export const metadata: Metadata = {
     title: "API keys",
 }
 
+/** Personal API keys management page for signed-in users; redirects unauthenticated visitors to `/login`. */
 export default async function ApiKeysPage() {
     const actor = await getActor()
     if (!actor.id) redirect(ROUTES.loginFrom(ROUTES.apiKeys))

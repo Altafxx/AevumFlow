@@ -23,6 +23,7 @@ export const metadata: Metadata = {
   description: "A simple VOD engine",
 };
 
+/** Root application layout providing fonts, theme, i18n, auth session, upload guard, and toast notifications. */
 export default async function RootLayout({
   children,
 }: Readonly<{

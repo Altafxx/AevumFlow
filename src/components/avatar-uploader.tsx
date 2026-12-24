@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation"
 import { useRef, useState } from "react"
 import { toast } from "sonner"
 
+/** Renders an avatar preview with upload and removal controls backed by `uploadAccountAvatar` and `removeAccountAvatar`. */
 export function AvatarUploader({
     name,
     username,

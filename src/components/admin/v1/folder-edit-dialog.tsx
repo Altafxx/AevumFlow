@@ -10,6 +10,7 @@ import { useState } from "react"
 import { toast } from "sonner"
 import type { AdminFolder } from "./types"
 
+/** Renders super-admin rename and delete icon buttons with dialogs for a folder row, backed by `updateAdminFolder` and `deleteAdminFolder`. */
 export function FolderEditDialog({ folder }: { folder: AdminFolder }) {
     const [open, setOpen] = useState(false)
     const [name, setName] = useState(folder.name)

@@ -19,6 +19,7 @@ function describe(visibility: VideoVisibility) {
     return VIDEO_VISIBILITY_OPTIONS.find((option) => option.value === visibility)?.description ?? ""
 }
 
+/** Renders a video's visibility controls on the watch page, allowing the uploader to update scope and Private allowed user IDs via `updateVideoPermissions`. */
 export default function VideoPermissions({ videoId, visibility, inFolder, allowedUsers = [], isOwner }: VideoPermissionsProps) {
     const [saved, setSaved] = useState<{ scope: VideoVisibility; users: string[] }>({ scope: visibility, users: allowedUsers });
     const [scope, setScope] = useState<VideoVisibility>(visibility);

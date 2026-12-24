@@ -73,6 +73,7 @@ async function currentWithRole() {
     return { actor: { ...actor, id: actor.id }, context, workspace: context.current }
 }
 
+/** Returns the signed-in user's active workspace, membership list, and upload/folder creation flags for the navigation bar. */
 export async function fetchWorkspaceNav() {
     const actor = await getActor()
     const context = await getWorkspaceContext(actor)
@@ -85,6 +86,7 @@ export async function fetchWorkspaceNav() {
     }
 }
 
+/** Switches the signed-in user's active workspace cookie after verifying membership and revalidates the root layout. */
 export async function switchWorkspace(workspaceId: string) {
     const actor = await getActor()
     if (!actor.id) return failure("Sign in first")
@@ -96,6 +98,7 @@ export async function switchWorkspace(workspaceId: string) {
     return { ok: true as const }
 }
 
+/** Loads members, active invites, workspace API keys, and role-based capability flags for the current workspace settings page. */
 export async function fetchWorkspaceSettings() {
     const current = await currentWithRole()
     if (!current) return null
@@ -152,6 +155,7 @@ export async function fetchWorkspaceSettings() {
     }
 }
 
+/** Renames the current workspace (Owner or Admin only) and revalidates the root layout. */
 export async function renameWorkspace(name: string) {
     const trimmed = name.trim()
     if (!trimmed) return failure("Enter a workspace name")
@@ -172,6 +176,7 @@ export async function renameWorkspace(name: string) {
     return { ok: true as const, message: "Workspace renamed" }
 }
 
+/** Changes another member's workspace role within the actor's ceiling (below the actor's role, up to the actor's own role) and revalidates workspace settings. */
 export async function changeWorkspaceMemberRole(userId: string, nextRole: string) {
     if (!isWorkspaceRole(nextRole)) return failure("Choose a valid role")
     const current = await currentWithRole()
@@ -200,6 +205,7 @@ export async function changeWorkspaceMemberRole(userId: string, nextRole: string
     return { ok: true as const, message: "Role updated" }
 }
 
+/** Removes a lower-ranked member from the current workspace along with their folder memberships in it, then revalidates workspace settings. */
 export async function removeWorkspaceMember(userId: string) {
     const current = await currentWithRole()
     if (!current) return failure("Sign in first")
@@ -219,6 +225,7 @@ export async function removeWorkspaceMember(userId: string) {
     return { ok: true as const, message: "Member removed" }
 }
 
+/** Removes the signed-in non-owner from the current workspace and its folders, clears the workspace cookie, and revalidates the root layout. */
 export async function leaveWorkspace() {
     const current = await currentWithRole()
     if (!current) return failure("Sign in first")
@@ -233,6 +240,7 @@ export async function leaveWorkspace() {
     return { ok: true as const, message: `You left ${current.workspace.name}` }
 }
 
+/** Permanently deletes the current workspace and all of its folders, videos, and files; restricted to the workspace Owner after exact name confirmation. */
 export async function deleteWorkspace(confirmName: string) {
     const current = await currentWithRole()
     if (!current) return failure("Sign in first")
@@ -253,6 +261,7 @@ export async function deleteWorkspace(confirmName: string) {
     return { ok: true as const, message: `${workspace.name} was deleted` }
 }
 
+/** Creates a 7-day hashed workspace invite (reusable link or single-use email/username invite) for an assignable role, emailing the link when SMTP is available. */
 export async function createWorkspaceInvite(input: { role: string; email?: string }) {
     if (!isWorkspaceRole(input.role)) return failure("Choose a valid role")
     const role: WorkspaceRole = input.role
@@ -333,6 +342,7 @@ export async function createWorkspaceInvite(input: { role: string; email?: strin
     return { ok: true as const, id: invite.id, link, emailed }
 }
 
+/** Revokes an active invite in the current workspace (Owner or Admin only) and revalidates workspace settings. */
 export async function revokeWorkspaceInvite(inviteId: string) {
     const current = await currentWithRole()
     if (!current || !workspaceRoleHas(current.workspace.role, "INVITE_MANAGE")) {
@@ -348,6 +358,7 @@ export async function revokeWorkspaceInvite(inviteId: string) {
     return { ok: true as const, message: "Invite revoked" }
 }
 
+/** Validates a raw 64-hex invite token against its stored hash, returning the invite, `"expired"`, or `null` if missing, revoked, or already consumed. */
 async function findUsableInvite(rawToken: string) {
     if (!isRawToken(rawToken)) return null
     const invite = await db.workspaceInvite.findUnique({
@@ -367,6 +378,7 @@ async function findUsableInvite(rawToken: string) {
     return invite
 }
 
+/** Previews a workspace invite token's status, target workspace, role, email-binding, and whether the current user is already a member. */
 export async function previewWorkspaceInvite(rawToken: string) {
     const invite = await findUsableInvite(rawToken)
     if (!invite) return { status: "invalid" as const }
@@ -383,6 +395,7 @@ export async function previewWorkspaceInvite(rawToken: string) {
     }
 }
 
+/** Accepts a valid workspace invite for the signed-in user (enforcing email match and single-use for email invites), switches the active workspace cookie, and revalidates the root layout. */
 export async function acceptWorkspaceInvite(rawToken: string) {
     const actor = await getActor()
     if (!actor.id) return failure("Sign in to accept this invite")

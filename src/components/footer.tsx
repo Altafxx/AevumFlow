@@ -29,6 +29,7 @@ const groups: { title: string; links: { label: string; href: string; external?: 
     },
 ];
 
+/** Renders the site footer with product, documentation, and repository links plus the current app version. */
 export default function Footer() {
     return (
         <footer className="border-t bg-background/80 backdrop-blur-xl">

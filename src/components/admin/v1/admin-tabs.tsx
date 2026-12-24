@@ -10,6 +10,7 @@ function tabFromPathname(pathname: string): AdminTab {
     return "videos"
 }
 
+/** Syncs the `/admin` tab selection with browser history (`pushState` and `popstate`) so each tab remains deep-linkable. */
 export function AdminTabs({
     initialTab,
     children,

@@ -7,6 +7,7 @@ import { toast } from "sonner"
 import { acceptWorkspaceInvite } from "@/app/action/workspace"
 import { Button } from "@/components/ui/button"
 
+/** Renders the accept-invite button on `/invite/[token]` that calls `acceptWorkspaceInvite` and redirects to `/folders`. */
 export function AcceptInviteButton({ token, label }: { token: string; label: string }) {
     const router = useRouter()
     const [busy, setBusy] = useState(false)

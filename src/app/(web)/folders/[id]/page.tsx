@@ -9,6 +9,7 @@ import { notFound } from "next/navigation"
 
 export const dynamic = "force-dynamic"
 
+/** Folder detail page showing watchable videos inside a folder; returns 404 if the folder does not exist or the viewer lacks access. */
 export default async function FolderDetailPage({ params }: { params: Promise<{ id: string }> }) {
     const { id } = await params
     if (!id.trim()) notFound()

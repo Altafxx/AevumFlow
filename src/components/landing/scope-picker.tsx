@@ -21,6 +21,7 @@ const crowd: Group[] = [
     "outside", "outside", "added", "outside", "outside", "outside", "outside", "outside", "outside", "outside",
 ]
 
+/** Interactive landing-page demo illustrating how Public, Workspace, Folder, and Private video scopes affect audience reach. */
 export function ScopePicker() {
     const [scope, setScope] = useState<Scope>("WORKSPACE")
     const groupId = useId()

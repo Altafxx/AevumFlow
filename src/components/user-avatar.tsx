@@ -9,6 +9,7 @@ const SIZE_CLASSES: Record<AvatarSize, string> = {
     xl: "h-24 w-24 text-2xl",
 }
 
+/** Derives two-letter uppercase initials from a display name, falling back to the username or "U". */
 function initialsFor(name?: string | null, username?: string | null): string {
     const trimmed = name?.trim()
     if (trimmed) {
@@ -25,6 +26,7 @@ function initialsFor(name?: string | null, username?: string | null): string {
     return "U"
 }
 
+/** Renders a circular user avatar image, falling back to derived initials when no image is set. */
 export function UserAvatar({
     name,
     username,

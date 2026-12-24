@@ -19,6 +19,7 @@ type FormData = {
     password: string
 }
 
+/** Renders the `/register` sign-up form, calling `registerUser` and showing the email verification prompt when required. */
 export function RegisterForm({
     requireVerification,
     mailEnabled,

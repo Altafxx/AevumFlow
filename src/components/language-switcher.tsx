@@ -3,6 +3,7 @@
 import { useI18n } from "@/components/i18n-provider"
 import { LOCALE_LABELS, SUPPORTED_LOCALES } from "@/lib/i18n/messages"
 
+/** Renders a compact segmented button group for switching the active UI locale via `useI18n`. */
 export function LanguageSegment() {
     const { locale, setLocale } = useI18n()
 

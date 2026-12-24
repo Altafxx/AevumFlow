@@ -65,6 +65,7 @@ export async function fetchFolders() {
     return folders.map(toFolderRecord)
 }
 
+/** Creates a folder in the current workspace with a unique name, adds the creator as a member, and revalidates folder and home pages. */
 export async function createFolder(name: string, visibility: FolderVisibility = DEFAULT_FOLDER_VISIBILITY) {
     const trimmed = name.trim()
     if (!trimmed) return failure("Enter a folder name")
@@ -100,6 +101,7 @@ export async function createFolder(name: string, visibility: FolderVisibility = 
     return { message: "Folder created", folder: toFolderRecord(folder) }
 }
 
+/** Updates a folder's privacy setting (creator or folder admin in the folder's workspace only) and revalidates folder, home, and upload pages. */
 export async function updateFolderVisibility(folderId: number, visibility: FolderVisibility) {
     if (!isFolderVisibility(visibility)) return failure("Choose a valid privacy setting")
 
@@ -137,6 +139,7 @@ export async function updateFolderVisibility(folderId: number, visibility: Folde
     return { ok: true as const, visibility }
 }
 
+/** Deletes a folder (creator or workspace Owner only), moving its videos to the workspace root and turning Folder-scope videos Private without moving files. */
 export async function deleteFolder(id: number) {
     try {
         const actor = await getActor()
@@ -209,6 +212,7 @@ export async function fetchFoldersWithStats() {
     }
 }
 
+/** Loads a folder for member management, verifying the signed-in actor is a member and resolving creator/admin privileges. */
 async function folderForMembers(folderId: number) {
     const actor = await getActor()
     if (!actor.id) return { error: "Sign in to manage folder members" }
@@ -264,6 +268,7 @@ export async function fetchFolderMembers(folderId: number) {
     }
 }
 
+/** Adds a workspace member to a folder by user ID or username; only the creator can add folder admins, and regular invites require Invitation privacy. */
 export async function addFolderMember(
     folderId: number,
     userIdOrUsername: string,
@@ -307,6 +312,7 @@ export async function addFolderMember(
     return { ok: true as const }
 }
 
+/** Promotes or demotes an existing folder member's role; restricted to the folder creator and cannot change the creator's own role. */
 export async function setFolderMemberRole(folderId: number, userId: string, role: FolderMemberRole) {
     if (!isFolderMemberRole(role)) return failure("Choose a valid folder role")
 
@@ -331,6 +337,7 @@ export async function setFolderMemberRole(folderId: number, userId: string, role
     return { ok: true as const, role }
 }
 
+/** Removes a member from a folder; creator and folder admins can remove regular members, only the creator can remove folder admins, and the creator cannot be removed. */
 export async function removeFolderMember(folderId: number, userId: string) {
     const found = await folderForMembers(folderId)
     if (found.error != null) return failure(found.error)

@@ -37,6 +37,7 @@ const STEPS = [
     },
 ] as const
 
+/** Renders the 3-step first-run `/setup` wizard for creating the initial super admin, configuring optional SMTP, and setting hover/worker defaults. */
 export function SetupForm({
     smtp,
     homeHoverPreview,

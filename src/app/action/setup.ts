@@ -38,6 +38,7 @@ function smtpFields(input: SmtpInput) {
     }
 }
 
+/** Returns an error payload if initial setup is already complete (a `SUPER_ADMIN` exists). */
 async function assertSetupOpen() {
     if (await hasSuperAdmin()) {
         return { error: "Setup is already complete" as const }
@@ -45,6 +46,7 @@ async function assertSetupOpen() {
     return null
 }
 
+/** Sends a test email during initial setup before a `SUPER_ADMIN` exists, using the submitted SMTP settings. */
 export async function testSetupSmtp(input: SmtpInput & { to: string }) {
     const closed = await assertSetupOpen()
     if (closed) return closed
@@ -70,6 +72,10 @@ export async function testSetupSmtp(input: SmtpInput & { to: string }) {
     return { ok: true as const }
 }
 
+/**
+ * Completes initial setup by atomically creating the sole `SUPER_ADMIN` account, its personal workspace,
+ * and initial site/SMTP settings. Rejects if a `SUPER_ADMIN` already exists.
+ */
 export async function createInitialAdmin(input: {
     email: string
     password: string

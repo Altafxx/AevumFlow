@@ -13,6 +13,7 @@ import { notFound } from "next/navigation"
 
 export const dynamic = "force-dynamic"
 
+/** Public user profile page at `/u/[username]` showing watchable videos and stats, or a private notice when `User.isPrivate` is enabled for other visitors. */
 export default async function UserProfilePage({
     params,
 }: {

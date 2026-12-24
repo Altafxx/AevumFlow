@@ -34,6 +34,7 @@ function sleep(ms: number) {
     return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
+/** Executes a single claimed thumbnail or encode job, reporting stage progress and marking completion or failure. */
 async function runJob(job: ClaimedJob) {
     const source = sourceFileForVideo(job.video)
     if (!source) {
@@ -81,6 +82,7 @@ async function desiredConcurrency(type: ProcessingJobType) {
         : settings.thumbnailWorkerConcurrency
 }
 
+/** Runs the polling loop for the given worker type (encode or thumbnail), respecting dynamic concurrency, Valkey sync, and hourly trash purges. */
 export async function startWorker(type: ProcessingJobType) {
     let stopping = false
     const onSignal = (signal: string) => {

@@ -19,6 +19,7 @@ import { displayName, formatCreatedAt } from "./format"
 import { ResourceTableV1, type ResourceColumn } from "./resource-table"
 import type { AdminVideo } from "./types"
 
+/** Renders the Admin → Trash table with purge countdowns and super-admin restore (`restoreAdminVideo`) and permanent-delete (`permanentlyDeleteAdminVideo`) actions. */
 export function TrashTableV1({
     videos,
     canManage,

@@ -17,6 +17,7 @@ import { Mail, Smartphone } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 
+/** Renders the two-factor authentication settings section on `/settings` for enrolling or disabling TOTP authenticator and email-code 2FA. */
 export function TwoFactorSettings({
     initialTotpEnabled,
     initialEmailTwoFactorEnabled,

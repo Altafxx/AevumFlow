@@ -26,11 +26,13 @@ const defaultHlsConfig = {
     backBufferLength: 30,
 };
 
+/** Returns the short-edge pixel dimension used to label an HLS rendition across landscape and portrait aspect ratios. */
 function levelShortSide(width: number, height: number): number {
     if (width > 0 && height > 0) return Math.min(width, height);
     return height;
 }
 
+/** Updates Plyr's quality menu label and checked radio item to reflect the currently playing rendition. */
 function showPlayingQuality(video: HTMLVideoElement, quality: number) {
     const root = video.closest('.plyr');
     if (!root || !quality) return;
@@ -43,6 +45,7 @@ function showPlayingQuality(video: HTMLVideoElement, quality: number) {
     });
 }
 
+/** Renders the client-side HLS video player using hls.js (with native HLS fallback) and Plyr quality controls. */
 export default function VideoPlayer({ src, availableResolutions = [] }: {
     src: string;
     availableResolutions?: number[];

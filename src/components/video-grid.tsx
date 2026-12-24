@@ -23,10 +23,12 @@ export type GridVideo = {
     workspaceName?: string | null
 }
 
+/** Returns true when a recently created video has no thumbnail yet and should still be polled. */
 function awaitingThumbnail(video: { thumbnail: string | null; createdAt: Date }) {
     return !video.thumbnail && Date.now() - new Date(video.createdAt).getTime() < THUMBNAIL_WAIT_MS
 }
 
+/** Server component that checks hover preview media availability and renders a responsive grid of `HomeVideoCard` items with `HomeProcessingRefresh`. */
 export async function VideoGrid({
     videos,
     hoverPreview,

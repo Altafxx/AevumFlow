@@ -33,6 +33,7 @@ import { toast } from "sonner"
 import { emailSchema, passwordChangeSchema, usernameSchema, userProfileDetailsSchema } from "@/lib/schemas/account"
 import { zodError } from "@/lib/schemas/result"
 
+/** Renders a numeric 6-digit one-time verification code input for email and password change flows. */
 function CodeField({
     id,
     value,
@@ -58,6 +59,7 @@ function CodeField({
     )
 }
 
+/** Renders the `/settings` account management page for profile details, username, email, password, 2FA, privacy, and active sessions. */
 export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
     const { update } = useSession()
     const [settings, setSettings] = useState(initial)

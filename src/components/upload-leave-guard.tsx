@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { hasActiveUpload, subscribeActiveUploads } from "@/lib/active-upload"
 
+/** Guards against accidental tab unload or in-app navigation while a video upload is active, showing a status pill and leave confirmation dialog. */
 export function UploadLeaveGuard() {
     const router = useRouter()
     const [active, setActive] = useState(false)

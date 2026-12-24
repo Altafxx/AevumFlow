@@ -6,6 +6,7 @@ import Image from "next/image"
 import Link from "next/link"
 import { useState } from "react"
 
+/** Renders a clickable video card with thumbnail, optional hover GIF/video preview, processing progress bar, and folder or workspace metadata. */
 export function HomeVideoCard({
     href,
     title,

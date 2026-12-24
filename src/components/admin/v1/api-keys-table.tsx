@@ -16,6 +16,7 @@ function keyStatus(apiKey: AdminApiKey) {
     return "Active"
 }
 
+/** Renders a disable button and confirmation dialog for revoking an API key via `disableApiKey`. */
 function DisableApiKeyButton({ apiKey }: { apiKey: AdminApiKey }) {
     const [open, setOpen] = useState(false)
     const [saving, setSaving] = useState(false)
@@ -65,6 +66,7 @@ function DisableApiKeyButton({ apiKey }: { apiKey: AdminApiKey }) {
     )
 }
 
+/** Renders the sortable API keys table used on statistics pages, with optional super-admin disable controls. */
 export function ApiKeysTableV1({ apiKeys, canDisable }: { apiKeys: AdminApiKey[]; canDisable: boolean }) {
     return (
         <ResourceTableV1

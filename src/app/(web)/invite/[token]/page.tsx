@@ -15,6 +15,7 @@ export const metadata: Metadata = {
     title: "Workspace invite",
 }
 
+/** Workspace invite acceptance page that validates the invite token and prompts signed-out visitors to sign in or register. */
 export default async function InvitePage({ params }: { params: Promise<{ token: string }> }) {
     const { token } = await params
     const [session, invite] = await Promise.all([getServerSession(authOptions), previewWorkspaceInvite(token)])

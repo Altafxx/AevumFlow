@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FocusEvent, type Keyboar
 
 const FOCUSABLE = 'a[href], button:not([disabled])'
 
+/** Manages accessible dropdown menu state, outside-click dismissal, Escape handling, and arrow-key focus navigation. */
 export function useMenu() {
     const [open, setOpen] = useState(false)
     const rootRef = useRef<HTMLDivElement>(null)

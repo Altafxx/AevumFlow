@@ -1,3 +1,4 @@
+/** Formats an ISO timestamp string into a medium date and short time label. */
 export function formatCreatedAt(iso: string) {
     return new Intl.DateTimeFormat("en", {
         dateStyle: "medium",
@@ -5,6 +6,7 @@ export function formatCreatedAt(iso: string) {
     }).format(new Date(iso))
 }
 
+/** Formats a byte count into a human-readable B, KB, MB, GB, or TB string. */
 export function formatBytes(bytes: number) {
     if (!Number.isFinite(bytes) || bytes < 1024) return `${Math.max(0, Math.round(bytes))} B`
     const units = ["KB", "MB", "GB", "TB"]
@@ -18,6 +20,7 @@ export function formatBytes(bytes: number) {
     return `${value.toFixed(digits)} ${units[unit]}`
 }
 
+/** Returns the trimmed name or an em-dash placeholder when empty or nullish. */
 export function displayName(name: string | null | undefined) {
     return name?.trim() ? name : "—"
 }

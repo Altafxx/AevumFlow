@@ -21,6 +21,7 @@ import { toast } from "sonner"
 import { ownerVideoSchema } from "@/lib/schemas/video"
 import { zodError } from "@/lib/schemas/result"
 
+/** Renders edit and trash-delete icon buttons with dialogs on the video watch page, backed by `updateVideoDetails` and `deleteVideo`. */
 export function VideoManage({
     videoId,
     title,

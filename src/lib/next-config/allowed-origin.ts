@@ -1,3 +1,4 @@
+/** Origins allowed to call server actions: the local/Docker app hosts plus any comma-separated `ALLOWED_ORIGINS`. */
 export default function allowedOrigins(): string[] {
     const allowedOriginEnv = process.env.ALLOWED_ORIGINS || '';
     const allowedOriginsArray = allowedOriginEnv.split(",");

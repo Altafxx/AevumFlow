@@ -4,6 +4,7 @@ import type { AdminTab } from "@/lib/routes"
 import { getSiteSettings } from "@/lib/site-settings"
 import { getSmtpAdminView } from "@/lib/smtp"
 
+/** Loads staff directory, site settings, SMTP config, and processing queue to render the admin panel for the requested tab. */
 export async function AdminPageContent({ tab }: { tab: AdminTab }) {
     const [admin, settings, smtp, queue] = await Promise.all([
         fetchAdminDirectory(),

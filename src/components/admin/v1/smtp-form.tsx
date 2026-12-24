@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation"
 import { useState } from "react"
 import { toast } from "sonner"
 
+/** Renders the Admin → Email SMTP configuration, enable/disable toggle, and test-email form backed by `updateSmtpSettings`, `setSmtpEnabled`, and `sendSmtpTest`. */
 export function SmtpSettingsForm({
     host,
     port,

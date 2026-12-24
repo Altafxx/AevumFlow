@@ -6,6 +6,7 @@ import { useFormStatus } from "react-dom"
 import { useState } from "react"
 import { toast } from "sonner"
 
+/** Renders a button that resends the account email verification link via `resendVerificationEmail` and handles throttle feedback. */
 export function ResendVerificationButton({ email }: { email: string }) {
     const [isLoading, setIsLoading] = useState(false)
 
@@ -45,6 +46,7 @@ export function ResendVerificationButton({ email }: { email: string }) {
     )
 }
 
+/** Renders the submit button for the email verification confirmation form, disabling itself while the form action is pending. */
 export function VerifySubmitButton() {
     const { pending } = useFormStatus()
 

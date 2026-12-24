@@ -6,6 +6,7 @@ const VideoWrapper = dynamic(() => import("@/components/video-wrapper"), {
     ssr: false,
 })
 
+/** Client-only slot that dynamically loads `VideoWrapper` with SSR disabled for the video watch page. */
 export function VideoPlayerSlot({
     src,
     title,

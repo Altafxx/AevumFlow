@@ -28,6 +28,7 @@ function writeLocaleCookie(locale: Locale) {
     document.cookie = `${LOCALE_COOKIE}=${encodeURIComponent(locale)}; path=/; max-age=31536000; samesite=lax`
 }
 
+/** Provides client-side locale state and translation helpers, syncing preference changes to localStorage and the locale cookie. */
 export function I18nProvider({
     initialLocale,
     children,
@@ -83,6 +84,7 @@ export function I18nProvider({
     return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>
 }
 
+/** Returns the current locale, locale setter, and `t` translation function from `I18nProvider`. */
 export function useI18n() {
     return useContext(I18nContext)
 }

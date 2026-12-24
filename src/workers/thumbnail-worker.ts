@@ -23,6 +23,7 @@ const minioClient = new Client({
     secretKey: config.minio.secretKey,
 });
 
+/** Generates a hover GIF preview and WebP thumbnail for a video, uploads the thumbnail to MinIO, and updates the video record. */
 export async function processVideoThumbnail(data: VideoJob, onProgress?: (stage: string) => void) {
     onProgress?.("Thumbnail");
     const tempThumbnailPath = join(tmpdir(), 'video-thumbnails');

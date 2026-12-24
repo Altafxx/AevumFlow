@@ -59,6 +59,7 @@ function VerifyEmailScreen({
     )
 }
 
+/** Email verification page that previews a verification token or displays the verification outcome status. */
 export default async function VerifyEmailPage({
     searchParams,
 }: {

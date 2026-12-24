@@ -10,6 +10,7 @@ export const metadata = {
     title: "Statistics",
 }
 
+/** Personal statistics page showing the signed-in user's videos, folders, storage, views, and API keys; redirects guests to `/explore`. */
 export default async function OwnStatisticsPage() {
     const [stats, scopes] = await Promise.all([fetchOwnUsageStatistics(), availableStatisticsScopes()])
     if (!stats) redirect(ROUTES.explore)

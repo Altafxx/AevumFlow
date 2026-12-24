@@ -28,6 +28,7 @@ const getResolutionHeight = (resolution: string): number => {
     return parseInt(resolution.toLowerCase().replace('p', ''));
 };
 
+/** Builds the external playback URL for a video path, preserving the configured port when behind a reverse proxy. */
 async function playbackUrl(path: string) {
     const headerStore = await headers()
     const requestHost = headerStore.get("x-forwarded-host") ?? headerStore.get("host") ?? ""
@@ -51,6 +52,7 @@ async function playbackUrl(path: string) {
     return `${origin}${path.startsWith("/") ? path : `/${path}`}`
 }
 
+/** Video watch page displaying the HLS player, metadata, audience controls, and playback URL; returns 404 if the viewer cannot watch the video. */
 export default async function VideoByID({ params }: { params: Promise<{ id: string }> }) {
     const { id } = await params;
     if (!id.trim()) notFound()

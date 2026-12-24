@@ -25,6 +25,7 @@ type TwoFactorChallenge = {
     method: "TOTP" | "EMAIL"
 }
 
+/** Renders the `/login` credentials sign-in form, handling unverified-email resends and TOTP/email 2FA challenges. */
 export function LoginForm({ mailEnabled }: { mailEnabled: boolean }) {
     const searchParams = useSearchParams()
     const from = searchParams.get("from") || ROUTES.home

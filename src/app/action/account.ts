@@ -39,6 +39,7 @@ import { revalidatePath } from "next/cache"
 
 type AccountResult = { error: string; settings?: AccountSettingsView } | { ok: true; settings: AccountSettingsView }
 
+/** Executes an account-change helper, logging unexpected errors and returning a generic failure payload. */
 async function run(action: () => Promise<AccountResult>): Promise<AccountResult> {
     try {
         return await action()
@@ -48,10 +49,12 @@ async function run(action: () => Promise<AccountResult>): Promise<AccountResult>
     }
 }
 
+/** Updates the signed-in user's display name and returns the refreshed account settings. */
 export async function saveAccountName(name: string) {
     return run(() => updateAccountName(name))
 }
 
+/** Updates the signed-in user's name fields and optional date of birth (account owner only). */
 export async function saveAccountProfileDetails(input: {
     firstName: string
     middleName?: string
@@ -61,62 +64,80 @@ export async function saveAccountProfileDetails(input: {
     return run(() => updateAccountProfileDetails(input))
 }
 
+/** Updates the signed-in user's unique `@username` handle (account owner only). */
 export async function saveAccountUsername(username: string) {
     return run(() => updateAccountUsername(username))
 }
 
+/** Toggles the signed-in user's private profile flag (`User.isPrivate`), hiding profile videos and stats from other visitors when enabled. */
 export async function saveAccountPrivacy(isPrivate: boolean) {
     return run(() => updateAccountPrivacy(isPrivate))
 }
 
+/** Sends a verification code to the signed-in user's current email to begin a two-step email change. */
 export async function requestCurrentEmailCode() {
     return run(() => sendCurrentEmailCode())
 }
 
+/** Verifies the code sent to the signed-in user's current email so they can enter a new address. */
 export async function confirmCurrentEmailCode(code: string) {
     return run(() => verifyCurrentEmailCode(code))
 }
 
+/** Sends a verification code to the proposed new email address for the signed-in user. */
 export async function requestNewEmailCode(email: string) {
     return run(() => sendNewEmailCode(email))
 }
 
+/** Verifies the code sent to the new email address and completes the signed-in user's email change. */
 export async function confirmNewEmailCode(code: string) {
     return run(() => verifyNewEmailCode(code))
 }
 
+/** Changes the signed-in user's email using their current password when email-change codes are disabled. */
 export async function saveEmailWithPassword(email: string, currentPassword: string) {
     return run(() => updateEmailWithPassword(email, currentPassword))
 }
 
+/** Sends a verification code to the signed-in user's email to authorize a password change. */
 export async function requestPasswordCode() {
     return run(() => sendPasswordCode())
 }
 
+/** Verifies the emailed password-change code for the signed-in user. */
 export async function confirmPasswordCode(code: string) {
     return run(() => verifyPasswordCode(code))
 }
 
+/** Saves a new password for the signed-in user after their password-change code has been verified. */
 export async function savePasswordAfterCode(password: string, confirmation: string) {
     return run(() => updatePasswordAfterCode(password, confirmation))
 }
 
+/** Changes the signed-in user's password after checking their current password (used when password-change codes are disabled). */
 export async function savePasswordWithCurrent(currentPassword: string, password: string, confirmation: string) {
     return run(() => updatePasswordWithCurrent(currentPassword, password, confirmation))
 }
 
+/** Resets the pending new-email step so the signed-in user can enter a different target address. */
 export async function changeNewEmailAddress() {
     return run(() => restartNewEmail())
 }
 
+/** Cancels any in-progress email-change flow for the signed-in user. */
 export async function abandonEmailChange() {
     return run(() => cancelEmailChange())
 }
 
+/** Cancels any in-progress password-change flow for the signed-in user. */
 export async function abandonPasswordReset() {
     return run(() => cancelPasswordReset())
 }
 
+/**
+ * Validates and saves a new avatar image for the signed-in user, updates `user.image` with a cache-busted URL,
+ * and revalidates settings, profile, home, and landing pages.
+ */
 export async function uploadAccountAvatar(formData: FormData): Promise<{ ok: true; image: string } | { error: string }> {
     const actor = await getActor()
     if (!actor.id) {
@@ -147,6 +168,7 @@ export async function uploadAccountAvatar(formData: FormData): Promise<{ ok: tru
     }
 }
 
+/** Deletes the signed-in user's stored avatar files, clears `user.image`, and revalidates affected pages. */
 export async function removeAccountAvatar(): Promise<{ ok: true } | { error: string }> {
     const actor = await getActor()
     if (!actor.id) {
@@ -171,12 +193,14 @@ export async function removeAccountAvatar(): Promise<{ ok: true } | { error: str
     }
 }
 
+/** Generates a new TOTP secret and provisioning URI for the signed-in user to begin authenticator app setup. */
 export async function startTotpSetup() {
     const actor = await getActor()
     if (!actor.id) return { error: "Sign in to set up two-factor authentication" as const }
     return beginTotpSetup(actor.id)
 }
 
+/** Verifies the initial TOTP code to enable authenticator 2FA for the signed-in user and revalidates `/settings`. */
 export async function verifyTotpSetup(code: string) {
     const actor = await getActor()
     if (!actor.id) return { error: "Sign in to set up two-factor authentication" as const }
@@ -185,6 +209,7 @@ export async function verifyTotpSetup(code: string) {
     return result
 }
 
+/** Disables TOTP 2FA for the signed-in user after verifying their current password and revalidates `/settings`. */
 export async function turnOffTotp(currentPassword: string) {
     const actor = await getActor()
     if (!actor.id) return { error: "Sign in to update two-factor authentication" as const }
@@ -193,6 +218,7 @@ export async function turnOffTotp(currentPassword: string) {
     return result
 }
 
+/** Enables email-based 2FA for the signed-in user and revalidates `/settings`. */
 export async function turnOnEmailTwoFactor() {
     const actor = await getActor()
     if (!actor.id) return { error: "Sign in to update two-factor authentication" as const }
@@ -201,6 +227,7 @@ export async function turnOnEmailTwoFactor() {
     return result
 }
 
+/** Disables email-based 2FA for the signed-in user after verifying their current password and revalidates `/settings`. */
 export async function turnOffEmailTwoFactor(currentPassword: string) {
     const actor = await getActor()
     if (!actor.id) return { error: "Sign in to update two-factor authentication" as const }
@@ -209,6 +236,10 @@ export async function turnOffEmailTwoFactor(currentPassword: string) {
     return result
 }
 
+/**
+ * Verifies email/username + password credentials during sign-in and emails a one-time login 2FA code
+ * if email 2FA is enabled on the account.
+ */
 export async function sendLoginEmailTwoFactorCode(identifier: string, password: string): Promise<{ ok: true } | { error: string }> {
     const raw = identifier.trim()
     if (!raw || !password) return { error: "Invalid credentials" }

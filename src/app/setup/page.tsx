@@ -10,6 +10,7 @@ export const metadata = {
     title: "Setup",
 }
 
+/** First-run setup page for creating the initial super admin and configuring SMTP/site settings; redirects to `/` once a super admin exists. */
 export default async function SetupPage() {
     if (await hasSuperAdmin()) {
         redirect("/")

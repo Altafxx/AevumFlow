@@ -44,6 +44,7 @@ function expiryLabel(key: ApiKeyRecord) {
     return `Expires ${formatWhen(key.expiresAt)}`
 }
 
+/** Renders an edit icon button and dialog for updating an API key's name, expiry, and allowed origin. */
 function EditApiKeyButton({
     apiKey,
     onSaved,
@@ -173,6 +174,7 @@ function EditApiKeyButton({
     )
 }
 
+/** Renders a trash icon button and confirmation dialog for revoking a personal API key. */
 function RevokeApiKeyButton({ apiKey, onRevoked }: { apiKey: ApiKeyRecord; onRevoked: () => void }) {
     const [open, setOpen] = useState(false)
     const [revoking, setRevoking] = useState(false)
@@ -229,6 +231,7 @@ function RevokeApiKeyButton({ apiKey, onRevoked }: { apiKey: ApiKeyRecord; onRev
     )
 }
 
+/** Renders the `/api-keys` page UI for creating, copying, editing, and revoking personal playback API keys. */
 export function ApiKeysManager({ initialKeys }: { initialKeys: ApiKeyRecord[] }) {
     const today = useLocalToday()
     const defaultExpiry = useDefaultExpiryDate()
