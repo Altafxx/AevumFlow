@@ -1,5 +1,4 @@
 import { ROUTES } from "@/lib/routes"
-import { Play } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
 
@@ -44,14 +43,7 @@ export function AuthShell({
                         <p className="max-w-[18ch] text-3xl font-bold leading-tight tracking-tight text-white">
                             {caption}
                         </p>
-                        <div className="mt-8 flex items-center gap-3 text-white">
-                            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15">
-                                <Play size={16} className="translate-x-px fill-white" />
-                            </span>
-                            <span className="text-sm font-semibold">Breaking waves</span>
-                            <span className="ml-auto text-xs tabular-nums text-white/70">0:24</span>
-                        </div>
-                        <div className="relative mt-4 h-1.5 rounded-full bg-white/20">
+                        <div className="relative mt-8 h-1.5 rounded-full bg-white/20">
                             <div
                                 className="absolute inset-y-0 left-0 rounded-full bg-[#F5A524]"
                                 style={{ width: `${progress}%` }}

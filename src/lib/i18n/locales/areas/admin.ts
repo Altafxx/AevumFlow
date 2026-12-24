@@ -231,6 +231,11 @@ export const adminEn = {
     "admin.queue.retryName": "Retry processing {title}",
     "admin.queue.retryQueued": "Processing queued again",
     "admin.queue.retryFailed": "Could not retry processing",
+    "admin.queue.stage.thumbnail": "Thumbnail",
+    "admin.queue.stage.encoding": "Encoding",
+    "admin.queue.stage.preview": "Preview",
+    "admin.queue.stage.manifest": "Manifest",
+    "admin.queue.stage.remuxing": "Remuxing",
 
     "admin.settings.saved": "Settings saved",
     "admin.settings.saveFailed": "Could not save the settings",
@@ -533,6 +538,11 @@ export const adminMs: Record<keyof typeof adminEn, string> = {
     "admin.queue.retryName": "Cuba semula pemprosesan {title}",
     "admin.queue.retryQueued": "Pemprosesan dibaris gilir semula",
     "admin.queue.retryFailed": "Tidak dapat mencuba semula pemprosesan",
+    "admin.queue.stage.thumbnail": "Imej kecil",
+    "admin.queue.stage.encoding": "Mengekod",
+    "admin.queue.stage.preview": "Pratonton",
+    "admin.queue.stage.manifest": "Manifes",
+    "admin.queue.stage.remuxing": "Menyusun semula",
 
     "admin.settings.saved": "Tetapan disimpan",
     "admin.settings.saveFailed": "Tidak dapat menyimpan tetapan",

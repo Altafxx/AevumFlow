@@ -69,7 +69,7 @@ export default function NavbarV2({
     const isCurrent = (href: string) => pathname === href || pathname.startsWith(`${href}/`)
 
     return (
-        <nav aria-label="Main" className="sticky top-0 z-50 border-b bg-background/80 backdrop-blur-xl">
+        <nav aria-label={t("nav.main")} className="sticky top-0 z-50 border-b bg-background/80 backdrop-blur-xl">
             <div className="container mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="flex h-14 items-center justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-1">
@@ -124,7 +124,7 @@ export default function NavbarV2({
                             <Button
                                 variant="ghost"
                                 size="icon"
-                                aria-label="Menu"
+                                aria-label={t("nav.menu")}
                                 ref={menuTriggerRef}
                                 aria-haspopup="menu"
                                 aria-expanded={menuOpen}
@@ -136,7 +136,7 @@ export default function NavbarV2({
                                 <div
                                     ref={menuPanelRef}
                                     role="menu"
-                                    aria-label="Pages"
+                                    aria-label={t("nav.pages")}
                                     onKeyDown={onMenuKeyDown}
                                     className="absolute right-0 mt-2 w-52 rounded-md border bg-background py-1.5 shadow-lg"
                                 >

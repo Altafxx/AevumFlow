@@ -21,6 +21,12 @@ export const en = {
     "nav.signUp": "Sign up",
     "nav.signOut": "Sign out",
     "nav.menu": "Menu",
+    "nav.main": "Main",
+    "nav.pages": "Pages",
+
+    "theme.light": "Light",
+    "theme.dark": "Dark",
+    "theme.system": "System",
 
     "menu.viewProfile": "View your profile",
     "menu.accountSettings": "Account settings",
@@ -38,6 +44,7 @@ export const en = {
 
     "common.save": "Save",
     "common.cancel": "Cancel",
+    "common.close": "Close",
     "common.delete": "Delete",
     "common.edit": "Edit",
     "common.restore": "Restore",

@@ -21,6 +21,25 @@ const POLL_MS = 3000
 
 const QueueContext = createContext<VideoQueueJob[]>([])
 
+const STAGE_KEYS = {
+    thumbnail: "admin.queue.stage.thumbnail",
+    encoding: "admin.queue.stage.encoding",
+    preview: "admin.queue.stage.preview",
+    manifest: "admin.queue.stage.manifest",
+    remuxing: "admin.queue.stage.remuxing",
+} as const
+
+function translateQueueStage(stage: string | null, t: ReturnType<typeof useI18n>["t"]): string | null {
+    if (!stage) return null
+    return stage
+        .split(" + ")
+        .map((part) => {
+            const key = STAGE_KEYS[part.trim().toLowerCase() as keyof typeof STAGE_KEYS]
+            return key ? t(key) : part
+        })
+        .join(" + ")
+}
+
 /** Polls `fetchVideoQueue` while the tab is visible and provides the live queue list via React context to admin queue widgets. */
 export function QueueLive({
     initial,
@@ -167,7 +186,7 @@ export function NowEncoding() {
                                     {job.title}
                                 </Link>
                                 <span className="shrink-0 tabular-nums text-muted-foreground">
-                                    {job.resolution ?? t("admin.queue.preparing")}
+                                    {translateQueueStage(job.resolution, t) ?? t("admin.queue.preparing")}
                                 </span>
                             </div>
                             <div className="relative mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
@@ -249,7 +268,7 @@ export function QueuePanel() {
                                     <TableCell>
                                         <QueueState state={job.state} />
                                     </TableCell>
-                                    <TableCell>{displayName(job.resolution)}</TableCell>
+                                    <TableCell>{displayName(translateQueueStage(job.resolution, t))}</TableCell>
                                     <TableCell>
                                         <Button variant="link" size="sm" className="h-auto max-w-64 px-0" asChild>
                                             <Link href={ROUTES.video(job.publicId)} className="truncate">

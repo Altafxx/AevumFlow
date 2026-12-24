@@ -31,7 +31,7 @@ The account menu has, from top to bottom:
 
 ## Roles
 
-| | Signed out | Guest | User | Admin | Super admin |
+| | Signed out | Viewer | User | Admin | Super admin |
 | --- | --- | --- | --- | --- | --- |
 | Watch a public video on its page | Yes, unless a key is required | Yes | Yes | Yes | Yes |
 | Upload | | | Yes | Yes | Yes |
@@ -43,7 +43,7 @@ The account menu has, from top to bottom:
 | Edit any video, folder, or account from Admin | | | | | Yes |
 | Disable another person's API key | | | | | Yes |
 
-A guest can sign in and watch. Guests do not get Upload, folder creation, or Statistics. Opening `/statistics` sends a guest to Explore.
+A viewer (such as the seeded guest account) can sign in and watch. Viewers do not get Upload, folder creation, or Statistics. Opening `/statistics` sends a viewer to Explore.
 
 A user works with their own videos and folders. An admin can see every account and the whole library, and can raise a guest or user as far as admin. The super admin can change content and accounts from the admin tables, and can hand the super admin role to someone else. That handoff demotes the current super admin to admin. The site keeps exactly one super admin.
 
@@ -161,7 +161,7 @@ Uploads are processed oldest first, up to the worker concurrency limit (1–64) 
 
 ### Videos
 
-Every upload is listed, including ones still processing. The super admin uses the pen to change the title, description, and public flag, and the trash icon to delete the video. The title must be 2 to 120 characters. The description can be up to 2000 characters.
+Every upload is listed, including ones still processing. The super admin uses the pen to change the title, description, and visibility scope (Public, Workspace, Folder, or Private), and the trash icon to delete the video. The title must be 2 to 120 characters. The description can be up to 2000 characters.
 
 ### Folders
 

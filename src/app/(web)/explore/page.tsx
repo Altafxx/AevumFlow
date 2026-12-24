@@ -7,7 +7,13 @@ import { PaginationNav } from "@/components/pagination-nav";
 import { ROUTES } from "@/lib/routes";
 import { normalizeTag } from "@/lib/video-tags";
 import { parsePage } from "@/lib/pagination";
+import type { Metadata } from "next";
 import { getServerTranslations } from "@/lib/i18n/server";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerTranslations();
+  return { title: `${t("nav.explore")} · AevumFlow` };
+}
 
 /** Public explore page listing Public-scope videos from all workspaces, newest first, one page at a time, with optional `?tag=` filtering. */
 export default async function ExplorePage({ searchParams }: { searchParams: Promise<{ tag?: string; page?: string }> }) {

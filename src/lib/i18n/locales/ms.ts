@@ -23,6 +23,12 @@ export const ms: Record<TranslationKey, string> = {
     "nav.signUp": "Daftar",
     "nav.signOut": "Log keluar",
     "nav.menu": "Menu",
+    "nav.main": "Utama",
+    "nav.pages": "Halaman",
+
+    "theme.light": "Cerah",
+    "theme.dark": "Gelap",
+    "theme.system": "Sistem",
 
     "menu.viewProfile": "Lihat profil anda",
     "menu.accountSettings": "Tetapan akaun",
@@ -40,6 +46,7 @@ export const ms: Record<TranslationKey, string> = {
 
     "common.save": "Simpan",
     "common.cancel": "Batal",
+    "common.close": "Tutup",
     "common.delete": "Padam",
     "common.edit": "Sunting",
     "common.restore": "Pulihkan",

@@ -7,9 +7,15 @@ import { getSiteSettings } from "@/lib/site-settings"
 import { parsePage } from "@/lib/pagination"
 import { FolderClosed, Lock, Upload } from "lucide-react"
 import Link from "next/link"
+import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 
 export const dynamic = "force-dynamic"
+
+export async function generateMetadata(): Promise<Metadata> {
+    const { t } = await getServerTranslations()
+    return { title: `${t("nav.home")} · AevumFlow` }
+}
 
 /** Signed-in workspace home page showing watchable videos grouped by folder (a preview of each) and the loose videos one page at a time; redirects guests or unauthenticated users to `/explore`. */
 export default async function HomePage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
