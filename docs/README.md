@@ -143,6 +143,12 @@ The tables can change page size, sort a column, and sort by more than one column
 
 Do not use **Send code** unless you intend to email that account.
 
+## Language
+
+The **EN / BM** switch changes the interface between English and Bahasa Melayu. Signed-out visitors find it in the top bar. Signed-in users find it in the account menu. The choice is remembered in the browser and carries over to the sign-in page, which has no top bar of its own.
+
+BM covers the top bar and account menu, sign-in, Home, Explore, Upload (including tags, who can watch, and the new-folder dialog), and Settings (profile, username, email, password, two-factor, privacy, and active sessions). Other pages, emails, and error messages from the server stay in English for now.
+
 ## Admin
 
 Admins and the super admin open **Admin** from the bar. The page summarizes the library and has deep-linkable tabs at `/admin/videos`, `/admin/folders`, `/admin/users`, `/admin/queue`, `/admin/trash`, and `/admin/settings`. Each table has a refresh icon on the same line as its title.

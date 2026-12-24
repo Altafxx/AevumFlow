@@ -24,4 +24,12 @@ describe("relativeTimeLabel", () => {
     it("accepts ISO strings", () => {
         expect(relativeTimeLabel(new Date(now - 2 * 60 * 60 * 1000).toISOString(), now)).toBe("2 hours ago")
     })
+
+    it("formats in Bahasa Melayu", () => {
+        expect(relativeTimeLabel(ago(30), now, "ms")).toBe("Baru sahaja")
+        expect(relativeTimeLabel(ago(3 * 24 * 60 * 60), now, "ms")).toBe(
+            new Intl.RelativeTimeFormat("ms", { numeric: "auto" }).format(-3, "day"),
+        )
+        expect(relativeTimeLabel(ago(3 * 24 * 60 * 60), now, "ms")).not.toBe("3 days ago")
+    })
 })

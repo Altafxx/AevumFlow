@@ -115,7 +115,7 @@ export default function NavbarV2({
                             <Button asChild size="sm" className="hidden md:inline-flex">
                                 <Link href={ROUTES.upload} aria-current={isCurrent(ROUTES.upload) ? "page" : undefined} className="flex items-center gap-2">
                                     <Upload size={16} aria-hidden />
-                                    Upload
+                                    {t("nav.upload")}
                                 </Link>
                             </Button>
                         )}
@@ -157,7 +157,7 @@ export default function NavbarV2({
                                             <Button asChild variant="ghost" size="sm" className="w-full justify-start px-4">
                                                 <Link href={ROUTES.upload} role="menuitem" onClick={() => menuClose()}>
                                                     <Upload size={18} aria-hidden />
-                                                    <span className="ml-2">Upload</span>
+                                                    <span className="ml-2">{t("nav.upload")}</span>
                                                 </Link>
                                             </Button>
                                         </>

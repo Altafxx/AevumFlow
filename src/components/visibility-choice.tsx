@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { Folder, Globe, Lock, Plus, Users, X, type LucideIcon } from "lucide-react"
+import { useI18n } from "@/components/i18n-provider"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { VIDEO_VISIBILITY_OPTIONS, VideoVisibility } from "@/lib/video-visibility"
@@ -27,8 +28,9 @@ export function VisibilityChoice({
     inFolder: boolean
     disabled?: boolean
 }) {
+    const { t } = useI18n()
     return (
-        <div role="radiogroup" aria-label="Who can watch" className="space-y-1.5">
+        <div role="radiogroup" aria-label={t("visibility.whoCanWatch")} className="space-y-1.5">
             {VIDEO_VISIBILITY_OPTIONS.map((option) => {
                 const Icon = VISIBILITY_ICONS[option.value]
                 const checked = option.value === value
@@ -49,9 +51,9 @@ export function VisibilityChoice({
                         />
                         <Icon size={15} aria-hidden className={`mt-0.5 shrink-0 ${checked ? "text-primary" : "text-muted-foreground"}`} />
                         <span className="min-w-0">
-                            <span className="block text-sm font-medium">{option.label}</span>
+                            <span className="block text-sm font-medium">{t(`visibility.${option.value}.label`)}</span>
                             <span className="block text-xs text-muted-foreground">
-                                {unavailable ? "Only for videos in a folder." : option.description}
+                                {unavailable ? t("visibility.folderOnly") : t(`visibility.${option.value}.description`)}
                             </span>
                         </span>
                     </label>
@@ -71,6 +73,7 @@ export function AllowedUserIdsField({
     value: string[]
     onChange: (value: string[]) => void
 }) {
+    const { t } = useI18n()
     const [draft, setDraft] = useState("")
 
     const add = () => {
@@ -81,11 +84,11 @@ export function AllowedUserIdsField({
 
     return (
         <div className="space-y-2">
-            <label htmlFor={id} className="text-sm font-medium">Also allow these user IDs</label>
+            <label htmlFor={id} className="text-sm font-medium">{t("visibility.allowLabel")}</label>
             <div className="flex gap-2">
                 <Input
                     id={id}
-                    placeholder="Enter a user ID"
+                    placeholder={t("visibility.allowPlaceholder")}
                     value={draft}
                     onChange={(event) => setDraft(event.target.value)}
                     onKeyDown={(event) => {
@@ -95,7 +98,7 @@ export function AllowedUserIdsField({
                         }
                     }}
                 />
-                <Button type="button" variant="outline" size="icon" onClick={add} aria-label="Add user ID" disabled={!draft.trim()}>
+                <Button type="button" variant="outline" size="icon" onClick={add} aria-label={t("visibility.allowAdd")} disabled={!draft.trim()}>
                     <Plus className="h-4 w-4" />
                 </Button>
             </div>
@@ -107,7 +110,7 @@ export function AllowedUserIdsField({
                             <button
                                 type="button"
                                 onClick={() => onChange(value.filter((item) => item !== user))}
-                                aria-label={`Remove ${user}`}
+                                aria-label={t("visibility.allowRemove", { user })}
                                 className="rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             >
                                 <X className="h-3 w-3" />

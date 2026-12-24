@@ -1,5 +1,6 @@
 "use client"
 
+import { useI18n } from "@/components/i18n-provider"
 import type { HomeHoverPreview } from "@/lib/hover-preview"
 import { Building2, FolderClosed } from "lucide-react"
 import Image from "next/image"
@@ -34,6 +35,7 @@ export function HomeVideoCard({
     gifSrc: string | null
     videoSrc: string | null
 }) {
+    const { t } = useI18n()
     const [active, setActive] = useState(false)
     const showGif = hover === "gif" && active && gifSrc
     const showVideo = hover === "video" && active && videoSrc
@@ -81,7 +83,7 @@ export function HomeVideoCard({
                 ) : null}
                 {isProcessing ? (
                     <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1B1F3A]/90 to-transparent px-3 pb-3 pt-10">
-                        <p className="text-xs font-medium text-white">Processing</p>
+                        <p className="text-xs font-medium text-white">{t("video.processing")}</p>
                         <div className="relative mt-2 h-1 overflow-hidden rounded-full bg-white/20">
                             <div className="encoding-sweep absolute inset-y-0 left-0 rounded-full bg-[#F5A524]" />
                         </div>

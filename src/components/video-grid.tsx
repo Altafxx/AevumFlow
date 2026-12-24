@@ -2,6 +2,7 @@ import { HomeProcessingRefresh } from "@/components/home-processing-refresh"
 import { HomeVideoCard } from "@/components/home-video-card"
 import type { HomeHoverPreview } from "@/lib/hover-preview"
 import { placeholderThumbnailUrl } from "@/lib/placeholder-thumbnail-path"
+import { getServerLocale } from "@/lib/i18n/server"
 import { relativeTimeLabel } from "@/lib/relative-time"
 import { videoThumbnailUrl } from "@/lib/thumbnail-storage"
 import { ROUTES } from "@/lib/routes"
@@ -38,7 +39,10 @@ export async function VideoGrid({
     hoverPreview: HomeHoverPreview
     empty?: React.ReactNode
 }) {
-    const previews = await Promise.all(videos.map((video) => hoverMediaAvailable(video.path)))
+    const [previews, locale] = await Promise.all([
+        Promise.all(videos.map((video) => hoverMediaAvailable(video.path))),
+        getServerLocale(),
+    ])
 
     return (
         <>
@@ -64,7 +68,7 @@ export async function VideoGrid({
                             title={video.title}
                             description={video.description}
                             createdAt={new Date(video.createdAt).toISOString()}
-                            createdLabel={relativeTimeLabel(video.createdAt)}
+                            createdLabel={relativeTimeLabel(video.createdAt, undefined, locale)}
                             thumbnailSrc={videoThumbnailUrl(video) ?? placeholderThumbnailUrl}
                             isProcessing={video.isProcessing}
                             folderName={video.folderName ?? null}

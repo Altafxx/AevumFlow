@@ -2,6 +2,7 @@
 import { ROUTES } from "@/lib/routes"
 
 import { sendLoginEmailTwoFactorCode } from "@/app/action/account"
+import { useI18n } from "@/components/i18n-provider"
 import { ResendVerificationButton } from "@/components/email-verification-controls"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -27,6 +28,7 @@ type TwoFactorChallenge = {
 
 /** Renders the `/login` credentials sign-in form, handling unverified-email resends and TOTP/email 2FA challenges. */
 export function LoginForm({ mailEnabled }: { mailEnabled: boolean }) {
+    const { t } = useI18n()
     const searchParams = useSearchParams()
     const from = searchParams.get("from") || ROUTES.home
     const [isLoading, setIsLoading] = useState(false)
@@ -47,19 +49,19 @@ export function LoginForm({ mailEnabled }: { mailEnabled: boolean }) {
             })
 
             if (result?.error === "ACCOUNT_BANNED") {
-                toast.error("This account has been banned")
+                toast.error(t("login.error.banned"))
                 return
             }
 
             if (result?.error === "TOO_MANY_ATTEMPTS") {
-                toast.error("Too many failed sign-ins. Try again in 15 minutes.")
+                toast.error(t("login.error.tooMany"))
                 return
             }
 
             if (result?.error === "EMAIL_NOT_VERIFIED") {
                 const entered = data.email.trim().toLowerCase()
                 setUnverifiedEmail(entered.includes("@") ? entered : null)
-                toast.error("Verify your email before signing in")
+                toast.error(t("login.error.unverified"))
                 return
             }
 
@@ -73,19 +75,19 @@ export function LoginForm({ mailEnabled }: { mailEnabled: boolean }) {
                 })
                 setTwoFactorCode("")
                 if (available === "EMAIL") {
-                    toast.info("We sent a 6-digit sign-in code to your email")
+                    toast.info(t("login.codeSentInfo"))
                 }
                 return
             }
 
             if (result?.error) {
-                toast.error("Invalid credentials")
+                toast.error(t("login.error.invalid"))
                 return
             }
 
             window.location.assign(from)
         } catch {
-            toast.error("Something went wrong")
+            toast.error(t("common.somethingWrong"))
         } finally {
             setIsLoading(false)
         }
@@ -105,23 +107,23 @@ export function LoginForm({ mailEnabled }: { mailEnabled: boolean }) {
             })
 
             if (result?.error === "INVALID_TWO_FACTOR_CODE") {
-                toast.error("Invalid or expired 6-digit code")
+                toast.error(t("login.error.invalidCode"))
                 return
             }
 
             if (result?.error === "TOO_MANY_ATTEMPTS") {
-                toast.error("Too many failed sign-ins. Try again in 15 minutes.")
+                toast.error(t("login.error.tooMany"))
                 return
             }
 
             if (result?.error) {
-                toast.error("Could not complete sign in")
+                toast.error(t("login.error.incomplete"))
                 return
             }
 
             window.location.assign(from)
         } catch {
-            toast.error("Something went wrong")
+            toast.error(t("common.somethingWrong"))
         } finally {
             setIsLoading(false)
         }
@@ -137,9 +139,9 @@ export function LoginForm({ mailEnabled }: { mailEnabled: boolean }) {
                 return
             }
             setTwoFactor({ ...twoFactor, method: "EMAIL" })
-            toast.success("Sign-in code sent to your email")
+            toast.success(t("login.codeSent"))
         } catch {
-            toast.error("Could not send email code")
+            toast.error(t("login.error.sendCode"))
         } finally {
             setSendingEmailCode(false)
         }
@@ -149,16 +151,16 @@ export function LoginForm({ mailEnabled }: { mailEnabled: boolean }) {
         return (
             <div className="space-y-8">
                 <div>
-                    <h1 className="text-3xl font-bold tracking-tight">Enter your code</h1>
+                    <h1 className="text-3xl font-bold tracking-tight">{t("login.code.title")}</h1>
                     <p className="mt-2 text-muted-foreground">
                         {twoFactor.method === "EMAIL"
-                            ? "We sent a 6-digit code to your email."
-                            : "Open your authenticator app and enter the 6-digit code."}
+                            ? t("login.code.emailHint")
+                            : t("login.code.totpHint")}
                     </p>
                 </div>
 
                 <form method="post" onSubmit={(event) => void onSubmitTwoFactor(event)} className="space-y-4">
-                    <Label htmlFor="login-code" className="sr-only">6-digit code</Label>
+                    <Label htmlFor="login-code" className="sr-only">{t("login.code.label")}</Label>
                     <Input
                         id="login-code"
                         type="text"
@@ -172,7 +174,7 @@ export function LoginForm({ mailEnabled }: { mailEnabled: boolean }) {
                         autoFocus
                     />
                     <Button className="w-full" size="lg" type="submit" disabled={isLoading || twoFactorCode.trim().length < 6}>
-                        {isLoading ? "Verifying…" : "Verify & sign in"}
+                        {isLoading ? t("common.verifying") : t("login.code.submit")}
                     </Button>
                 </form>
 
@@ -186,7 +188,7 @@ export function LoginForm({ mailEnabled }: { mailEnabled: boolean }) {
                                 disabled={sendingEmailCode}
                                 onClick={() => void handleSendEmailCode()}
                             >
-                                {sendingEmailCode ? "Sending…" : "Use email code instead"}
+                                {sendingEmailCode ? t("common.sending") : t("login.code.useEmail")}
                             </Button>
                         ) : (
                             <Button
@@ -195,7 +197,7 @@ export function LoginForm({ mailEnabled }: { mailEnabled: boolean }) {
                                 className="h-auto p-0"
                                 onClick={() => setTwoFactor({ ...twoFactor, method: "TOTP" })}
                             >
-                                Use authenticator app instead
+                                {t("login.code.useTotp")}
                             </Button>
                         )
                     ) : twoFactor.method === "EMAIL" ? (
@@ -206,7 +208,7 @@ export function LoginForm({ mailEnabled }: { mailEnabled: boolean }) {
                             disabled={sendingEmailCode}
                             onClick={() => void handleSendEmailCode()}
                         >
-                            {sendingEmailCode ? "Sending…" : "Resend email code"}
+                            {sendingEmailCode ? t("common.sending") : t("login.code.resend")}
                         </Button>
                     ) : <span />}
 
@@ -219,7 +221,7 @@ export function LoginForm({ mailEnabled }: { mailEnabled: boolean }) {
                             setTwoFactorCode("")
                         }}
                     >
-                        Back
+                        {t("common.back")}
                     </Button>
                 </div>
             </div>
@@ -228,12 +230,12 @@ export function LoginForm({ mailEnabled }: { mailEnabled: boolean }) {
 
     return (
         <div>
-            <h1 className="text-3xl font-bold tracking-tight">Sign in</h1>
-            <p className="mt-2 text-muted-foreground">Use your email or username.</p>
+            <h1 className="text-3xl font-bold tracking-tight">{t("login.title")}</h1>
+            <p className="mt-2 text-muted-foreground">{t("login.subtitle")}</p>
 
             <form method="post" onSubmit={handleSubmit(onSubmit)} className="mt-8 space-y-5">
                 <div className="space-y-2">
-                    <Label htmlFor="login-identifier">Email or username</Label>
+                    <Label htmlFor="login-identifier">{t("login.identifier")}</Label>
                     <Input
                         id="login-identifier"
                         type="text"
@@ -245,10 +247,10 @@ export function LoginForm({ mailEnabled }: { mailEnabled: boolean }) {
                 </div>
                 <div className="space-y-2">
                     <div className="flex items-baseline justify-between gap-2">
-                        <Label htmlFor="login-password">Password</Label>
+                        <Label htmlFor="login-password">{t("login.password")}</Label>
                         {mailEnabled ? (
                             <Link href={ROUTES.forgotPassword} className="rounded-sm text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                                Forgot password?
+                                {t("login.forgot")}
                             </Link>
                         ) : null}
                     </div>
@@ -266,23 +268,23 @@ export function LoginForm({ mailEnabled }: { mailEnabled: boolean }) {
                     type="submit"
                     disabled={isLoading}
                 >
-                    {isLoading ? "Signing in…" : "Sign in"}
+                    {isLoading ? t("login.submitting") : t("login.submit")}
                 </Button>
             </form>
 
             {unverifiedEmail ? (
                 <div className="mt-6 space-y-3 rounded-lg border p-4">
                     <p className="text-sm text-muted-foreground">
-                        Verify your email before signing in. We can send the link again.
+                        {t("login.unverifiedHint")}
                     </p>
                     <ResendVerificationButton email={unverifiedEmail} />
                 </div>
             ) : null}
 
             <p className="mt-8 text-sm text-muted-foreground">
-                New to AevumFlow?{" "}
+                {t("login.newHere")}{" "}
                 <Link href={ROUTES.register} className="font-medium text-primary underline-offset-4 hover:underline">
-                    Create an account
+                    {t("login.createAccount")}
                 </Link>
             </p>
         </div>

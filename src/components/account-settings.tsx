@@ -26,6 +26,7 @@ import { SettingsSection } from "@/components/settings-section"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { Label } from "@/components/ui/label"
+import { useI18n } from "@/components/i18n-provider"
 import { LoaderPinwheel } from "lucide-react"
 import { useSession } from "next-auth/react"
 import { useState } from "react"
@@ -43,9 +44,10 @@ function CodeField({
     value: string
     onChange: (value: string) => void
 }) {
+    const { t } = useI18n()
     return (
         <div className="space-y-2">
-            <Label htmlFor={id}>Code</Label>
+            <Label htmlFor={id}>{t("settings.code")}</Label>
             <Input
                 id={id}
                 inputMode="numeric"
@@ -53,7 +55,7 @@ function CodeField({
                 maxLength={6}
                 value={value}
                 onChange={(event) => onChange(event.target.value.replace(/\D/g, "").slice(0, 6))}
-                placeholder="6-digit code"
+                placeholder={t("settings.codePlaceholder")}
             />
         </div>
     )
@@ -61,6 +63,7 @@ function CodeField({
 
 /** Renders the `/settings` account management page for profile details, username, email, password, 2FA, privacy, and active sessions. */
 export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
+    const { locale, t } = useI18n()
     const { update } = useSession()
     const [settings, setSettings] = useState(initial)
     const [firstName, setFirstName] = useState(initial.firstName)
@@ -93,7 +96,7 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
             await update()
             toast.success(success)
         } catch {
-            toast.error("Could not update the account")
+            toast.error(t("settings.updateFailed"))
         } finally {
             setBusy(null)
         }
@@ -105,11 +108,11 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
     return (
         <div>
             <header className="pb-8">
-                <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Settings</h1>
-                <p className="mt-2 text-muted-foreground">Your profile, sign-in details, and account security.</p>
+                <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{t("settings.title")}</h1>
+                <p className="mt-2 text-muted-foreground">{t("settings.subtitle")}</p>
             </header>
 
-            <SettingsSection title="Profile" description="Your photo and name appear on your videos and profile page.">
+            <SettingsSection title={t("settings.profile.title")} description={t("settings.profile.description")}>
                 <div className="space-y-5">
                     <AvatarUploader
                         name={settings.name}
@@ -119,20 +122,20 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                     />
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                         <div className="space-y-2">
-                            <Label htmlFor="account-first-name">First name</Label>
+                            <Label htmlFor="account-first-name">{t("settings.profile.firstName")}</Label>
                             <Input id="account-first-name" value={firstName} onChange={(event) => setFirstName(event.target.value)} maxLength={40} />
                         </div>
                         <div className="space-y-2">
-                            <Label htmlFor="account-middle-name">Middle name <span className="font-normal text-muted-foreground">(optional)</span></Label>
+                            <Label htmlFor="account-middle-name">{t("settings.profile.middleName")} <span className="font-normal text-muted-foreground">{t("settings.profile.optional")}</span></Label>
                             <Input id="account-middle-name" value={middleName} onChange={(event) => setMiddleName(event.target.value)} maxLength={40} />
                         </div>
                         <div className="space-y-2">
-                            <Label htmlFor="account-last-name">Last name</Label>
+                            <Label htmlFor="account-last-name">{t("settings.profile.lastName")}</Label>
                             <Input id="account-last-name" value={lastName} onChange={(event) => setLastName(event.target.value)} maxLength={40} />
                         </div>
                     </div>
                     <div className="space-y-2 sm:max-w-[calc((100%-2rem)/3)]">
-                        <Label htmlFor="account-dob">Date of birth</Label>
+                        <Label htmlFor="account-dob">{t("settings.profile.dateOfBirth")}</Label>
                         <Input
                             id="account-dob"
                             type="date"
@@ -151,22 +154,22 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                                 toast.error(zodError(parsed.error))
                                 return
                             }
-                            apply("profile", () => saveAccountProfileDetails(parsed.data), "Profile updated")
+                            apply("profile", () => saveAccountProfileDetails(parsed.data), t("settings.profile.saved"))
                         }}
                     >
                         {busy === "profile" ? <LoaderPinwheel className="h-4 w-4 animate-spin" /> : null}
-                        Save profile
+                        {t("settings.profile.save")}
                     </Button>
                 </div>
             </SettingsSection>
 
             <SettingsSection
-                title="Username"
-                description="Your profile link and sign-in name. You can change it once a day, and nobody else can take your old one for 7 days."
+                title={t("settings.username.title")}
+                description={t("settings.username.description")}
             >
                 <div className="space-y-4">
                     <div className="space-y-2">
-                        <Label htmlFor="account-username">Username</Label>
+                        <Label htmlFor="account-username">{t("settings.username.label")}</Label>
                         <div className="flex items-center rounded-md border bg-transparent shadow-xs focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 has-[:disabled]:opacity-50">
                             <span aria-hidden className="pl-3 text-sm text-muted-foreground">@</span>
                             <Input
@@ -180,7 +183,7 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                         </div>
                         {settings.usernameNextChangeAt ? (
                             <p className="text-xs text-muted-foreground">
-                                You can change your username again after {new Date(settings.usernameNextChangeAt).toLocaleString()}.
+                                {t("settings.username.nextChange", { date: new Date(settings.usernameNextChangeAt).toLocaleString(locale) })}
                             </p>
                         ) : null}
                     </div>
@@ -193,22 +196,22 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                                 toast.error(zodError(parsed.error))
                                 return
                             }
-                            apply("username", () => saveAccountUsername(parsed.data), "Username updated")
+                            apply("username", () => saveAccountUsername(parsed.data), t("settings.username.saved"))
                         }}
                     >
                         {busy === "username" ? <LoaderPinwheel className="h-4 w-4 animate-spin" /> : null}
-                        Save username
+                        {t("settings.username.save")}
                     </Button>
                 </div>
             </SettingsSection>
 
             <SettingsSection
-                title="Email"
+                title={t("settings.email.title")}
                 description={
                     <>
-                        {settings.email ? <>Currently <span className="font-medium text-foreground">{settings.email}</span>.</> : "No email address yet."}
-                        {emailCodes && settings.email ? " To change it, confirm a code sent to this address, then a second code sent to the new one." : ""}
-                        {emailCodes && !settings.email ? " A code is sent to the new address before it is saved." : ""}
+                        {settings.email ? <>{t("settings.email.current")} <span className="font-medium text-foreground">{settings.email}</span>.</> : t("settings.email.none")}
+                        {emailCodes && settings.email ? ` ${t("settings.email.twoCodes")}` : ""}
+                        {emailCodes && !settings.email ? ` ${t("settings.email.newCode")}` : ""}
                     </>
                 }
             >
@@ -218,10 +221,10 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                             type="button"
                             variant="outline"
                             disabled={busy !== null}
-                            onClick={() => apply("email-send", () => requestCurrentEmailCode(), "Code sent to your current email")}
+                            onClick={() => apply("email-send", () => requestCurrentEmailCode(), t("settings.email.codeSentCurrent"))}
                         >
                             {busy === "email-send" ? <LoaderPinwheel className="h-4 w-4 animate-spin" /> : null}
-                            Send code
+                            {t("settings.sendCode")}
                         </Button>
                     ) : null}
 
@@ -236,16 +239,16 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                                         const result = await confirmCurrentEmailCode(emailCode)
                                         if (!("error" in result)) setEmailCode("")
                                         return result
-                                    }, "Current email confirmed")}
+                                    }, t("settings.email.currentConfirmed"))}
                                 >
                                     {busy === "email-verify" ? <LoaderPinwheel className="h-4 w-4 animate-spin" /> : null}
-                                    Verify code
+                                    {t("settings.verifyCode")}
                                 </Button>
-                                <Button type="button" variant="outline" disabled={busy !== null} onClick={() => apply("email-send", () => requestCurrentEmailCode(), "Code sent")}>
-                                    Send again
+                                <Button type="button" variant="outline" disabled={busy !== null} onClick={() => apply("email-send", () => requestCurrentEmailCode(), t("settings.codeSent"))}>
+                                    {t("settings.sendAgain")}
                                 </Button>
-                                <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => apply("email-cancel", () => abandonEmailChange(), "Email change cancelled")}>
-                                    Cancel
+                                <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => apply("email-cancel", () => abandonEmailChange(), t("settings.email.cancelled"))}>
+                                    {t("common.cancel")}
                                 </Button>
                             </div>
                         </>
@@ -254,7 +257,7 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                     {emailCodes && settings.emailStep === "enter-new" ? (
                         <>
                             <div className="space-y-2">
-                                <Label htmlFor="new-email">New email</Label>
+                                <Label htmlFor="new-email">{t("settings.email.newLabel")}</Label>
                                 <Input id="new-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} />
                             </div>
                             <div className="flex flex-wrap gap-2">
@@ -267,15 +270,15 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                                             toast.error(zodError(parsed.error))
                                             return
                                         }
-                                        apply("email-new", () => requestNewEmailCode(parsed.data), "Code sent to the new email")
+                                        apply("email-new", () => requestNewEmailCode(parsed.data), t("settings.email.codeSentNew"))
                                     }}
                                 >
                                     {busy === "email-new" ? <LoaderPinwheel className="h-4 w-4 animate-spin" /> : null}
-                                    Send code
+                                    {t("settings.sendCode")}
                                 </Button>
                                 {settings.email ? (
-                                    <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => apply("email-cancel", () => abandonEmailChange(), "Email change cancelled")}>
-                                        Cancel
+                                    <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => apply("email-cancel", () => abandonEmailChange(), t("settings.email.cancelled"))}>
+                                        {t("common.cancel")}
                                     </Button>
                                 ) : null}
                             </div>
@@ -285,7 +288,7 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                     {emailCodes && settings.emailStep === "verify-new" ? (
                         <>
                             <p className="text-sm text-muted-foreground">
-                                Code sent to {settings.pendingEmail}.
+                                {t("settings.email.codeSentTo", { email: settings.pendingEmail ?? "" })}
                             </p>
                             <CodeField id="new-email-code" value={emailCode} onChange={setEmailCode} />
                             <div className="flex flex-wrap gap-2">
@@ -299,16 +302,16 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                                             setEmail("")
                                         }
                                         return result
-                                    }, "Email updated")}
+                                    }, t("settings.email.saved"))}
                                 >
                                     {busy === "email-confirm" ? <LoaderPinwheel className="h-4 w-4 animate-spin" /> : null}
-                                    Confirm email
+                                    {t("settings.email.confirm")}
                                 </Button>
-                                <Button type="button" variant="outline" disabled={busy !== null} onClick={() => apply("email-new", () => requestNewEmailCode(settings.pendingEmail ?? ""), "Code sent")}>
-                                    Send again
+                                <Button type="button" variant="outline" disabled={busy !== null} onClick={() => apply("email-new", () => requestNewEmailCode(settings.pendingEmail ?? ""), t("settings.codeSent"))}>
+                                    {t("settings.sendAgain")}
                                 </Button>
-                                <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => apply("email-different", () => changeNewEmailAddress(), "Enter a different email")}>
-                                    Use a different email
+                                <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => apply("email-different", () => changeNewEmailAddress(), t("settings.email.enterDifferent"))}>
+                                    {t("settings.email.useDifferent")}
                                 </Button>
                             </div>
                         </>
@@ -317,12 +320,12 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                     {!emailCodes ? (
                         <>
                             <div className="space-y-2">
-                                <Label htmlFor="direct-email">New email</Label>
+                                <Label htmlFor="direct-email">{t("settings.email.newLabel")}</Label>
                                 <Input id="direct-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} />
                             </div>
                             {settings.hasPassword ? (
                                 <div className="space-y-2">
-                                    <Label htmlFor="email-password">Current password</Label>
+                                    <Label htmlFor="email-password">{t("settings.currentPassword")}</Label>
                                     <Input id="email-password" type="password" autoComplete="current-password" value={emailPassword} onChange={(event) => setEmailPassword(event.target.value)} />
                                 </div>
                             ) : null}
@@ -342,11 +345,11 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                                             setEmailPassword("")
                                         }
                                         return result
-                                    }, "Email updated")
+                                    }, t("settings.email.saved"))
                                 }}
                             >
                                 {busy === "email-save" ? <LoaderPinwheel className="h-4 w-4 animate-spin" /> : null}
-                                Save email
+                                {t("settings.email.save")}
                             </Button>
                         </>
                     ) : null}
@@ -354,10 +357,10 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
             </SettingsSection>
 
             <SettingsSection
-                title="Password"
+                title={t("settings.password.title")}
                 description={passwordCodes
-                    ? "Confirm a code sent to your email, then choose a new password."
-                    : "Choose a new password for this account."}
+                    ? t("settings.password.withCode")
+                    : t("settings.password.direct")}
             >
                 <div className="space-y-4">
                     {passwordCodes && settings.passwordStep === "idle" ? (
@@ -365,10 +368,10 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                             type="button"
                             variant="outline"
                             disabled={busy !== null}
-                            onClick={() => apply("password-send", () => requestPasswordCode(), "Code sent to your email")}
+                            onClick={() => apply("password-send", () => requestPasswordCode(), t("settings.password.codeSent"))}
                         >
                             {busy === "password-send" ? <LoaderPinwheel className="h-4 w-4 animate-spin" /> : null}
-                            Send code
+                            {t("settings.sendCode")}
                         </Button>
                     ) : null}
 
@@ -383,16 +386,16 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                                         const result = await confirmPasswordCode(passwordCode)
                                         if (!("error" in result)) setPasswordCode("")
                                         return result
-                                    }, "Code confirmed")}
+                                    }, t("settings.password.codeConfirmed"))}
                                 >
                                     {busy === "password-verify" ? <LoaderPinwheel className="h-4 w-4 animate-spin" /> : null}
-                                    Verify code
+                                    {t("settings.verifyCode")}
                                 </Button>
-                                <Button type="button" variant="outline" disabled={busy !== null} onClick={() => apply("password-send", () => requestPasswordCode(), "Code sent")}>
-                                    Send again
+                                <Button type="button" variant="outline" disabled={busy !== null} onClick={() => apply("password-send", () => requestPasswordCode(), t("settings.codeSent"))}>
+                                    {t("settings.sendAgain")}
                                 </Button>
-                                <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => apply("password-cancel", () => abandonPasswordReset(), "Password reset cancelled")}>
-                                    Cancel
+                                <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => apply("password-cancel", () => abandonPasswordReset(), t("settings.password.cancelled"))}>
+                                    {t("common.cancel")}
                                 </Button>
                             </div>
                         </>
@@ -401,11 +404,11 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                     {passwordCodes && settings.passwordStep === "choose-password" ? (
                         <>
                             <div className="space-y-2">
-                                <Label htmlFor="new-password">New password</Label>
+                                <Label htmlFor="new-password">{t("settings.password.new")}</Label>
                                 <Input id="new-password" type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} />
                             </div>
                             <div className="space-y-2">
-                                <Label htmlFor="confirm-password">Confirm password</Label>
+                                <Label htmlFor="confirm-password">{t("settings.password.confirm")}</Label>
                                 <Input id="confirm-password" type="password" autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} />
                             </div>
                             <div className="flex flex-wrap gap-2">
@@ -425,14 +428,14 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                                                 setConfirmation("")
                                             }
                                             return result
-                                        }, "Password updated")
+                                        }, t("settings.password.saved"))
                                     }}
                                 >
                                     {busy === "password-save" ? <LoaderPinwheel className="h-4 w-4 animate-spin" /> : null}
-                                    Save password
+                                    {t("settings.password.save")}
                                 </Button>
-                                <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => apply("password-cancel", () => abandonPasswordReset(), "Password reset cancelled")}>
-                                    Cancel
+                                <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => apply("password-cancel", () => abandonPasswordReset(), t("settings.password.cancelled"))}>
+                                    {t("common.cancel")}
                                 </Button>
                             </div>
                         </>
@@ -442,16 +445,16 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                         <>
                             {settings.hasPassword ? (
                                 <div className="space-y-2">
-                                    <Label htmlFor="current-password">Current password</Label>
+                                    <Label htmlFor="current-password">{t("settings.currentPassword")}</Label>
                                     <Input id="current-password" type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} />
                                 </div>
                             ) : null}
                             <div className="space-y-2">
-                                <Label htmlFor="direct-password">New password</Label>
+                                <Label htmlFor="direct-password">{t("settings.password.new")}</Label>
                                 <Input id="direct-password" type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} />
                             </div>
                             <div className="space-y-2">
-                                <Label htmlFor="direct-confirm">Confirm password</Label>
+                                <Label htmlFor="direct-confirm">{t("settings.password.confirm")}</Label>
                                 <Input id="direct-confirm" type="password" autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} />
                             </div>
                             <Button
@@ -471,11 +474,11 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                                             setConfirmation("")
                                         }
                                         return result
-                                    }, "Password updated")
+                                    }, t("settings.password.saved"))
                                 }}
                             >
                                 {busy === "password-save" ? <LoaderPinwheel className="h-4 w-4 animate-spin" /> : null}
-                                Save password
+                                {t("settings.password.save")}
                             </Button>
                         </>
                     ) : null}
@@ -491,14 +494,14 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
             />
 
             <SettingsSection
-                title="Privacy"
-                description="Control what other people see on your profile page."
+                title={t("settings.privacy")}
+                description={t("settings.privacy.description")}
             >
                 <div className="flex items-start justify-between gap-6">
                     <div className="space-y-1">
-                        <Label htmlFor="private-account">Private account</Label>
+                        <Label htmlFor="private-account">{t("settings.privateAccount")}</Label>
                         <p className="text-sm text-muted-foreground">
-                            Hide your profile videos and stats from other visitors on /u/{settings.username}. Videos you mark Public can still be watched directly.
+                            {t("settings.privateAccount.hint", { username: settings.username })}
                         </p>
                     </div>
                     <Switch
@@ -509,7 +512,7 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                             apply(
                                 "privacy",
                                 () => saveAccountPrivacy(checked),
-                                checked ? "Account set to private" : "Account set to public",
+                                checked ? t("settings.privateAccount.on") : t("settings.privateAccount.off"),
                             )
                         }}
                     />

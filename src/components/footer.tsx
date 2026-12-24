@@ -1,36 +1,39 @@
 import Link from "next/link";
 import { ROUTES } from "@/lib/routes";
+import { getServerTranslations } from "@/lib/i18n/server";
+import type { TranslationKey } from "@/lib/i18n/messages";
 import { version } from "../../package.json";
 
 const REPO_URL = "https://github.com/Altafxx/aevumflow";
 
-const groups: { title: string; links: { label: string; href: string; external?: boolean }[] }[] = [
+const groups: { title: TranslationKey; links: { label: TranslationKey; href: string; external?: boolean }[] }[] = [
     {
-        title: "Product",
+        title: "footer.product",
         links: [
-            { label: "Explore", href: ROUTES.explore },
-            { label: "Docs", href: ROUTES.docs },
+            { label: "nav.explore", href: ROUTES.explore },
+            { label: "nav.docs", href: ROUTES.docs },
         ],
     },
     {
-        title: "Guides",
+        title: "footer.guides",
         links: [
-            { label: "User guide", href: `${ROUTES.docs}/user` },
-            { label: "Admin guide", href: `${ROUTES.docs}/admin` },
-            { label: "Developer guide", href: `${ROUTES.docs}/developer` },
+            { label: "footer.userGuide", href: `${ROUTES.docs}/user` },
+            { label: "footer.adminGuide", href: `${ROUTES.docs}/admin` },
+            { label: "footer.developerGuide", href: `${ROUTES.docs}/developer` },
         ],
     },
     {
-        title: "Project",
+        title: "footer.project",
         links: [
-            { label: "Source code", href: REPO_URL, external: true },
-            { label: "Report an issue", href: `${REPO_URL}/issues`, external: true },
+            { label: "footer.sourceCode", href: REPO_URL, external: true },
+            { label: "footer.reportIssue", href: `${REPO_URL}/issues`, external: true },
         ],
     },
 ];
 
 /** Renders the site footer with product, documentation, and repository links plus the current app version. */
-export default function Footer() {
+export default async function Footer() {
+    const { t } = await getServerTranslations();
     return (
         <footer className="border-t bg-background/80 backdrop-blur-xl">
             <div className="container mx-auto px-4 sm:px-6 lg:px-8">
@@ -44,13 +47,13 @@ export default function Footer() {
                             AevumFlow
                         </Link>
                         <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                            Upload, encode, and share videos from your own server.
+                            {t("footer.tagline")}
                         </p>
                     </div>
 
                     {groups.map((group) => (
-                        <nav key={group.title} aria-label={group.title}>
-                            <h2 className="text-sm font-medium text-muted-foreground">{group.title}</h2>
+                        <nav key={group.title} aria-label={t(group.title)}>
+                            <h2 className="text-sm font-medium text-muted-foreground">{t(group.title)}</h2>
                             <ul className="mt-3 space-y-2">
                                 {group.links.map((link) => (
                                     <li key={link.href}>
@@ -59,8 +62,8 @@ export default function Footer() {
                                             {...(link.external ? { target: "_blank", rel: "noreferrer" } : {})}
                                             className="rounded-sm text-sm text-foreground/80 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                         >
-                                            {link.label}
-                                            {link.external ? <span className="sr-only"> (opens in a new tab)</span> : null}
+                                            {t(link.label)}
+                                            {link.external ? <span className="sr-only"> {t("footer.newTab")}</span> : null}
                                         </Link>
                                     </li>
                                 ))}
@@ -71,7 +74,7 @@ export default function Footer() {
 
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t py-5 text-xs text-muted-foreground">
                     <p>© {new Date().getFullYear()} AevumFlow</p>
-                    <p>Version {version}</p>
+                    <p>{t("footer.version", { version })}</p>
                 </div>
             </div>
         </footer>

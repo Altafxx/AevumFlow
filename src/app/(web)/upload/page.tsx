@@ -19,6 +19,7 @@ import { createFolder, fetchFolders } from "@/app/action/folder";
 import { useRouter } from 'next/navigation'
 import Link from "next/link";
 import { Label } from "@/components/ui/label";
+import { useI18n } from "@/components/i18n-provider";
 import { AllowedUserIdsField, VisibilityChoice } from "@/components/visibility-choice";
 import { TagsField } from "@/components/tags-field";
 import { DEFAULT_VIDEO_VISIBILITY, VideoVisibility } from "@/lib/video-visibility";
@@ -51,6 +52,7 @@ function titleFromFileName(name: string) {
 
 /** Video upload page for users with upload permission in the current workspace, supporting folder creation and audience selection. */
 export default function Upload() {
+    const { t } = useI18n();
     const [folders, setFolders] = useState<Folder[]>([]);
     const [isUploading, setIsUploading] = useState<boolean>(false);
     const [isDialogOpen, setIsDialogOpen] = useState<boolean>(false);
@@ -154,7 +156,7 @@ export default function Upload() {
             setNewFolderName("");
             setNewFolderVisibility(DEFAULT_FOLDER_VISIBILITY);
         } catch {
-            toast.error("Could not create the folder");
+            toast.error(t("upload.folderDialog.failed"));
         } finally {
             setIsCreatingFolder(false);
         }
@@ -186,9 +188,9 @@ export default function Upload() {
                     return router.refresh()
                 }),
                 {
-                    loading: 'Uploading…',
-                    success: 'Uploaded. Encoding starts now.',
-                    error: (err) => `Upload failed: ${err.message}`
+                    loading: t("upload.uploading"),
+                    success: t("upload.done"),
+                    error: (err) => t("upload.failed", { message: err.message })
                 }
             ).unwrap()
 
@@ -204,7 +206,7 @@ export default function Upload() {
     if (!access) {
         return (
             <main className="flex min-h-[60vh] items-center justify-center py-24">
-                <LoaderPinwheel className="animate-spin text-muted-foreground" aria-label="Loading" />
+                <LoaderPinwheel className="animate-spin text-muted-foreground" aria-label={t("upload.loading")} />
             </main>
         )
     }
@@ -213,14 +215,14 @@ export default function Upload() {
         return (
             <main className="relative isolate mx-auto w-full max-w-xl pb-24 pt-16 sm:pt-24">
                 <div aria-hidden className="fixed inset-0 -z-10 bg-background" />
-                <h1 className="text-3xl font-bold tracking-tight">You can&apos;t upload here</h1>
+                <h1 className="text-3xl font-bold tracking-tight">{t("upload.blocked.title")}</h1>
                 <p className="mt-3 text-muted-foreground">
                     {access.workspaceName
-                        ? `You can watch videos in ${access.workspaceName}, but your role doesn't allow uploads. Ask a workspace Owner or Admin to change your role, or switch to your own workspace.`
-                        : "Your account can watch videos but not upload them."}
+                        ? t("upload.blocked.workspace", { workspace: access.workspaceName })
+                        : t("upload.blocked.generic")}
                 </p>
                 <Button asChild variant="outline" className="mt-6">
-                    <Link href={ROUTES.home}>Back to home</Link>
+                    <Link href={ROUTES.home}>{t("upload.blocked.back")}</Link>
                 </Button>
             </main>
         )
@@ -230,10 +232,10 @@ export default function Upload() {
         <main className="relative isolate mx-auto w-full max-w-6xl pb-24 pt-10 sm:pt-14">
             <div aria-hidden className="fixed inset-0 -z-10 bg-background" />
             <header>
-                <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Upload video</h1>
+                <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{t("upload.title")}</h1>
                 <p className="mt-2 text-muted-foreground">
-                    {access.workspaceName ? <>To <span className="font-medium text-foreground">{access.workspaceName}</span>. </> : null}
-                    MP4, MOV, or WebM up to {maxUploadSizeMb} MB. Encoding starts as soon as the upload finishes.
+                    {access.workspaceName ? <>{t("upload.to")} <span className="font-medium text-foreground">{access.workspaceName}</span>. </> : null}
+                    {t("upload.limits", { size: maxUploadSizeMb })}
                 </p>
             </header>
 
@@ -284,16 +286,16 @@ export default function Upload() {
                                     </span>
                                     <span>
                                         <span className="block text-lg font-semibold">
-                                            {isDragging ? "Drop to add this video" : "Drop a video here"}
+                                            {isDragging ? t("upload.drop.dragging") : t("upload.drop.idle")}
                                         </span>
-                                        <span className="mt-1 block text-sm text-white/70">or click to choose a file</span>
+                                        <span className="mt-1 block text-sm text-white/70">{t("upload.drop.choose")}</span>
                                     </span>
                                 </button>
                             )}
 
                             {isUploading ? (
                                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1B1F3A] to-transparent px-5 pb-5 pt-16">
-                                    <p className="text-sm font-medium">Uploading…</p>
+                                    <p className="text-sm font-medium">{t("upload.uploading")}</p>
                                     <div className="relative mt-3 h-1.5 overflow-hidden rounded-full bg-white/20">
                                         <div className="encoding-sweep absolute inset-y-0 left-0 rounded-full bg-[#F5A524]" />
                                     </div>
@@ -310,11 +312,11 @@ export default function Upload() {
                                 <div className="flex gap-2">
                                     <Button type="button" variant="outline" size="sm" disabled={isUploading} onClick={() => openFilePicker()}>
                                         <RefreshCw className="h-4 w-4" />
-                                        Replace
+                                        {t("upload.replace")}
                                     </Button>
                                     <Button type="button" variant="ghost" size="sm" disabled={isUploading} onClick={clearSelectedFile}>
                                         <Trash2 className="h-4 w-4" />
-                                        Remove
+                                        {t("common.remove")}
                                     </Button>
                                 </div>
                             </div>
@@ -328,9 +330,9 @@ export default function Upload() {
                             name="title"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Title</FormLabel>
+                                    <FormLabel>{t("upload.titleLabel")}</FormLabel>
                                     <FormControl>
-                                        <Input placeholder="What's this video called?" maxLength={50} disabled={isUploading} {...field} />
+                                        <Input placeholder={t("upload.titlePlaceholder")} maxLength={50} disabled={isUploading} {...field} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -342,10 +344,10 @@ export default function Upload() {
                             name="description"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Description</FormLabel>
+                                    <FormLabel>{t("upload.descriptionLabel")}</FormLabel>
                                     <FormControl>
                                         <Textarea
-                                            placeholder="Optional. Shown under the video."
+                                            placeholder={t("upload.descriptionPlaceholder")}
                                             className="min-h-24 resize-y"
                                             disabled={isUploading}
                                             {...field}
@@ -379,7 +381,7 @@ export default function Upload() {
                             render={({ field }) => (
                                 <FormItem>
                                     <div className="flex items-center justify-between gap-2">
-                                        <FormLabel>Folder</FormLabel>
+                                        <FormLabel>{t("upload.folderLabel")}</FormLabel>
                                         {access.canCreateFolder ? (
                                             <Button
                                                 type="button"
@@ -390,7 +392,7 @@ export default function Upload() {
                                                 onClick={() => setIsDialogOpen(true)}
                                             >
                                                 <Plus className="h-3.5 w-3.5" />
-                                                New folder
+                                                {t("upload.newFolder")}
                                             </Button>
                                         ) : null}
                                     </div>
@@ -405,7 +407,7 @@ export default function Upload() {
                                             </SelectTrigger>
                                         </FormControl>
                                         <SelectContent>
-                                            <SelectItem value={NO_FOLDER}>No folder</SelectItem>
+                                            <SelectItem value={NO_FOLDER}>{t("upload.noFolder")}</SelectItem>
                                             {folders.map((folder) => (
                                                 <SelectItem key={folder.id} value={folder.id.toString()}>
                                                     {folder.name}
@@ -419,7 +421,7 @@ export default function Upload() {
                         />
 
                         <fieldset className="space-y-3" disabled={isUploading}>
-                            <legend className="mb-2 text-sm font-medium">Who can watch</legend>
+                            <legend className="mb-2 text-sm font-medium">{t("visibility.whoCanWatch")}</legend>
                             <VisibilityChoice
                                 name="upload-visibility"
                                 value={visibility}
@@ -436,12 +438,12 @@ export default function Upload() {
                             {isUploading ? (
                                 <>
                                     <LoaderPinwheel className="h-4 w-4 animate-spin" />
-                                    Uploading…
+                                    {t("upload.uploading")}
                                 </>
                             ) : (
                                 <>
                                     <UploadIcon className="h-4 w-4" />
-                                    Upload
+                                    {t("upload.submit")}
                                 </>
                             )}
                         </Button>
@@ -461,9 +463,9 @@ export default function Upload() {
             >
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>New folder</DialogTitle>
+                        <DialogTitle>{t("upload.newFolder")}</DialogTitle>
                         <DialogDescription>
-                            The video goes into it once it&apos;s created.
+                            {t("upload.folderDialog.description")}
                         </DialogDescription>
                     </DialogHeader>
                     <form
@@ -474,17 +476,17 @@ export default function Upload() {
                         }}
                     >
                         <div className="space-y-2">
-                            <Label htmlFor="upload-new-folder-name">Name</Label>
+                            <Label htmlFor="upload-new-folder-name">{t("upload.folderDialog.name")}</Label>
                             <Input
                                 id="upload-new-folder-name"
-                                placeholder="e.g. Product demos"
+                                placeholder={t("upload.folderDialog.namePlaceholder")}
                                 value={newFolderName}
                                 onChange={(event) => setNewFolderName(event.target.value)}
                                 autoFocus
                             />
                         </div>
                         <div className="space-y-2">
-                            <Label htmlFor="upload-folder-privacy">Who can open it</Label>
+                            <Label htmlFor="upload-folder-privacy">{t("upload.folderDialog.privacy")}</Label>
                             <Select
                                 value={newFolderVisibility}
                                 onValueChange={(value) => setNewFolderVisibility(value as FolderVisibility)}
@@ -495,21 +497,21 @@ export default function Upload() {
                                 <SelectContent>
                                     {FOLDER_VISIBILITY_OPTIONS.map((option) => (
                                         <SelectItem key={option.value} value={option.value}>
-                                            {option.label}
+                                            {t(`folderVisibility.${option.value}.label`)}
                                         </SelectItem>
                                     ))}
                                 </SelectContent>
                             </Select>
                             <p className="text-xs text-muted-foreground">
-                                {FOLDER_VISIBILITY_OPTIONS.find((option) => option.value === newFolderVisibility)?.description}
+                                {t(`folderVisibility.${newFolderVisibility}.description`)}
                             </p>
                         </div>
                         <DialogFooter>
                             <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)} disabled={isCreatingFolder}>
-                                Cancel
+                                {t("common.cancel")}
                             </Button>
                             <Button type="submit" disabled={isCreatingFolder || !newFolderName.trim()}>
-                                {isCreatingFolder ? "Creating…" : "Create folder"}
+                                {isCreatingFolder ? t("upload.folderDialog.creating") : t("upload.folderDialog.create")}
                             </Button>
                         </DialogFooter>
                     </form>

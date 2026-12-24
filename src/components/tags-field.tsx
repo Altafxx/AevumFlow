@@ -1,5 +1,6 @@
 "use client"
 
+import { useI18n } from "@/components/i18n-provider"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
@@ -32,6 +33,7 @@ export function TagsField({
     description?: string | null
     disabled?: boolean
 }) {
+    const { t } = useI18n()
     const kept = collectVideoTags(value, description)
     const fromField = new Set(parseTagsInput(value))
     const total = collectVideoTags(value, description, Number.POSITIVE_INFINITY).length
@@ -42,9 +44,9 @@ export function TagsField({
     return (
         <div className="space-y-2">
             <div className="flex items-baseline justify-between gap-3">
-                <Label htmlFor={id}>Tags</Label>
+                <Label htmlFor={id}>{t("tags.label")}</Label>
                 <span className={cn("text-xs tabular-nums", total > MAX_VIDEO_TAGS ? "text-destructive" : "text-muted-foreground")}>
-                    {kept.length} of {MAX_VIDEO_TAGS}
+                    {t("tags.count", { kept: kept.length, max: MAX_VIDEO_TAGS })}
                 </span>
             </div>
             <Input
@@ -60,7 +62,7 @@ export function TagsField({
             <div id={previewId} className="space-y-1 text-xs text-muted-foreground" aria-live="polite">
                 {kept.length > 0 ? (
                     <p className="flex flex-wrap gap-x-2.5 gap-y-1">
-                        <span>Saves as</span>
+                        <span>{t("tags.savesAs")}</span>
                         {kept.map((tag) => (
                             <TagText
                                 key={tag}
@@ -70,16 +72,16 @@ export function TagsField({
                         ))}
                     </p>
                 ) : (
-                    <p>Separate tags with spaces or commas. Tags are saved in lowercase.</p>
+                    <p>{t("tags.hint")}</p>
                 )}
-                {fromDescription ? <p>Tags in italics come from #hashtags in the description.</p> : null}
+                {fromDescription ? <p>{t("tags.fromDescription")}</p> : null}
                 {skipped.length > 0 ? (
                     <p className="text-destructive">
-                        Skipped {skipped.map((token) => `“${token}”`).join(", ")}. Tags can use letters, numbers, hyphens, and underscores, up to 30 characters.
+                        {t("tags.skipped", { tokens: skipped.map((token) => `“${token}”`).join(", ") })}
                     </p>
                 ) : null}
                 {total > MAX_VIDEO_TAGS ? (
-                    <p className="text-destructive">Only the first {MAX_VIDEO_TAGS} tags are saved.</p>
+                    <p className="text-destructive">{t("tags.cap", { max: MAX_VIDEO_TAGS })}</p>
                 ) : null}
             </div>
         </div>

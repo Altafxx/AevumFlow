@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { useI18n } from "@/components/i18n-provider"
 import { Switch } from "@/components/ui/switch"
 import { SettingsSection } from "@/components/settings-section"
 import { Mail, Smartphone } from "lucide-react"
@@ -31,6 +32,7 @@ export function TwoFactorSettings({
     hasPassword: boolean
     smtpAvailable: boolean
 }) {
+    const { t } = useI18n()
     const [totpEnabled, setTotpEnabled] = useState(initialTotpEnabled)
     const [email2faEnabled, setEmail2faEnabled] = useState(initialEmailTwoFactorEnabled)
     const [busy, setBusy] = useState<string | null>(null)
@@ -52,7 +54,7 @@ export function TwoFactorSettings({
             setSetup({ secret: result.secret, qrDataUrl: result.qrDataUrl })
             setTotpCode("")
         } catch {
-            toast.error("Could not start authenticator setup")
+            toast.error(t("settings.twoFactor.startFailed"))
         } finally {
             setBusy(null)
         }
@@ -69,9 +71,9 @@ export function TwoFactorSettings({
             setTotpEnabled(true)
             setSetup(null)
             setTotpCode("")
-            toast.success("Authenticator app 2FA enabled")
+            toast.success(t("settings.twoFactor.appEnabled"))
         } catch {
-            toast.error("Could not verify authenticator code")
+            toast.error(t("settings.twoFactor.verifyFailed"))
         } finally {
             setBusy(null)
         }
@@ -86,9 +88,9 @@ export function TwoFactorSettings({
                 return
             }
             setEmail2faEnabled(true)
-            toast.success("Email 2FA enabled")
+            toast.success(t("settings.twoFactor.emailEnabled"))
         } catch {
-            toast.error("Could not enable email 2FA")
+            toast.error(t("settings.twoFactor.emailEnableFailed"))
         } finally {
             setBusy(null)
         }
@@ -107,15 +109,15 @@ export function TwoFactorSettings({
             }
             if (disabling === "totp") {
                 setTotpEnabled(false)
-                toast.success("Authenticator app 2FA disabled")
+                toast.success(t("settings.twoFactor.appDisabled"))
             } else {
                 setEmail2faEnabled(false)
-                toast.success("Email 2FA disabled")
+                toast.success(t("settings.twoFactor.emailDisabled"))
             }
             setDisabling(null)
             setDisablePassword("")
         } catch {
-            toast.error("Could not disable 2FA")
+            toast.error(t("settings.twoFactor.disableFailed"))
         } finally {
             setBusy(null)
         }
@@ -123,8 +125,8 @@ export function TwoFactorSettings({
 
     return (
         <SettingsSection
-            title="Two-factor authentication"
-            description="Ask for a second code when you sign in, from an authenticator app, your email, or both."
+            title={t("settings.twoFactor.title")}
+            description={t("settings.twoFactor.description")}
         >
             <div className="divide-y rounded-lg border">
                 <div className="space-y-4 p-4">
@@ -133,16 +135,16 @@ export function TwoFactorSettings({
                             <Smartphone className="mt-0.5 h-5 w-5 text-muted-foreground" />
                             <div>
                                 <div className="flex items-center gap-2">
-                                    <p className="font-medium">Authenticator app</p>
-                                    {totpEnabled ? <Badge variant="secondary">Enabled</Badge> : null}
+                                    <p className="font-medium">{t("settings.twoFactor.app")}</p>
+                                    {totpEnabled ? <Badge variant="secondary">{t("settings.twoFactor.enabled")}</Badge> : null}
                                 </div>
                                 <p className="text-sm text-muted-foreground">
-                                    Use Google Authenticator, Authy, 1Password, or any TOTP app.
+                                    {t("settings.twoFactor.appHint")}
                                 </p>
                             </div>
                         </div>
                         <Switch
-                            aria-label="Enable authenticator app 2FA"
+                            aria-label={t("settings.twoFactor.appToggle")}
                             checked={totpEnabled || Boolean(setup)}
                             disabled={busy !== null}
                             onCheckedChange={(checked) => {
@@ -163,24 +165,24 @@ export function TwoFactorSettings({
                     {setup ? (
                         <div className="space-y-4 border-t pt-4">
                             <p className="text-sm text-muted-foreground">
-                                Scan this QR code with your authenticator app, or enter the key manually, then enter the 6-digit code below.
+                                {t("settings.twoFactor.scan")}
                             </p>
                             <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img
                                     src={setup.qrDataUrl}
-                                    alt="Authenticator QR code"
+                                    alt={t("settings.twoFactor.qrAlt")}
                                     className="h-44 w-44 rounded-md border bg-white p-2"
                                 />
                                 <div className="space-y-3">
                                     <div className="space-y-1">
-                                        <Label>Manual setup key</Label>
+                                        <Label>{t("settings.twoFactor.manualKey")}</Label>
                                         <code className="block rounded bg-muted px-2.5 py-1.5 text-xs font-mono break-all">
                                             {setup.secret}
                                         </code>
                                     </div>
                                     <div className="space-y-1.5">
-                                        <Label htmlFor="totp-verify-code">6-digit verification code</Label>
+                                        <Label htmlFor="totp-verify-code">{t("settings.twoFactor.verifyCode")}</Label>
                                         <div className="flex items-center gap-2">
                                             <Input
                                                 id="totp-verify-code"
@@ -198,7 +200,7 @@ export function TwoFactorSettings({
                                                 disabled={busy !== null || totpCode.trim().length < 6}
                                                 onClick={() => void handleConfirmTotp()}
                                             >
-                                                {busy === "confirm-totp" ? "Verifying…" : "Verify & enable"}
+                                                {busy === "confirm-totp" ? t("common.verifying") : t("settings.twoFactor.verifyEnable")}
                                             </Button>
                                             <Button
                                                 type="button"
@@ -207,7 +209,7 @@ export function TwoFactorSettings({
                                                 disabled={busy !== null}
                                                 onClick={() => setSetup(null)}
                                             >
-                                                Cancel
+                                                {t("common.cancel")}
                                             </Button>
                                         </div>
                                     </div>
@@ -223,21 +225,21 @@ export function TwoFactorSettings({
                             <Mail className="mt-0.5 h-5 w-5 text-muted-foreground" />
                             <div>
                                 <div className="flex items-center gap-2">
-                                    <p className="font-medium">Email code</p>
-                                    {email2faEnabled ? <Badge variant="secondary">Enabled</Badge> : null}
+                                    <p className="font-medium">{t("settings.twoFactor.email")}</p>
+                                    {email2faEnabled ? <Badge variant="secondary">{t("settings.twoFactor.enabled")}</Badge> : null}
                                 </div>
                                 <p className="text-sm text-muted-foreground">
-                                    Receive a 6-digit sign-in code by email each time you sign in.
+                                    {t("settings.twoFactor.emailHint")}
                                 </p>
                                 {!smtpAvailable && !email2faEnabled ? (
                                     <p className="mt-1 text-xs text-muted-foreground">
-                                        SMTP email delivery is currently turned off by the site administrator.
+                                        {t("settings.twoFactor.smtpOff")}
                                     </p>
                                 ) : null}
                             </div>
                         </div>
                         <Switch
-                            aria-label="Enable email 2FA"
+                            aria-label={t("settings.twoFactor.emailToggle")}
                             checked={email2faEnabled}
                             disabled={busy !== null || (!email2faEnabled && (!hasEmail || !smtpAvailable))}
                             onCheckedChange={(checked) => {
@@ -257,11 +259,11 @@ export function TwoFactorSettings({
             {disabling ? (
                 <div className="mt-4 space-y-3 rounded-lg border border-destructive/40 bg-destructive/5 p-4">
                         <p className="text-sm font-medium">
-                            Disable {disabling === "totp" ? "authenticator app" : "email"} 2FA?
+                            {disabling === "totp" ? t("settings.twoFactor.disableApp") : t("settings.twoFactor.disableEmail")}
                         </p>
                         {hasPassword ? (
                             <div className="space-y-1.5">
-                                <Label htmlFor="disable-2fa-password">Current password</Label>
+                                <Label htmlFor="disable-2fa-password">{t("settings.currentPassword")}</Label>
                                 <Input
                                     id="disable-2fa-password"
                                     type="password"
@@ -279,7 +281,7 @@ export function TwoFactorSettings({
                                 disabled={busy !== null || (hasPassword && !disablePassword)}
                                 onClick={() => void handleDisableConfirm()}
                             >
-                                Confirm disable
+                                {t("settings.twoFactor.confirmDisable")}
                             </Button>
                             <Button
                                 type="button"
@@ -288,7 +290,7 @@ export function TwoFactorSettings({
                                 disabled={busy !== null}
                                 onClick={() => setDisabling(null)}
                             >
-                                Cancel
+                                {t("common.cancel")}
                             </Button>
                         </div>
                     </div>

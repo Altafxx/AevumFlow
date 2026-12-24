@@ -1,6 +1,7 @@
 import { ROUTES } from "@/lib/routes"
 import { fetchWorkspaceHome } from "@/app/action/video"
 import { VideoGrid } from "@/components/video-grid"
+import { getServerTranslations } from "@/lib/i18n/server"
 import { getSiteSettings } from "@/lib/site-settings"
 import { FolderClosed, Lock, Upload } from "lucide-react"
 import Link from "next/link"
@@ -8,14 +9,13 @@ import { redirect } from "next/navigation"
 
 export const dynamic = "force-dynamic"
 
-function videoCount(count: number) {
-    return `${count} ${count === 1 ? "video" : "videos"}`
-}
-
 /** Signed-in workspace home page showing watchable videos grouped by folder; redirects guests or unauthenticated users to `/explore`. */
 export default async function HomePage() {
-    const [home, settings] = await Promise.all([fetchWorkspaceHome(), getSiteSettings()])
+    const [home, settings, { t }] = await Promise.all([fetchWorkspaceHome(), getSiteSettings(), getServerTranslations()])
     if (!home) redirect(ROUTES.explore)
+
+    const videoCount = (count: number) =>
+        t(count === 1 ? "common.videoCount.one" : "common.videoCount.other", { count })
 
     const openFolders = home.folders.filter((folder) => !folder.locked)
     const filledFolders = openFolders.filter((folder) => folder.videos.length > 0)
@@ -28,11 +28,11 @@ export default async function HomePage() {
 
             <header>
                 <h1 className="truncate text-3xl font-bold tracking-tight sm:text-4xl">{home.workspace.name}</h1>
-                <p className="mt-2 text-muted-foreground">Videos you can watch in this workspace.</p>
+                <p className="mt-2 text-muted-foreground">{t("home.subtitle")}</p>
             </header>
 
             {openFolders.length > 0 ? (
-                <nav aria-label="Folders" className="mt-8 flex flex-wrap items-center gap-2">
+                <nav aria-label={t("home.folders")} className="mt-8 flex flex-wrap items-center gap-2">
                     {openFolders.slice(0, 8).map((folder) => (
                         <Link
                             key={folder.id}
@@ -48,7 +48,7 @@ export default async function HomePage() {
                         href={ROUTES.folders}
                         className="rounded-full px-3 py-1.5 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                        All folders
+                        {t("home.allFolders")}
                     </Link>
                 </nav>
             ) : null}
@@ -63,19 +63,19 @@ export default async function HomePage() {
                             <Upload size={20} />
                         </span>
                         <span>
-                            <span className="block text-lg font-semibold">Upload your first video</span>
+                            <span className="block text-lg font-semibold">{t("home.uploadFirst.title")}</span>
                             <span className="mt-1 block max-w-[60ch] text-sm text-muted-foreground">
-                                It&apos;s encoded in the background and shows up here when it&apos;s ready. New uploads can be watched by everyone in this workspace until you change who can watch.
+                                {t("home.uploadFirst.body")}
                             </span>
                         </span>
                     </Link>
                 ) : (
                     <div className="mt-10 rounded-2xl border px-6 py-12 sm:px-10">
-                        <p className="text-lg font-semibold">No videos you can watch yet</p>
+                        <p className="text-lg font-semibold">{t("home.empty.title")}</p>
                         <p className="mt-1 text-sm text-muted-foreground">
-                            Videos shared with you in this workspace show up here. In the meantime, browse{" "}
+                            {t("home.empty.body")}{" "}
                             <Link href={ROUTES.explore} className="font-medium text-foreground underline underline-offset-4">
-                                public videos
+                                {t("home.empty.link")}
                             </Link>
                             .
                         </p>
@@ -87,7 +87,7 @@ export default async function HomePage() {
                 <section className="mt-12" aria-labelledby="loose-videos">
                     <div className="mb-5 flex items-baseline gap-3">
                         <h2 id="loose-videos" className="text-lg font-semibold">
-                            {filledFolders.length > 0 ? "Not in a folder" : "Videos"}
+                            {filledFolders.length > 0 ? t("home.notInFolder") : t("home.videos")}
                         </h2>
                         <span className="text-sm text-muted-foreground">{videoCount(home.videos.length)}</span>
                     </div>
@@ -110,7 +110,7 @@ export default async function HomePage() {
                             href={ROUTES.folder(folder.publicId)}
                             className="shrink-0 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
                         >
-                            Open folder
+                            {t("home.openFolder")}
                         </Link>
                     </div>
                     <VideoGrid videos={folder.videos} hoverPreview={settings.homeHoverPreview} />
@@ -119,9 +119,9 @@ export default async function HomePage() {
 
             {lockedFolders.length > 0 ? (
                 <section className="mt-14 border-t pt-8" aria-labelledby="locked-folders">
-                    <h2 id="locked-folders" className="text-lg font-semibold">Folders you are not in</h2>
+                    <h2 id="locked-folders" className="text-lg font-semibold">{t("home.locked.title")}</h2>
                     <p className="mt-1 max-w-[65ch] text-sm text-muted-foreground">
-                        As the workspace owner you can see these folders exist. Ask a folder&apos;s creator to add you to open it.
+                        {t("home.locked.body")}
                     </p>
                     <ul className="mt-4 flex flex-wrap gap-2">
                         {lockedFolders.map((folder) => (

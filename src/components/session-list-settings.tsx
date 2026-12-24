@@ -11,6 +11,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog"
+import { useI18n } from "@/components/i18n-provider"
 import { formatCreatedAt } from "@/components/admin/v1/format"
 import { describeUserAgent } from "@/lib/user-agent"
 import { Loader2, Monitor, Trash2 } from "lucide-react"
@@ -19,6 +20,7 @@ import { toast } from "sonner"
 
 /** Lists the signed-in user's active sessions on `/settings` and lets them revoke individual or all other sessions with confirmation dialogs. */
 export function SessionListSettings() {
+    const { locale, t } = useI18n()
     const [sessions, setSessions] = useState<UserSessionItem[] | null>(null)
     const [busy, setBusy] = useState(false)
     const [confirmTarget, setConfirmTarget] = useState<UserSessionItem | null>(null)
@@ -29,10 +31,10 @@ export function SessionListSettings() {
             const list = await fetchMySessions()
             setSessions(list)
         } catch {
-            toast.error("Could not load active sessions")
+            toast.error(t("settings.sessions.loadFailed"))
             setSessions([])
         }
-    }, [])
+    }, [t])
 
     useEffect(() => {
         let cancelled = false
@@ -42,14 +44,14 @@ export function SessionListSettings() {
             })
             .catch(() => {
                 if (!cancelled) {
-                    toast.error("Could not load active sessions")
+                    toast.error(t("settings.sessions.loadFailed"))
                     setSessions([])
                 }
             })
         return () => {
             cancelled = true
         }
-    }, [])
+    }, [t])
 
     const handleRevokeOne = async () => {
         if (!confirmTarget) return
@@ -60,7 +62,7 @@ export function SessionListSettings() {
                 toast.error(result.error)
                 return
             }
-            toast.success("Session revoked")
+            toast.success(t("settings.sessions.revoked"))
             setConfirmTarget(null)
             await load()
         } finally {
@@ -76,7 +78,7 @@ export function SessionListSettings() {
                 toast.error(result.error)
                 return
             }
-            toast.success(result.count === 1 ? "Signed out 1 other device" : `Signed out ${result.count} other devices`)
+            toast.success(result.count === 1 ? t("settings.sessions.othersDone.one") : t("settings.sessions.othersDone.other", { count: result.count }))
             setConfirmOthers(false)
             await load()
         } finally {
@@ -88,17 +90,17 @@ export function SessionListSettings() {
 
     return (
         <SettingsSection
-            title="Active sessions"
-            description="Devices currently signed in to your account. Revoking a session signs that device out."
+            title={t("settings.activeSessions")}
+            description={t("settings.sessions.description")}
         >
             {sessions === null ? (
                 <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
                     <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-                    Loading sessions...
+                    {t("settings.sessions.loading")}
                 </div>
             ) : sessions.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
-                    No tracked sessions yet. Sign out and sign back in to start tracking this device.
+                    {t("settings.sessions.empty")}
                 </p>
             ) : (
                 <div className="space-y-4">
@@ -114,14 +116,14 @@ export function SessionListSettings() {
                                             </p>
                                             {item.isCurrent ? (
                                                 <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-                                                    Current
+                                                    {t("settings.sessions.current")}
                                                 </span>
                                             ) : null}
                                         </div>
                                         <p className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
                                             {item.ipAddress ? <span>{item.ipAddress}</span> : null}
-                                            <span>Signed in {formatCreatedAt(item.createdAt)}</span>
-                                            <span>Last active {formatCreatedAt(item.lastSeenAt)}</span>
+                                            <span>{t("settings.sessions.signedIn", { date: formatCreatedAt(item.createdAt, locale) })}</span>
+                                            <span>{t("settings.sessions.lastActive", { date: formatCreatedAt(item.lastSeenAt, locale) })}</span>
                                         </p>
                                     </div>
                                 </div>
@@ -129,7 +131,7 @@ export function SessionListSettings() {
                                     <Button
                                         variant="ghost"
                                         size="icon"
-                                        aria-label={`Revoke ${describeUserAgent(item.userAgent)}`}
+                                        aria-label={t("settings.sessions.revokeLabel", { device: describeUserAgent(item.userAgent) })}
                                         disabled={busy}
                                         onClick={() => setConfirmTarget(item)}
                                     >
@@ -149,7 +151,7 @@ export function SessionListSettings() {
                                 disabled={busy}
                                 onClick={() => setConfirmOthers(true)}
                             >
-                                Sign out other devices ({otherCount})
+                                {t("settings.sessions.signOutOthersCount", { count: otherCount })}
                             </Button>
                         </div>
                     ) : null}
@@ -159,17 +161,17 @@ export function SessionListSettings() {
             <Dialog open={confirmTarget !== null} onOpenChange={(open) => !open && setConfirmTarget(null)}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Revoke session?</DialogTitle>
+                        <DialogTitle>{t("settings.sessions.revokeTitle")}</DialogTitle>
                         <DialogDescription>
-                            {confirmTarget ? `${describeUserAgent(confirmTarget.userAgent)} will be signed out on its next request.` : ""}
+                            {confirmTarget ? t("settings.sessions.revokeBody", { device: describeUserAgent(confirmTarget.userAgent) }) : ""}
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setConfirmTarget(null)} disabled={busy}>
-                            Cancel
+                            {t("common.cancel")}
                         </Button>
                         <Button variant="destructive" onClick={() => void handleRevokeOne()} disabled={busy}>
-                            Revoke
+                            {t("common.revoke")}
                         </Button>
                     </DialogFooter>
                 </DialogContent>
@@ -178,17 +180,17 @@ export function SessionListSettings() {
             <Dialog open={confirmOthers} onOpenChange={setConfirmOthers}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Sign out other devices?</DialogTitle>
+                        <DialogTitle>{t("settings.sessions.othersTitle")}</DialogTitle>
                         <DialogDescription>
-                            This revokes all other active sessions on your account. Your current device stays signed in.
+                            {t("settings.sessions.othersBody")}
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setConfirmOthers(false)} disabled={busy}>
-                            Cancel
+                            {t("common.cancel")}
                         </Button>
                         <Button variant="destructive" onClick={() => void handleRevokeOthers()} disabled={busy}>
-                            Sign out other devices
+                            {t("settings.sessions.othersConfirm")}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

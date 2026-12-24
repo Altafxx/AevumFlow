@@ -1,3 +1,8 @@
+import { en, type TranslationKey } from "./locales/en"
+import { ms } from "./locales/ms"
+
+export type { TranslationKey }
+
 export const LOCALE_COOKIE = "aevumflow_locale"
 export const LOCALE_STORAGE_KEY = "aevumflow_locale"
 
@@ -22,86 +27,6 @@ export function resolveLocale(value: unknown): Locale {
     if (normalized === "ms" || normalized.startsWith("ms-")) return "ms"
     if (normalized === "en" || normalized.startsWith("en-")) return "en"
     return DEFAULT_LOCALE
-}
-
-const en = {
-    "nav.home": "Home",
-    "nav.explore": "Explore",
-    "nav.docs": "Docs",
-    "nav.upload": "Upload",
-    "nav.signIn": "Sign in",
-    "nav.signUp": "Sign up",
-    "nav.signOut": "Sign out",
-    "nav.menu": "Menu",
-
-    "menu.viewProfile": "View your profile",
-    "menu.accountSettings": "Account settings",
-    "menu.apiKeys": "API keys",
-    "menu.yourStatistics": "Your statistics",
-    "menu.workspace": "Workspace",
-    "menu.settings": "Settings",
-    "menu.folders": "Folders",
-    "menu.trash": "Trash",
-    "menu.statistics": "Statistics",
-    "menu.admin": "Admin",
-    "menu.adminPanel": "Admin panel",
-    "menu.theme": "Theme",
-    "menu.language": "Language",
-
-    "common.save": "Save",
-    "common.cancel": "Cancel",
-    "common.delete": "Delete",
-    "common.edit": "Edit",
-    "common.restore": "Restore",
-    "common.revoke": "Revoke",
-    "common.loading": "Loading...",
-    "common.search": "Search",
-
-    "settings.title": "Settings",
-    "settings.privacy": "Privacy",
-    "settings.privateAccount": "Private account",
-    "settings.activeSessions": "Active sessions",
-} as const
-
-export type TranslationKey = keyof typeof en
-
-const ms: Record<TranslationKey, string> = {
-    "nav.home": "Utama",
-    "nav.explore": "Teroka",
-    "nav.docs": "Dokumentasi",
-    "nav.upload": "Muat naik",
-    "nav.signIn": "Log masuk",
-    "nav.signUp": "Daftar",
-    "nav.signOut": "Log keluar",
-    "nav.menu": "Menu",
-
-    "menu.viewProfile": "Lihat profil anda",
-    "menu.accountSettings": "Tetapan akaun",
-    "menu.apiKeys": "Kunci API",
-    "menu.yourStatistics": "Statistik anda",
-    "menu.workspace": "Ruang kerja",
-    "menu.settings": "Tetapan",
-    "menu.folders": "Folder",
-    "menu.trash": "Sampah",
-    "menu.statistics": "Statistik",
-    "menu.admin": "Pentadbir",
-    "menu.adminPanel": "Panel pentadbir",
-    "menu.theme": "Tema",
-    "menu.language": "Bahasa",
-
-    "common.save": "Simpan",
-    "common.cancel": "Batal",
-    "common.delete": "Padam",
-    "common.edit": "Sunting",
-    "common.restore": "Pulihkan",
-    "common.revoke": "Batalkan",
-    "common.loading": "Memuatkan...",
-    "common.search": "Cari",
-
-    "settings.title": "Tetapan",
-    "settings.privacy": "Privasi",
-    "settings.privateAccount": "Akaun peribadi",
-    "settings.activeSessions": "Sesi aktif",
 }
 
 export const MESSAGES: Record<Locale, Record<TranslationKey, string>> = { en, ms }

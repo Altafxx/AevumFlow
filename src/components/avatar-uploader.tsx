@@ -2,6 +2,7 @@
 
 import { removeAccountAvatar, uploadAccountAvatar } from "@/app/action/account"
 import { Button } from "@/components/ui/button"
+import { useI18n } from "@/components/i18n-provider"
 import { UserAvatar } from "@/components/user-avatar"
 import { Camera, Loader2, Trash2 } from "lucide-react"
 import { useSession } from "next-auth/react"
@@ -27,6 +28,7 @@ export function AvatarUploader({
 }) {
     const { update } = useSession()
     const router = useRouter()
+    const { t } = useI18n()
     const inputRef = useRef<HTMLInputElement>(null)
     const [image, setImage] = useState<string | null>(initialImage)
     const [busy, setBusy] = useState(false)
@@ -49,9 +51,9 @@ export function AvatarUploader({
             setImage(result.image)
             await update()
             router.refresh()
-            toast.success("Profile picture updated")
+            toast.success(t("settings.avatar.updated"))
         } catch {
-            toast.error("Could not upload profile picture")
+            toast.error(t("settings.avatar.updateFailed"))
         } finally {
             setBusy(false)
         }
@@ -68,9 +70,9 @@ export function AvatarUploader({
             setImage(null)
             await update()
             router.refresh()
-            toast.success("Profile picture removed")
+            toast.success(t("settings.avatar.removed"))
         } catch {
-            toast.error("Could not remove profile picture")
+            toast.error(t("settings.avatar.removeFailed"))
         } finally {
             setBusy(false)
         }
@@ -96,11 +98,11 @@ export function AvatarUploader({
                     type="button"
                     disabled={busy}
                     onClick={() => inputRef.current?.click()}
-                    title={image ? "Change photo" : "Upload photo"}
+                    title={image ? t("settings.avatar.change") : t("settings.avatar.upload")}
                     className="absolute -bottom-0.5 -right-0.5 inline-flex h-9 w-9 items-center justify-center rounded-full border-4 border-background bg-foreground text-background transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
                 >
                     {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Camera className="h-4 w-4" aria-hidden />}
-                    <span className="sr-only">{image ? "Change photo" : "Upload photo"}</span>
+                    <span className="sr-only">{image ? t("settings.avatar.change") : t("settings.avatar.upload")}</span>
                 </button>
             </div>
         )
@@ -120,7 +122,7 @@ export function AvatarUploader({
                         onClick={() => inputRef.current?.click()}
                     >
                         <Camera className="mr-2 h-4 w-4" />
-                        {busy ? "Saving…" : image ? "Change photo" : "Upload photo"}
+                        {busy ? t("common.saving") : image ? t("settings.avatar.change") : t("settings.avatar.upload")}
                     </Button>
                     {image ? (
                         <Button
@@ -131,12 +133,12 @@ export function AvatarUploader({
                             onClick={() => void handleRemove()}
                         >
                             <Trash2 className="mr-2 h-4 w-4" />
-                            Remove
+                            {t("common.remove")}
                         </Button>
                     ) : null}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                    JPEG, PNG, WebP, or GIF up to 5 MB.
+                    {t("settings.avatar.hint")}
                 </p>
             </div>
         </div>

@@ -1,6 +1,6 @@
-/** Formats an ISO timestamp string into a medium date and short time label. */
-export function formatCreatedAt(iso: string) {
-    return new Intl.DateTimeFormat("en", {
+/** Formats an ISO timestamp string into a medium date and short time label in the given locale. */
+export function formatCreatedAt(iso: string, locale = "en") {
+    return new Intl.DateTimeFormat(locale, {
         dateStyle: "medium",
         timeStyle: "short",
     }).format(new Date(iso))
