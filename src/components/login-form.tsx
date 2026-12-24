@@ -51,6 +51,11 @@ export function LoginForm({ mailEnabled }: { mailEnabled: boolean }) {
                 return
             }
 
+            if (result?.error === "TOO_MANY_ATTEMPTS") {
+                toast.error("Too many failed sign-ins. Try again in 15 minutes.")
+                return
+            }
+
             if (result?.error === "EMAIL_NOT_VERIFIED") {
                 const entered = data.email.trim().toLowerCase()
                 setUnverifiedEmail(entered.includes("@") ? entered : null)
@@ -101,6 +106,11 @@ export function LoginForm({ mailEnabled }: { mailEnabled: boolean }) {
 
             if (result?.error === "INVALID_TWO_FACTOR_CODE") {
                 toast.error("Invalid or expired 6-digit code")
+                return
+            }
+
+            if (result?.error === "TOO_MANY_ATTEMPTS") {
+                toast.error("Too many failed sign-ins. Try again in 15 minutes.")
                 return
             }
 

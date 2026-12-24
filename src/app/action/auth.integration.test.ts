@@ -267,6 +267,58 @@ describe("credentials sign-in", () => {
         expect(await authorize()({ email: "signin@example.test", password: "password123" })).toMatchObject({ email: "signin@example.test" })
     })
 
+    it("locks an account for 15 minutes after 5 failed passwords, even for the right password", async () => {
+        await account(true)
+        for (let i = 0; i < 5; i++) {
+            await expect(authorize()({ email: "signin@example.test", password: "wrong" })).rejects.toThrow("Invalid credentials")
+        }
+        await expect(authorize()({ email: "signin@example.test", password: "password123" })).rejects.toThrow("TOO_MANY_ATTEMPTS")
+        const user = await db.user.findUniqueOrThrow({ where: { email: "signin@example.test" } })
+        await expect(authorize()({ email: `@${user.username}`, password: "password123" })).rejects.toThrow("TOO_MANY_ATTEMPTS")
+
+        await db.loginThrottle.update({ where: { key: `user:${user.id}` }, data: { lockedUntil: new Date(Date.now() - 1000) } })
+        expect(await authorize()({ email: "signin@example.test", password: "password123" })).toBeTruthy()
+        expect(await db.loginThrottle.count({ where: { key: `user:${user.id}` } })).toBe(0)
+    })
+
+    it("a successful sign-in resets the account counter", async () => {
+        await account(true)
+        for (let i = 0; i < 4; i++) {
+            await expect(authorize()({ email: "signin@example.test", password: "wrong" })).rejects.toThrow("Invalid credentials")
+        }
+        expect(await authorize()({ email: "signin@example.test", password: "password123" })).toBeTruthy()
+        await expect(authorize()({ email: "signin@example.test", password: "wrong" })).rejects.toThrow("Invalid credentials")
+        expect(await authorize()({ email: "signin@example.test", password: "password123" })).toBeTruthy()
+    })
+
+    it("locks unknown identifiers the same way, so lockouts do not reveal which accounts exist", async () => {
+        for (let i = 0; i < 5; i++) {
+            await expect(authorize()({ email: "nobody@example.test", password: "guess" })).rejects.toThrow("Invalid credentials")
+        }
+        await expect(authorize()({ email: "NOBODY@example.test", password: "guess" })).rejects.toThrow("TOO_MANY_ATTEMPTS")
+    })
+
+    it("locks a client IP after 20 failures across different accounts", async () => {
+        await account(true)
+        const fromIp = (credentials: Record<string, string>) =>
+            (authorize() as unknown as (c: Record<string, string>, req: unknown) => Promise<unknown>)(credentials, { headers: { "x-real-ip": "203.0.113.9" } })
+        for (let i = 0; i < 20; i++) {
+            await expect(fromIp({ email: `guess${i}@example.test`, password: "guess" })).rejects.toThrow("Invalid credentials")
+        }
+        await expect(fromIp({ email: "signin@example.test", password: "password123" })).rejects.toThrow("TOO_MANY_ATTEMPTS")
+        expect(await authorize()({ email: "signin@example.test", password: "password123" })).toBeTruthy()
+    })
+
+    it("counts wrong TOTP codes toward the account lockout", async () => {
+        await account(true)
+        await db.user.update({ where: { email: "signin@example.test" }, data: { totpEnabled: true, totpSecret: "JBSWY3DPEHPK3PXP" } })
+        for (let i = 0; i < 5; i++) {
+            await expect(authorize()({ email: "signin@example.test", password: "password123", twoFactorCode: "000000", twoFactorMethod: "TOTP" }))
+                .rejects.toThrow("INVALID_TWO_FACTOR_CODE")
+        }
+        await expect(authorize()({ email: "signin@example.test", password: "password123" })).rejects.toThrow("TOO_MANY_ATTEMPTS")
+    })
+
     it("blocks unverified accounts only when verification is required", async () => {
         await account(false)
         expect(await authorize()({ email: "signin@example.test", password: "password123" })).toBeTruthy()

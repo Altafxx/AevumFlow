@@ -50,9 +50,13 @@ db.transaction(() => {
         db.prepare('DELETE FROM "Video" WHERE workspaceId IN (' + owned + ')').run(id)
         db.prepare('DELETE FROM "Folder" WHERE workspaceId IN (' + owned + ')').run(id)
         db.prepare('DELETE FROM "Workspace" WHERE ownerId = ?').run(id)
+        const user = db.prepare('SELECT username, email FROM "User" WHERE id = ?').get(id) || {}
+        db.prepare('DELETE FROM "LoginThrottle" WHERE key IN (?, ?, ?)').run("user:" + id, "name:" + user.username, "name:" + user.email)
         db.prepare('DELETE FROM "User" WHERE id = ?').run(id)
     }
 })()
+// Docker Desktop shows every host connection to nginx as one address, so test failures would pile onto a shared IP counter.
+db.prepare('DELETE FROM "LoginThrottle" WHERE key LIKE ?').run("ip:%")
 const fs = require("fs")
 for (const workspaceId of workspaceIds) {
     if (!/^[0-9a-f-]{36}$/.test(workspaceId)) continue

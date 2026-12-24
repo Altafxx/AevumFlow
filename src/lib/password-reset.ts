@@ -111,7 +111,7 @@ export async function previewPasswordResetToken(raw: string) {
 
 /**
  * Validates the new password and atomically consumes the reset token, updates the user's password hash,
- * and clears any pending password reset tokens and account-change challenges.
+ * and clears any pending password reset tokens, account-change challenges, and the account's sign-in lockout.
  */
 export async function resetPasswordWithToken(raw: string, password: string, confirmation: string) {
     const parsed = passwordChangeSchema.safeParse({ password, confirmation })
@@ -154,6 +154,7 @@ export async function resetPasswordWithToken(raw: string, password: string, conf
             await tx.accountChangeChallenge.deleteMany({
                 where: { userId: user.id, purpose: { in: ["password", "password-unlocked"] } },
             })
+            await tx.loginThrottle.deleteMany({ where: { key: `user:${user.id}` } })
             return { ok: true as const }
         })
     } catch (error) {

@@ -239,6 +239,16 @@ model Session {
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
+/// Failed password sign-in counter for one account (`user:<id>` or `name:<identifier>`) or one client IP (`ip:<address>`).
+model LoginThrottle {
+  key         String    @id
+  failures    Int       @default(0)
+  windowStart DateTime  @default(now())
+  lockedUntil DateTime?
+
+  @@index([windowStart])
+}
+
 model UserSession {
   id         String    @id @default(cuid())
   userId     String

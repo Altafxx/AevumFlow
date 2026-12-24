@@ -10,6 +10,8 @@ import { verifyTotpCode } from "@/lib/totp"
 import { sendLoginTwoFactorEmail, verifyLoginTwoFactorEmail } from "@/lib/two-factor"
 import { createUserSession, validateAndTouchUserSession } from "@/lib/user-sessions"
 import { isUserBanned } from "@/lib/user-ban"
+import { clearAccountLoginThrottle, isLoginLocked, loginThrottleKeys, recordLoginFailure } from "@/lib/login-throttle"
+import { viewerIp } from "@/lib/viewer-ip"
 import { compare } from "bcrypt"
 
 export const authOptions: NextAuthOptions = {
@@ -27,7 +29,7 @@ export const authOptions: NextAuthOptions = {
         twoFactorCode: { label: "2FA code", type: "text" },
         twoFactorMethod: { label: "2FA method", type: "text" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         const rawIdentifier = credentials?.email?.trim()
         if (!rawIdentifier || !credentials?.password) {
           throw new Error('Invalid credentials');
@@ -42,7 +44,14 @@ export const authOptions: NextAuthOptions = {
               where: { email: rawIdentifier.toLowerCase() }
             });
 
+        const ip = req?.headers ? viewerIp(new Headers(req.headers as Record<string, string>)) : null
+        const throttle = loginThrottleKeys(user?.id ?? null, rawIdentifier, ip)
+        if (await isLoginLocked(throttle)) {
+          throw new Error("TOO_MANY_ATTEMPTS")
+        }
+
         if (!user || !user.hashedPassword) {
+          await recordLoginFailure(throttle)
           throw new Error('Invalid credentials');
         }
 
@@ -52,6 +61,7 @@ export const authOptions: NextAuthOptions = {
         );
 
         if (!isCorrectPassword) {
+          await recordLoginFailure(throttle)
           throw new Error('Invalid credentials');
         }
 
@@ -83,17 +93,16 @@ export const authOptions: NextAuthOptions = {
           }
 
           const useEmail = method === "EMAIL" || (!hasTotp && hasEmail2fa)
-          if (useEmail) {
-            if (!hasEmail2fa || !(await verifyLoginTwoFactorEmail(user.id, code))) {
-              throw new Error("INVALID_TWO_FACTOR_CODE")
-            }
-          } else {
-            if (!user.totpSecret || !verifyTotpCode(user.totpSecret, code)) {
-              throw new Error("INVALID_TWO_FACTOR_CODE")
-            }
+          const codeValid = useEmail
+            ? hasEmail2fa && (await verifyLoginTwoFactorEmail(user.id, code))
+            : Boolean(user.totpSecret && verifyTotpCode(user.totpSecret, code))
+          if (!codeValid) {
+            await recordLoginFailure(throttle)
+            throw new Error("INVALID_TWO_FACTOR_CODE")
           }
         }
 
+        await clearAccountLoginThrottle(user.id)
         return user;
       }
     })
