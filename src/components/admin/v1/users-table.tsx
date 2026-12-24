@@ -1,9 +1,9 @@
 "use client"
 
 import { Users } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
 import { isSuperAdminRole, type Role } from "@/lib/permission-map"
-import { displayName, formatCreatedAt } from "./format"
+import { BanStatusBadgeV1 } from "./badges"
+import { displayName } from "./format"
 import { ResourceTableV1 } from "./resource-table"
 import type { AdminUser } from "./types"
 import { UserBanButton, UserProfileButton, UserRoleControl } from "./user-controls"
@@ -29,15 +29,7 @@ export function UsersTableV1({ users, actorRole }: { users: AdminUser[]; actorRo
                         <span className="inline-flex items-center gap-2 font-medium">
                             <span>{displayName(user.name)}</span>
                             {user.bannedAt ? (
-                                <Badge
-                                    variant="destructive"
-                                    title={[
-                                        user.banExpiresAt ? `Expires ${formatCreatedAt(user.banExpiresAt)}` : null,
-                                        user.banReason,
-                                    ].filter(Boolean).join(" — ") || undefined}
-                                >
-                                    {user.banExpiresAt ? "Temp banned" : "Banned"}
-                                </Badge>
+                                <BanStatusBadgeV1 banExpiresAt={user.banExpiresAt} banReason={user.banReason} />
                             ) : null}
                         </span>
                     ),

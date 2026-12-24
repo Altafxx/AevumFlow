@@ -1,8 +1,8 @@
 "use client"
 
 import { Ban } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
 import { formatRole, type Role } from "@/lib/permission-map"
+import { BanStatusBadgeV1 } from "./badges"
 import { displayName, formatCreatedAt } from "./format"
 import { ResourceTableV1 } from "./resource-table"
 import type { AdminUser } from "./types"
@@ -54,9 +54,11 @@ export function BannedUsersTableV1({ users, actorRole }: { users: AdminUser[]; a
                     header: "Type",
                     sortValue: (user) => (user.banExpiresAt ? "Temporary" : "Permanent"),
                     cell: (user) => (
-                        <Badge variant={user.banExpiresAt ? "secondary" : "destructive"}>
-                            {user.banExpiresAt ? "Temporary" : "Permanent"}
-                        </Badge>
+                        <BanStatusBadgeV1
+                            variant="type"
+                            banExpiresAt={user.banExpiresAt}
+                            banReason={user.banReason}
+                        />
                     ),
                 },
                 {
