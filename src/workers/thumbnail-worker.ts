@@ -9,6 +9,7 @@ import { db } from '@/lib/db-client';
 import { thumbnailBucket } from '@/lib/thumbnail-storage';
 import { createLogger } from '@/lib/logger';
 import { ffmpegTimeoutSeconds } from '@/lib/worker-limits';
+import { probeDurationSeconds, thumbnailTimemarkSeconds } from '@/lib/thumbnail-timemark';
 import type { VideoJob } from '@/workers/resolution-worker';
 
 const log = createLogger('worker-thumbnail');
@@ -46,12 +47,14 @@ export async function processVideoThumbnail(data: VideoJob, onProgress?: (stage:
             await unlink(gifFile).catch(() => undefined);
         }
 
-        // Generate thumbnail
+        // Generate thumbnail. Clips shorter than the usual 2-second mark use their midpoint so the frame exists.
+        const durationSeconds = await probeDurationSeconds(data.videopath);
+        const timemark = thumbnailTimemarkSeconds(durationSeconds);
         await new Promise((resolve, reject) => {
             Ffmpeg(data.videopath, { timeout: ffmpegTimeoutSeconds('thumbnail') })
                 .takeScreenshots({
                     count: 1,
-                    timemarks: ['2'],
+                    timemarks: [String(timemark)],
                     filename: `${data.fileName}.webp`,
                 }, tempThumbnailPath)
                 .on('end', resolve)

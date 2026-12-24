@@ -2,6 +2,7 @@ import {
     ProcessingJobStatus as PrismaProcessingJobStatus,
     ProcessingJobType as PrismaProcessingJobType,
 } from "@/generated/prisma/enums"
+import type { Prisma } from "@/generated/prisma/client"
 import { db } from "@/lib/db-client"
 import { createLogger } from "@/lib/logger"
 
@@ -12,7 +13,7 @@ import { getValkeyClient, isValkeyEnabled } from "@/lib/valkey"
 import { removeEncodeOutputs } from "@/lib/encode-outputs"
 import { refreshVideoStorage } from "@/lib/storage-usage"
 import { ACTIVE_STAGES_KEY, processingKey, queueKey } from "@/lib/video-queue-keys"
-import { MAX_JOB_ATTEMPTS } from "@/lib/worker-limits"
+import { JOB_LEASE_MS, MAX_JOB_ATTEMPTS } from "@/lib/worker-limits"
 import type { VideoJob } from "@/workers/resolution-worker"
 import { rm } from "fs/promises"
 import path from "path"
@@ -105,16 +106,31 @@ export async function syncPendingJobsToValkey(type: ProcessingJobType) {
     }
 }
 
+/** Refreshes the heartbeat of jobs this worker is still running, so other replicas leave them alone. */
+export async function heartbeatJobs(jobIds: number[]) {
+    if (jobIds.length === 0) return
+    await db.processingJob.updateMany({
+        where: { id: { in: jobIds }, status: ProcessingJobStatus.RUNNING },
+        data: { heartbeatAt: new Date() },
+    })
+}
+
 /**
- * Recovers jobs of a type left RUNNING by an interrupted worker: jobs that already used `MAX_JOB_ATTEMPTS` are marked FAILED,
- * the rest move from Valkey's processing list back to the queue front and from RUNNING to PENDING in the DB. Returns the number requeued.
+ * Recovers RUNNING jobs of a type whose worker stopped heartbeating (no heartbeat for `JOB_LEASE_MS`, or never claimed by a
+ * heartbeating worker). Abandoned jobs that already used `MAX_JOB_ATTEMPTS` are marked FAILED; the rest return to PENDING. On
+ * Valkey, a processing-list entry is moved back to the queue front only when its database row is no longer live. Live jobs of
+ * other replicas are never touched. Returns the number requeued.
  */
-export async function resetStaleRunningJobs(type: ProcessingJobType) {
+export async function resetStaleRunningJobs(type: ProcessingJobType, ownWorkerId?: string) {
     const valkey = getValkeyClient()
+    const cutoff = new Date(Date.now() - JOB_LEASE_MS)
+    const abandoned: Prisma.ProcessingJobWhereInput = {
+        OR: [{ heartbeatAt: null }, { heartbeatAt: { lt: cutoff } }, ...(ownWorkerId ? [{ workerId: ownWorkerId }] : [])],
+    }
     let requeued = 0
 
     const exhausted = await db.processingJob.findMany({
-        where: { type, status: ProcessingJobStatus.RUNNING, attempts: { gte: MAX_JOB_ATTEMPTS } },
+        where: { type, status: ProcessingJobStatus.RUNNING, attempts: { gte: MAX_JOB_ATTEMPTS }, ...abandoned },
         select: { id: true, videoId: true, type: true, video: { select: { id: true, publicId: true, path: true, filename: true } } },
     })
     for (const job of exhausted) {
@@ -124,11 +140,19 @@ export async function resetStaleRunningJobs(type: ProcessingJobType) {
 
     if (valkey) {
         try {
-            // Move any interrupted jobs from processing list back to the front of the queue.
-            for (;;) {
-                const moved = await valkey.lmove(processingKey(type), queueKey(type), "RIGHT", "LEFT")
-                if (!moved) break
-                await valkey.hdel(ACTIVE_STAGES_KEY, moved)
+            for (const rawId of await valkey.lrange(processingKey(type), 0, -1)) {
+                const jobId = Number(rawId)
+                const row = Number.isInteger(jobId)
+                    ? await db.processingJob.findUnique({ where: { id: jobId }, select: { type: true, status: true, heartbeatAt: true, workerId: true } })
+                    : null
+                const running = row?.type === type && row.status === ProcessingJobStatus.RUNNING
+                const ownedByCaller = Boolean(ownWorkerId && row?.workerId === ownWorkerId)
+                if (running && !ownedByCaller && row.heartbeatAt != null && row.heartbeatAt >= cutoff) continue
+                await valkey.lrem(processingKey(type), 1, rawId)
+                await valkey.hdel(ACTIVE_STAGES_KEY, rawId)
+                // A leftover entry for a finished job (Valkey cleanup failed in completeJob) is only dropped, never requeued.
+                if (!running) continue
+                await valkey.lpush(queueKey(type), rawId)
                 requeued += 1
             }
         } catch (error) {
@@ -137,8 +161,8 @@ export async function resetStaleRunningJobs(type: ProcessingJobType) {
     }
 
     const result = await db.processingJob.updateMany({
-        where: { type, status: ProcessingJobStatus.RUNNING },
-        data: { status: ProcessingJobStatus.PENDING, stage: null },
+        where: { type, status: ProcessingJobStatus.RUNNING, ...abandoned },
+        data: { status: ProcessingJobStatus.PENDING, stage: null, workerId: null },
     })
 
     if (valkey) {
@@ -152,7 +176,7 @@ export async function resetStaleRunningJobs(type: ProcessingJobType) {
  * Atomically claims the next PENDING job of a type (from the Valkey list when enabled, else the oldest DB row), marking it
  * RUNNING and incrementing attempts. Stale or invalid Valkey entries are dropped; returns null when the queue is empty.
  */
-export async function claimNextJob(type: ProcessingJobType): Promise<ClaimedJob | null> {
+export async function claimNextJob(type: ProcessingJobType, workerId?: string): Promise<ClaimedJob | null> {
     const valkey = getValkeyClient()
     if (valkey) {
         for (;;) {
@@ -188,6 +212,8 @@ export async function claimNextJob(type: ProcessingJobType): Promise<ClaimedJob 
                     error: null,
                     attempts: { increment: 1 },
                     startedAt: new Date(),
+                    heartbeatAt: new Date(),
+                    workerId: workerId ?? null,
                     completedAt: null,
                 },
             })
@@ -231,6 +257,8 @@ export async function claimNextJob(type: ProcessingJobType): Promise<ClaimedJob 
                 error: null,
                 attempts: { increment: 1 },
                 startedAt: new Date(),
+                heartbeatAt: new Date(),
+                workerId: workerId ?? null,
                 completedAt: null,
             },
         })
@@ -264,12 +292,17 @@ export async function completeJob(
     status: typeof ProcessingJobStatus.COMPLETED | typeof ProcessingJobStatus.FAILED,
     error?: string,
 ) {
+    // Valkey bookkeeping is best effort: a failure here must not leave the database row RUNNING. Recovery requeues any leftover entry.
     const valkey = getValkeyClient()
     if (valkey) {
-        await Promise.all([
-            valkey.lrem(processingKey(job.type), 1, String(job.id)),
-            valkey.hdel(ACTIVE_STAGES_KEY, String(job.id)),
-        ])
+        try {
+            await Promise.all([
+                valkey.lrem(processingKey(job.type), 1, String(job.id)),
+                valkey.hdel(ACTIVE_STAGES_KEY, String(job.id)),
+            ])
+        } catch (error) {
+            log.error("Could not clear Valkey bookkeeping for job; database completion continues", { jobId: job.id, err: error })
+        }
     }
 
     await db.processingJob.update({

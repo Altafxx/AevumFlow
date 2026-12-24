@@ -12,6 +12,7 @@ export function createMockValkey() {
     }
     return {
         failNextRpush: false,
+        failNextLrem: false,
         async rpush(key: string, value: string) {
             if (this.failNextRpush) {
                 this.failNextRpush = false
@@ -34,7 +35,15 @@ export function createMockValkey() {
             else dstList.push(item)
             return item
         },
+        async lpush(key: string, value: string) {
+            getList(key).unshift(value)
+            return getList(key).length
+        },
         async lrem(key: string, _count: number, value: string) {
+            if (this.failNextLrem) {
+                this.failNextLrem = false
+                throw new Error("Valkey unavailable")
+            }
             const list = getList(key)
             const idx = list.indexOf(value)
             if (idx === -1) return 0

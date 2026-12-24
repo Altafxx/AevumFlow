@@ -115,7 +115,8 @@ export function pickLowestResolutionFile(fileNames: string[]): string | null {
         if (!best || height < best.height) best = { name, height };
     }
 
-    return best?.name ?? null;
+    if (best) return best.name;
+    return fileNames.includes('raw.mp4') ? 'raw.mp4' : null;
 }
 
 /** Creates `preview.mp4` from the lowest encoded rendition in `renditionDirectory`, defaulting to a relative symlink with copy fallback. */

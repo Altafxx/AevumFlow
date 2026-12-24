@@ -116,6 +116,8 @@ services:
         - ./data/sqlite:/data/sqlite
         - ./scripts/docker-worker-start.sh:/docker-worker-start.sh:ro
       restart: unless-stopped
+      # Above FFMPEG_ENCODE_TIMEOUT_SECONDS default (3600s) so an in-flight encode can finish or time out before SIGKILL.
+      stop_grace_period: 3900s
       networks:
         - aevumflow
       depends_on:
@@ -149,6 +151,8 @@ services:
         - ./data/sqlite:/data/sqlite
         - ./scripts/docker-worker-start.sh:/docker-worker-start.sh:ro
       restart: unless-stopped
+      # Above FFMPEG_THUMBNAIL_TIMEOUT_SECONDS default (300s) so an in-flight thumbnail can finish or time out before SIGKILL.
+      stop_grace_period: 330s
       networks:
         - aevumflow
       depends_on:

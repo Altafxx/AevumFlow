@@ -27,9 +27,13 @@ describe("pickLowestResolutionFile", () => {
         expect(pickLowestResolutionFile(["144p.mp4", "240p.mp4"])).toBe("144p.mp4")
     })
 
+    it("falls back to raw.mp4 when no named rendition exists", () => {
+        expect(pickLowestResolutionFile(["raw.mp4", "preview.mp4", "notes.txt"])).toBe("raw.mp4")
+    })
+
     it("returns null when nothing usable exists", () => {
         expect(pickLowestResolutionFile([])).toBeNull()
-        expect(pickLowestResolutionFile(["raw.mp4", "notes.txt", "999p.mp4", "360p.mov"])).toBeNull()
+        expect(pickLowestResolutionFile(["preview.mp4", "notes.txt", "999p.mp4", "360p.mov"])).toBeNull()
     })
 })
 

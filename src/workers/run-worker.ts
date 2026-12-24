@@ -1,5 +1,6 @@
 import "dotenv/config"
 import { access } from "fs/promises"
+import { hostname } from "node:os"
 import { db } from "@/lib/db-client"
 import { getSiteSettings } from "@/lib/site-settings"
 import { purgeExpiredTrashedVideos } from "@/lib/trash"
@@ -8,12 +9,12 @@ import { closeValkey } from "@/lib/valkey"
 import {
     claimNextJob,
     completeJob,
+    heartbeatJobs,
     ProcessingJobStatus,
     ProcessingJobType,
     queueBackendName,
     resetStaleRunningJobs,
     sourceFileForVideo,
-    syncPendingJobsToValkey,
     updateJobStage,
     type ClaimedJob,
 } from "@/lib/video-queue"
@@ -83,11 +84,53 @@ async function desiredConcurrency(type: ProcessingJobType) {
         : settings.thumbnailWorkerConcurrency
 }
 
+/** Waits for all active jobs to settle while continuing to heartbeat them so no other replica re-queues a draining job. */
+export async function drainActiveJobs(
+    activeJobs: Map<number, Promise<void>>,
+    heartbeat: (jobIds: number[]) => Promise<void>,
+    pollMs: number,
+    onHeartbeatError?: (error: unknown) => void,
+) {
+    while (activeJobs.size > 0) {
+        await heartbeat([...activeJobs.keys()]).catch((error) => {
+            onHeartbeatError?.(error)
+        })
+        await Promise.race([Promise.allSettled([...activeJobs.values()]), sleep(pollMs)])
+    }
+}
+
+/** Claims jobs up to `concurrency`, starts them with error isolation, and tracks them in `activeJobs`. */
+export async function claimAvailableJobs(options: {
+    type: ProcessingJobType
+    workerId: string
+    concurrency: number
+    isStopping: () => boolean
+    activeJobs: Map<number, Promise<void>>
+    claim: (type: ProcessingJobType, workerId: string) => Promise<ClaimedJob | null>
+    execute: (job: ClaimedJob) => Promise<void>
+    onRunnerError: (job: ClaimedJob, error: unknown) => void
+}) {
+    while (!options.isStopping() && options.activeJobs.size < options.concurrency) {
+        const job = await options.claim(options.type, options.workerId)
+        if (!job) break
+        const task = options
+            .execute(job)
+            .catch((error) => {
+                options.onRunnerError(job, error)
+            })
+            .finally(() => {
+                options.activeJobs.delete(job.id)
+            })
+        options.activeJobs.set(job.id, task)
+    }
+}
+
 /** Runs the polling loop for the given worker type (encode or thumbnail), respecting dynamic concurrency, Valkey sync, and hourly trash purges. */
 export async function startWorker(type: ProcessingJobType) {
     let stopping = false
+    const workerId = process.env.WORKER_ID?.trim() || hostname()
     const onSignal = (signal: string) => {
-        log.info("Received shutdown signal, stopping after active jobs finish", { jobType: type, signal })
+        log.info("Received shutdown signal, stopping after active jobs finish", { jobType: type, signal, workerId })
         stopping = true
     }
     process.on("SIGTERM", () => onSignal("SIGTERM"))
@@ -97,25 +140,29 @@ export async function startWorker(type: ProcessingJobType) {
         await initializeMinio()
     }
 
-    const recovered = await resetStaleRunningJobs(type)
+    const recovered = await resetStaleRunningJobs(type, workerId)
     if (recovered > 0) {
-        log.info("Re-queued interrupted jobs", { jobType: type, recovered })
+        log.info("Re-queued interrupted jobs", { jobType: type, workerId, recovered })
     }
 
     const pollMs = pollIntervalMs()
-    const activeJobs = new Set<Promise<void>>()
-    let lastSyncAt = Date.now()
-    const SYNC_INTERVAL_MS = 30_000
+    // Active jobs by job id. Each heartbeats its row on every poll, so other replicas never re-queue a live job.
+    const activeJobs = new Map<number, Promise<void>>()
+    let lastRecoveryAt = Date.now()
+    const RECOVERY_INTERVAL_MS = 30_000
     let lastTrashPurgeAt = 0
     const TRASH_PURGE_INTERVAL_MS = 60 * 60 * 1000
     let lastConcurrency = await desiredConcurrency(type)
-    log.info("Worker ready", { jobType: type, backend: queueBackendName(), pollMs, concurrency: lastConcurrency })
+    log.info("Worker ready", { jobType: type, workerId, backend: queueBackendName(), pollMs, concurrency: lastConcurrency })
 
     while (!stopping) {
         try {
-            if (Date.now() - lastSyncAt >= SYNC_INTERVAL_MS) {
-                lastSyncAt = Date.now()
-                await syncPendingJobsToValkey(type)
+            await heartbeatJobs([...activeJobs.keys()])
+            if (Date.now() - lastRecoveryAt >= RECOVERY_INTERVAL_MS) {
+                lastRecoveryAt = Date.now()
+                // Recovers jobs whose worker died (no heartbeat for a full lease) and resyncs Valkey's pending list.
+                const recovered = await resetStaleRunningJobs(type)
+                if (recovered > 0) log.info("Re-queued abandoned jobs", { jobType: type, recovered })
             }
             if (type === ProcessingJobType.ENCODE && Date.now() - lastTrashPurgeAt >= TRASH_PURGE_INTERVAL_MS) {
                 lastTrashPurgeAt = Date.now()
@@ -130,14 +177,18 @@ export async function startWorker(type: ProcessingJobType) {
                 lastConcurrency = concurrency
             }
 
-            while (!stopping && activeJobs.size < concurrency) {
-                const job = await claimNextJob(type)
-                if (!job) break
-                const task = runJob(job).finally(() => {
-                    activeJobs.delete(task)
-                })
-                activeJobs.add(task)
-            }
+            await claimAvailableJobs({
+                type,
+                workerId,
+                concurrency,
+                isStopping: () => stopping,
+                activeJobs,
+                claim: claimNextJob,
+                execute: runJob,
+                onRunnerError: (job, error) => {
+                    log.error("Job runner failed unexpectedly", { jobType: type, videoId: job.videoId, err: error })
+                },
+            })
         } catch (error) {
             log.error("Poll loop error", { jobType: type, err: error })
         }
@@ -146,7 +197,10 @@ export async function startWorker(type: ProcessingJobType) {
 
     if (activeJobs.size > 0) {
         log.info("Waiting for active jobs to finish", { jobType: type, active: activeJobs.size })
-        await Promise.allSettled(activeJobs)
+        // Keep heartbeating while draining, so a long encode is not mistaken for an abandoned job and run twice.
+        await drainActiveJobs(activeJobs, heartbeatJobs, pollMs, (error) => {
+            log.error("Heartbeat failed while draining", { jobType: type, err: error })
+        })
     }
 
     await closeValkey()

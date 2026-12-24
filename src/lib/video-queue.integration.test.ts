@@ -3,7 +3,8 @@ import { dirname, join } from "node:path"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { clearTables, createTestDatabase } from "@/test-utils/test-db"
 import { installMockValkey as installValkeyMock, QUEUE_BACKENDS, selectQueueBackend } from "@/test-utils/mock-valkey"
-import { MAX_JOB_ATTEMPTS } from "@/lib/worker-limits"
+import { JOB_LEASE_MS, MAX_JOB_ATTEMPTS } from "@/lib/worker-limits"
+import { processingKey } from "@/lib/video-queue-keys"
 
 let testDb: ReturnType<typeof createTestDatabase>
 let db: typeof import("@/lib/db-client").db
@@ -47,6 +48,11 @@ async function createVideoWithUpload(name = "clip") {
         },
     })
     return { video, uploadPath }
+}
+
+/** Backdates a job's heartbeat past the lease, as if its worker had stopped heartbeating. */
+async function expireLease(jobId: number) {
+    await db.processingJob.update({ where: { id: jobId }, data: { heartbeatAt: new Date(0) } })
 }
 
 describe("video-queue", () => {
@@ -102,6 +108,7 @@ describe("video-queue", () => {
         await queue.enqueueVideoJobs(video.id)
         const claimed = await queue.claimNextJob(queue.ProcessingJobType.ENCODE)
         expect(claimed).not.toBeNull()
+        await expireLease(claimed!.id)
 
         const recovered = await queue.resetStaleRunningJobs(queue.ProcessingJobType.ENCODE)
         expect(recovered).toBe(1)
@@ -162,7 +169,8 @@ describe("video-queue (valkey backend)", () => {
             const claimed = await queue.claimNextJob(queue.ProcessingJobType.THUMBNAIL)
             expect(claimed?.videoId).toBe(video.id)
 
-            // Re-queues interrupted processing job on startup
+            // Re-queues interrupted processing job once its lease lapses
+            await expireLease(claimed!.id)
             const recovered = await queue.resetStaleRunningJobs(queue.ProcessingJobType.THUMBNAIL)
             expect(recovered).toBe(1)
             const reclaimed = await queue.claimNextJob(queue.ProcessingJobType.THUMBNAIL)
@@ -170,6 +178,93 @@ describe("video-queue (valkey backend)", () => {
         } finally {
             errSpy.mockRestore()
             restoreEnv()
+        }
+    })
+})
+
+describe.each(QUEUE_BACKENDS)("video-queue worker leases (%s backend)", (backend) => {
+    let restore = () => {}
+    beforeEach(() => {
+        restore = selectQueueBackend(backend)
+    })
+    afterEach(() => restore())
+
+    it("leaves a job alone while its worker keeps heartbeating", async () => {
+        const { video } = await createVideoWithUpload(`beat-${backend}`)
+        await queue.enqueueVideoJobs(video.id)
+        const claimed = await queue.claimNextJob(queue.ProcessingJobType.ENCODE)
+        await queue.heartbeatJobs([claimed!.id])
+
+        expect(await queue.resetStaleRunningJobs(queue.ProcessingJobType.ENCODE)).toBe(0)
+        expect(await db.processingJob.findUniqueOrThrow({ where: { id: claimed!.id } })).toMatchObject({
+            status: queue.ProcessingJobStatus.RUNNING,
+            attempts: 1,
+        })
+        expect(await queue.claimNextJob(queue.ProcessingJobType.ENCODE)).toBeNull()
+    })
+
+    it("requeues a job whose heartbeat is older than the lease and hands it to the next claim", async () => {
+        const { video } = await createVideoWithUpload(`lapse-${backend}`)
+        await queue.enqueueVideoJobs(video.id)
+        const claimed = await queue.claimNextJob(queue.ProcessingJobType.ENCODE)
+        await db.processingJob.update({
+            where: { id: claimed!.id },
+            data: { heartbeatAt: new Date(Date.now() - JOB_LEASE_MS - 1_000) },
+        })
+
+        expect(await queue.resetStaleRunningJobs(queue.ProcessingJobType.ENCODE)).toBe(1)
+        expect((await queue.claimNextJob(queue.ProcessingJobType.ENCODE))?.id).toBe(claimed!.id)
+    })
+
+    it("immediately reclaims a restarting worker's own jobs without touching another replica's live jobs", async () => {
+        const { video: v1 } = await createVideoWithUpload(`own-a-${backend}`)
+        const { video: v2 } = await createVideoWithUpload(`own-b-${backend}`)
+        await queue.enqueueVideoJobs(v1.id)
+        await queue.enqueueVideoJobs(v2.id)
+
+        const jobA = await queue.claimNextJob(queue.ProcessingJobType.ENCODE, "worker-a")
+        const jobB = await queue.claimNextJob(queue.ProcessingJobType.ENCODE, "worker-b")
+        expect(jobA).not.toBeNull()
+        expect(jobB).not.toBeNull()
+
+        // worker-a restarts with the same workerId: its own job is reclaimed immediately, worker-b's stays RUNNING.
+        expect(await queue.resetStaleRunningJobs(queue.ProcessingJobType.ENCODE, "worker-a")).toBe(1)
+        expect(await db.processingJob.findUniqueOrThrow({ where: { id: jobA!.id } })).toMatchObject({
+            status: queue.ProcessingJobStatus.PENDING,
+            workerId: null,
+        })
+        expect(await db.processingJob.findUniqueOrThrow({ where: { id: jobB!.id } })).toMatchObject({
+            status: queue.ProcessingJobStatus.RUNNING,
+            workerId: "worker-b",
+        })
+        expect((await queue.claimNextJob(queue.ProcessingJobType.ENCODE, "worker-a"))?.id).toBe(jobA!.id)
+    })
+})
+
+describe("video-queue Valkey cleanup", () => {
+    it("drops a leftover Valkey entry for a finished job instead of requeueing it", async () => {
+        const { mock, restore } = installValkeyMock()
+        const errSpy = vi.spyOn(console, "error").mockImplementation(() => undefined)
+        try {
+            const { video } = await createVideoWithUpload("vk-cleanup")
+            await queue.enqueueVideoJobs(video.id)
+            const job = await queue.claimNextJob(queue.ProcessingJobType.ENCODE)
+
+            // Valkey cleanup fails: the database completion must still land.
+            mock.failNextLrem = true
+            await expect(queue.completeJob(job!, queue.ProcessingJobStatus.COMPLETED)).resolves.toBeUndefined()
+            expect(await db.processingJob.findUniqueOrThrow({ where: { id: job!.id } })).toMatchObject({
+                status: queue.ProcessingJobStatus.COMPLETED,
+            })
+            expect(await mock.lrange(processingKey(queue.ProcessingJobType.ENCODE), 0, -1)).toEqual([String(job!.id)])
+
+            // Recovery drops the leftover entry without requeueing the finished job.
+            expect(await queue.resetStaleRunningJobs(queue.ProcessingJobType.ENCODE)).toBe(0)
+            expect(await mock.lrange(processingKey(queue.ProcessingJobType.ENCODE), 0, -1)).toEqual([])
+            expect(await queue.claimNextJob(queue.ProcessingJobType.ENCODE)).toBeNull()
+        } finally {
+            errSpy.mockRestore()
+            restore()
         }
     })
 })
@@ -202,6 +297,7 @@ describe.each(QUEUE_BACKENDS)("video-queue failure handling (%s backend)", (back
             const claimed = await queue.claimNextJob(queue.ProcessingJobType.ENCODE)
             expect(claimed?.videoId).toBe(video.id)
             await queue.updateJobStage(claimed!.id, "720p", { videoId: video.id, type: queue.ProcessingJobType.ENCODE })
+            await expireLease(claimed!.id)
             expect(await queue.resetStaleRunningJobs(queue.ProcessingJobType.ENCODE)).toBe(1)
             expect(await db.processingJob.findUniqueOrThrow({ where: { id: claimed!.id } })).toMatchObject({
                 status: queue.ProcessingJobStatus.PENDING,
@@ -212,6 +308,7 @@ describe.each(QUEUE_BACKENDS)("video-queue failure handling (%s backend)", (back
         const last = await queue.claimNextJob(queue.ProcessingJobType.ENCODE)
         expect(last).not.toBeNull()
         await queue.updateJobStage(last!.id, "480p", { videoId: video.id, type: queue.ProcessingJobType.ENCODE })
+        await expireLease(last!.id)
         const dir = await writeEncodeOutputs(video.id, uploadPath, manifestPath)
 
         expect(await queue.resetStaleRunningJobs(queue.ProcessingJobType.ENCODE)).toBe(0)
