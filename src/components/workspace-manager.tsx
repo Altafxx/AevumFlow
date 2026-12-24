@@ -401,6 +401,15 @@ export function WorkspaceManager({ initial }: { initial: Settings }) {
                 </SettingsSection>
             )}
 
+            <SettingsSection
+                title="Videos & folders"
+                description={`${initial.videos.length} ${initial.videos.length === 1 ? "video" : "videos"} and ${initial.folders.length} ${initial.folders.length === 1 ? "folder" : "folders"} in ${workspace.name}.`}
+            >
+                <Button variant="outline" asChild>
+                    <a href={ROUTES.workspaceContent}>Open videos &amp; folders</a>
+                </Button>
+            </SettingsSection>
+
             {initial.canManageApiKeys && (
                 <WorkspaceApiKeysSection
                     workspaceName={workspace.name}

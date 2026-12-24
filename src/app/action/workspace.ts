@@ -14,9 +14,11 @@ import {
     canCreateInWorkspace,
     clearCurrentWorkspaceCookie,
     deleteWorkspaceAndContent,
+    folderListWhere,
     getWorkspaceContext,
     leaveWorkspaceRows,
     setCurrentWorkspaceCookie,
+    watchViewerFor,
     workspaceRoleFor,
 } from "@/lib/workspace"
 import {
@@ -30,6 +32,8 @@ import {
 import { Permission } from "@/lib/permission-map"
 import { isPrismaError } from "@/lib/prisma-errors"
 import { listApiKeysForWorkspace } from "@/lib/api-key"
+import { FolderVisibility } from "@/lib/folder-visibility"
+import { visibleVideoWhere } from "@/lib/video-visibility"
 
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000
 const NAME_MAX = 80
@@ -106,8 +110,9 @@ export async function fetchWorkspaceSettings() {
     const role = workspace.role
 
     const canManageApiKeys = role === WorkspaceRole.OWNER || role === WorkspaceRole.ADMIN
+    const viewer = await watchViewerFor(actor)
 
-    const [members, invites, apiKeys] = await Promise.all([
+    const [members, invites, apiKeys, videos, folders] = await Promise.all([
         db.workspaceMember.findMany({
             where: { workspaceId: workspace.id },
             orderBy: { createdAt: "asc" },
@@ -121,6 +126,26 @@ export async function fetchWorkspaceSettings() {
             })
             : Promise.resolve([]),
         canManageApiKeys ? listApiKeysForWorkspace(workspace.id) : Promise.resolve([]),
+        db.video.findMany({
+            where: { AND: [{ workspaceId: workspace.id }, visibleVideoWhere(viewer)] },
+            orderBy: { createdAt: "desc" },
+            include: {
+                folder: { select: { name: true } },
+                owner: { select: { name: true, email: true } },
+                tags: {
+                    include: { tag: { select: { name: true } } },
+                    orderBy: { tag: { name: "asc" } },
+                },
+            },
+        }),
+        db.folder.findMany({
+            where: folderListWhere(workspace.id, actor.id, role),
+            orderBy: { updatedAt: "desc" },
+            include: {
+                _count: { select: { Video: true, members: true } },
+                members: { where: { userId: actor.id }, select: { userId: true } },
+            },
+        }),
     ])
 
     return {
@@ -151,6 +176,28 @@ export async function fetchWorkspaceSettings() {
             role: invite.role,
             expiresAt: invite.expiresAt.toISOString(),
             createdAt: invite.createdAt.toISOString(),
+        })),
+        videos: videos.map((video) => ({
+            id: video.id,
+            publicId: video.publicId,
+            title: video.title,
+            visibility: video.visibility,
+            isProcessing: video.isProcessing,
+            isReady: video.isReady,
+            folderName: video.folder?.name ?? null,
+            ownerName: video.owner?.name || video.owner?.email || null,
+            tags: video.tags.map((entry) => entry.tag.name),
+            createdAt: video.createdAt.toISOString(),
+        })),
+        folders: folders.map((folder) => ({
+            id: folder.id,
+            publicId: folder.publicId,
+            name: folder.name,
+            visibility: folder.visibility,
+            videoCount: folder._count.Video,
+            memberCount: folder._count.members,
+            locked: folder.members.length === 0 && folder.visibility !== FolderVisibility.WORKSPACE,
+            createdAt: folder.createdAt.toISOString(),
         })),
     }
 }

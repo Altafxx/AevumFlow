@@ -19,6 +19,7 @@ export const ROUTES = {
     folders: "/folders",
     trash: "/trash",
     workspace: "/workspace",
+    workspaceContent: "/workspace/content",
     settings: "/settings",
     apiKeys: "/api-keys",
     statistics: "/statistics",
