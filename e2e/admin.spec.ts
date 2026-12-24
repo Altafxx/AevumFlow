@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test"
+import type { Locator, Page } from "@playwright/test"
 import { expect, expectSignedOut, signIn, test } from "./fixtures"
 import type { ProbeUser } from "./support/probe-users"
 
@@ -7,6 +7,14 @@ async function showAllRows(page: Page) {
     const panel = page.getByRole("tabpanel")
     await panel.getByLabel("Rows per page").click()
     await page.getByRole("option", { name: "100" }).click()
+}
+
+/** Never lets e2e send a real email: switches the ban notice off when local SMTP would allow it. */
+async function turnOffNotice(dialog: Locator, user: ProbeUser) {
+    const notice = dialog.getByRole("switch", { name: `Email ${user.name} about this` })
+    await expect(notice).toBeVisible()
+    if (await notice.isChecked()) await notice.click()
+    await expect(notice).not.toBeChecked()
 }
 
 async function expectBannedAtLogin(page: Page, user: ProbeUser) {
@@ -44,6 +52,7 @@ test.describe("admin panel", () => {
             await dialog.getByLabel("Duration").click()
             await page.getByRole("option", { name: "24 hours" }).click()
             await dialog.getByLabel("Reason (optional)").fill("E2E check")
+            await turnOffNotice(dialog, target)
             await dialog.getByRole("button", { name: "Ban user" }).click()
             await expect(page.getByText(`${target.name} has been banned`)).toBeVisible()
 
@@ -56,7 +65,9 @@ test.describe("admin panel", () => {
             await expect(row).toBeVisible()
             await expect(row.getByText("E2E check")).toBeVisible()
             await row.getByRole("button", { name: `Unban ${target.name}` }).click()
-            await page.getByRole("dialog", { name: "Unban user?" }).getByRole("button", { name: "Unban user" }).click()
+            const unbanDialog = page.getByRole("dialog", { name: "Unban user?" })
+            await turnOffNotice(unbanDialog, target)
+            await unbanDialog.getByRole("button", { name: "Unban user" }).click()
             await expect(page.getByText(`${target.name} has been unbanned`)).toBeVisible()
 
             await signIn(targetPage, target)

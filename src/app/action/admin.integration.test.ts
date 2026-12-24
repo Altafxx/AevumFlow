@@ -13,6 +13,16 @@ const state = vi.hoisted(() => ({
     session: null as null | { user: { id: string; email: string } },
     queue: { running: false, currentId: null as number | null, stage: null as string | null },
     workspaceCookie: undefined as string | undefined,
+    mail: { available: false, fail: false, sent: [] as { to: string; subject: string; text: string; html: string }[] },
+}))
+
+vi.mock("@/lib/smtp", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/lib/smtp")>()),
+    mailDeliveryAvailable: async () => state.mail.available,
+    sendMail: async (message: { to: string; subject: string; text: string; html: string }) => {
+        if (state.mail.fail) throw new Error("SMTP connection refused")
+        state.mail.sent.push(message)
+    },
 }))
 
 vi.mock("next/headers", () => ({
@@ -76,6 +86,7 @@ beforeEach(async () => {
     state.session = null
     state.queue = { running: false, currentId: null, stage: null }
     state.workspaceCookie = undefined
+    state.mail = { available: false, fail: false, sent: [] }
 })
 
 async function account(id: string, role: Role) {
@@ -485,7 +496,7 @@ describe("video and folder management", () => {
         expect(await admin.banUser(superAdmin.id)).toEqual({ error: "You can only ban accounts below your role" })
 
         // Admin bans a regular user
-        expect(await admin.banUser(user.id, "  Spam uploads  ")).toEqual({ ok: true })
+        expect(await admin.banUser(user.id, "  Spam uploads  ")).toEqual({ ok: true, notice: "not-requested" })
         const bannedRow = await db.user.findUniqueOrThrow({ where: { id: user.id } })
         expect(bannedRow.bannedAt).not.toBeNull()
         expect(bannedRow.banReason).toBe("Spam uploads")
@@ -498,7 +509,7 @@ describe("video and folder management", () => {
         expect(await admin.banUser(user.id)).toEqual({ error: "That account is already banned" })
 
         // Unban restores personal API key access
-        expect(await admin.unbanUser(user.id)).toEqual({ ok: true })
+        expect(await admin.unbanUser(user.id)).toEqual({ ok: true, notice: "not-requested" })
         const unbannedRow = await db.user.findUniqueOrThrow({ where: { id: user.id } })
         expect(unbannedRow.bannedAt).toBeNull()
         expect(unbannedRow.banExpiresAt).toBeNull()
@@ -506,7 +517,7 @@ describe("video and folder management", () => {
         expect(await viewerForApiKey(createdKey.secret)).toMatchObject({ kind: "user", userId: user.id })
 
         // Temporary ban sets banExpiresAt and automatically lifts once expired
-        expect(await admin.banUser(user.id, "Cooldown", "24h")).toEqual({ ok: true })
+        expect(await admin.banUser(user.id, "Cooldown", "24h")).toEqual({ ok: true, notice: "not-requested" })
         const tempBanned = await db.user.findUniqueOrThrow({ where: { id: user.id } })
         expect(tempBanned.banExpiresAt).not.toBeNull()
         expect(await viewerForApiKey(createdKey.secret)).toBeNull()
@@ -517,6 +528,51 @@ describe("video and folder management", () => {
             data: { banExpiresAt: new Date(Date.now() - 1000) },
         })
         expect(await viewerForApiKey(createdKey.secret)).toMatchObject({ kind: "user", userId: user.id })
-        expect(await admin.banUser(user.id, "Repeat offense", "7d")).toEqual({ ok: true })
+        expect(await admin.banUser(user.id, "Repeat offense", "7d")).toEqual({ ok: true, notice: "not-requested" })
+    })
+
+    it("emails a ban or unban notice only when asked, to a verified address, and never undoes the ban when sending fails", async () => {
+        const { admin: staffAdmin, user } = await staff()
+        const unverified = await account("unverified", Role.USER)
+        await db.user.update({ where: { id: user.id }, data: { emailVerified: new Date() } })
+        await db.user.update({ where: { id: unverified.id }, data: { emailVerified: null } })
+        signIn(staffAdmin)
+
+        // Mail off: the ban still happens and nothing is sent.
+        expect(await admin.banUser(user.id, "Spam", "24h", true)).toEqual({ ok: true, notice: "unavailable" })
+        expect(state.mail.sent).toEqual([])
+        expect(await admin.unbanUser(user.id)).toEqual({ ok: true, notice: "not-requested" })
+
+        state.mail.available = true
+        expect(await admin.banUser(user.id, "Spam <b>uploads</b>", "24h", true)).toEqual({ ok: true, notice: "sent" })
+        expect(state.mail.sent).toHaveLength(1)
+        const [banMail] = state.mail.sent
+        expect(banMail.to).toBe("user@example.test")
+        expect(banMail.subject).toBe("Your AevumFlow account is suspended")
+        expect(banMail.text).toContain("Reason: Spam <b>uploads</b>")
+        expect(banMail.text).toMatch(/Ends .+ UTC\./)
+        expect(banMail.html).toContain("Spam &lt;b&gt;uploads&lt;/b&gt;")
+        expect(banMail.html).not.toContain("<b>uploads</b>")
+
+        expect(await admin.unbanUser(user.id, true)).toEqual({ ok: true, notice: "sent" })
+        expect(state.mail.sent[1]).toMatchObject({ to: "user@example.test", subject: "Your AevumFlow account is active again" })
+        expect(state.mail.sent[1].text).toContain("/login")
+
+        // Not asked: nothing is sent, even with mail on. A non-boolean flag counts as not asked.
+        expect(await admin.banUser(user.id)).toEqual({ ok: true, notice: "not-requested" })
+        expect(await admin.unbanUser(user.id, "yes" as unknown as boolean)).toEqual({ ok: true, notice: "not-requested" })
+        expect(state.mail.sent).toHaveLength(2)
+
+        // Unverified address: no notice.
+        expect(await admin.banUser(unverified.id, undefined, undefined, true)).toEqual({ ok: true, notice: "unavailable" })
+        expect(state.mail.sent).toHaveLength(2)
+
+        // Delivery failure: the ban is saved and reported as failed.
+        state.mail.fail = true
+        expect(await admin.banUser(user.id, undefined, "permanent", true)).toEqual({ ok: true, notice: "failed" })
+        const row = await db.user.findUniqueOrThrow({ where: { id: user.id } })
+        expect(row.bannedAt).not.toBeNull()
+        expect(row.banExpiresAt).toBeNull()
+        expect(await db.userSession.count({ where: { userId: user.id, revokedAt: null } })).toBe(0)
     })
 })

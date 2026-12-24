@@ -10,7 +10,7 @@ import type { AdminUser } from "./types"
 import { UserBanButton } from "./user-controls"
 
 /** Renders the sortable Admin → Banned table listing actively banned accounts with ban type, expiry, reason, and unban action. */
-export function BannedUsersTableV1({ users, actorRole }: { users: AdminUser[]; actorRole: Role }) {
+export function BannedUsersTableV1({ users, actorRole, mailAvailable = false }: { users: AdminUser[]; actorRole: Role; mailAvailable?: boolean }) {
     const { t, locale } = useI18n()
     return (
         <ResourceTableV1
@@ -98,7 +98,7 @@ export function BannedUsersTableV1({ users, actorRole }: { users: AdminUser[]; a
                     header: "",
                     cell: (user) => (
                         <div className="flex items-center justify-end">
-                            <UserBanButton user={user} actorRole={actorRole} />
+                            <UserBanButton user={user} actorRole={actorRole} mailAvailable={mailAvailable} />
                         </div>
                     ),
                 },

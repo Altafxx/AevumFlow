@@ -5,6 +5,7 @@ import { PaginationNav } from "@/components/pagination-nav"
 import { VideoSearchBar } from "@/components/video-search-bar"
 import { getServerTranslations } from "@/lib/i18n/server"
 import { getSiteSettings } from "@/lib/site-settings"
+import { cn } from "@/lib/utils"
 import { parsePage } from "@/lib/pagination"
 import { hasVideoSearch, parseVideoSearch, videoSearchHref, videoSearchQuery, type VideoSearch } from "@/lib/video-search"
 import { FolderClosed, Lock, Upload } from "lucide-react"
@@ -27,6 +28,10 @@ async function HomeSearchResults({ search, page }: { search: VideoSearch; page: 
         getServerTranslations(),
     ])
     if (!results) redirect(ROUTES.explore)
+    const query = [...search.words, ...search.tags.map((tag) => `#${tag}`)].join(" ")
+    const countKey = query
+        ? (results.total === 1 ? "search.resultsFor.one" : "search.resultsFor.other")
+        : (results.total === 1 ? "search.results.one" : "search.results.other")
 
     return (
         <main className="relative isolate mx-auto w-full max-w-7xl pb-24 pt-10 sm:pt-14">
@@ -37,8 +42,8 @@ async function HomeSearchResults({ search, page }: { search: VideoSearch; page: 
                 <VideoSearchBar className="mt-6" />
             </header>
             <section className="mt-10" aria-labelledby="search-results">
-                <h2 id="search-results" className="mb-5 text-sm text-muted-foreground">
-                    {t(results.total === 1 ? "search.results.one" : "search.results.other", { count: results.total })}
+                <h2 id="search-results" className={cn("mb-5 text-sm text-muted-foreground", results.total === 0 && "sr-only")}>
+                    {t(countKey, { count: results.total, query })}
                 </h2>
                 <VideoGrid
                     videos={results.items}

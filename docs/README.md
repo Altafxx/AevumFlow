@@ -59,7 +59,7 @@ Explore, Home, `/workspace/content`, and the admin **Videos** tab have a search 
 
 - `q`: words to find. Every plain word must appear in the title or description (case-insensitive for ASCII letters). The admin Videos tab also matches the uploader's name, username, or email. `%` and `_` split words and are never wildcards.
 - `#tag` in `q`, or `?tag=<tag>` (repeatable): every tag must be on the video.
-- `from` and `to`: an inclusive upload date range in `YYYY-MM-DD`. The bar adds `tz` (the browser's `getTimezoneOffset()` in minutes), so a day is the searcher's local day.
+- `from` and `to`: an inclusive upload date range in `YYYY-MM-DD`, set by the bar's **Upload date** menu (Today, Past 7 days, Past 30 days, and Past year set only `from`; Custom range sets either end). The bar adds `tz` (the browser's `getTimezoneOffset()` in minutes), so a day is the searcher's local day.
 
 Search only narrows what the page already shows: Explore stays Public-only, Home and workspace content keep the usual watch checks, and admin keeps trashed videos out. Results page with `?page=` (50 rows and **Load more** in admin). Home shows one flat list with a result count while a search is active. The query is parsed on the server in `src/lib/video-search.ts` (`parseVideoSearch`, `videoSearchWhere`).
 
@@ -188,6 +188,8 @@ The super admin can set lower accounts and can hand over the super admin role. C
 Admin tables load 50 rows at a time. Use **Load more** under a table for the next 50, and the totals above each tab are counted in the database, not from the rows on screen.
 
 Staff can also **ban** or **unban** accounts strictly below their own role (never themselves or the super admin), with an optional reason and either a permanent ban or a temporary duration (**1 hour**, **24 hours**, **7 days**, or **30 days**). Banning immediately revokes all active sessions (including video playback on devices that were already signed in), blocks sign-in, and disables the user's personal API keys while leaving workspace API keys intact. Active bans are listed on the **Banned** tab (`/admin/banned`), where staff can also unban accounts.
+
+When SMTP is on and the account has a verified email, the ban and unban dialogs show **Email <name> about this** (on by default). The notice is sent in English after the change is saved: a ban notice includes a temporary ban's end time in UTC and the reason, if one was given, and an unban notice links to sign in. If sending fails, the ban or unban still stands and staff see a warning. A temporary ban that simply runs out sends no email. The messages are built in `src/lib/ban-notice.ts`.
 
 ### Settings
 

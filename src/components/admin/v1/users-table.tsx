@@ -10,7 +10,7 @@ import type { AdminUser } from "./types"
 import { UserBanButton, UserProfileButton, UserRoleControl } from "./user-controls"
 
 /** Renders the sortable Admin → Users table with role controls and super-admin profile editing. */
-export function UsersTableV1({ users, actorRole }: { users: AdminUser[]; actorRole: Role }) {
+export function UsersTableV1({ users, actorRole, mailAvailable = false }: { users: AdminUser[]; actorRole: Role; mailAvailable?: boolean }) {
     const { t } = useI18n()
     return (
         <ResourceTableV1
@@ -89,7 +89,7 @@ export function UsersTableV1({ users, actorRole }: { users: AdminUser[]; actorRo
                             {isSuperAdminRole(actorRole) ? (
                                 <UserProfileButton user={user} actorRole={actorRole} />
                             ) : null}
-                            <UserBanButton user={user} actorRole={actorRole} />
+                            <UserBanButton user={user} actorRole={actorRole} mailAvailable={mailAvailable} />
                         </div>
                     ),
                 },

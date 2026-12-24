@@ -30,6 +30,7 @@ export function PagedAdminTable<Kind extends AdminDirectoryKind>({
     canManage,
     actorRole,
     searchQuery = "",
+    mailAvailable = false,
 }: {
     kind: Kind
     initialRows: RowsByKind[Kind]
@@ -38,6 +39,7 @@ export function PagedAdminTable<Kind extends AdminDirectoryKind>({
     actorRole: Role
     /** Video search query string the first page was loaded with, so "Load more" pages through the same matches. */
     searchQuery?: string
+    mailAvailable?: boolean
 }) {
     const { t } = useI18n()
     const [rows, setRows] = useState<RowsByKind[Kind]>(initialRows)
@@ -68,7 +70,7 @@ export function PagedAdminTable<Kind extends AdminDirectoryKind>({
             {kind === "videos" ? <VideosTableV1 videos={rows as AdminVideo[]} canManage={canManage} searching={searchQuery !== ""} /> : null}
             {kind === "trash" ? <TrashTableV1 videos={rows as AdminVideo[]} canManage={canManage} /> : null}
             {kind === "folders" ? <FoldersTableV1 folders={rows as AdminFolder[]} canManage={canManage} /> : null}
-            {kind === "users" ? <UsersTableV1 users={rows as AdminUser[]} actorRole={actorRole} /> : null}
+            {kind === "users" ? <UsersTableV1 users={rows as AdminUser[]} actorRole={actorRole} mailAvailable={mailAvailable} /> : null}
             {hasMore ? (
                 <div className="flex justify-center">
                     <Button type="button" variant="outline" onClick={() => void loadMore()} disabled={loading}>

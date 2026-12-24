@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Switch } from "@/components/ui/switch"
 import { useI18n } from "@/components/i18n-provider"
 import { Role, canBanUser, canChangeUserRole, isSuperAdminRole, rolesUpTo } from "@/lib/permission-map"
 import { Ban, Pencil, RotateCcw } from "lucide-react"
@@ -202,28 +203,42 @@ export function UserProfileButton({ user, actorRole }: { user: AdminUser; actorR
     )
 }
 
-/** Renders a ban/unban icon button and confirmation dialog (supporting permanent and temporary durations) for lower-ranked user rows. */
-export function UserBanButton({ user, actorRole }: { user: AdminUser; actorRole: Role }) {
+/**
+ * Renders a ban/unban icon button and confirmation dialog (supporting permanent and temporary durations) for lower-ranked user rows.
+ * When mail can be sent and the account has a verified address, the dialog offers to email the user about the change.
+ */
+export function UserBanButton({ user, actorRole, mailAvailable = false }: { user: AdminUser; actorRole: Role; mailAvailable?: boolean }) {
     const { t, locale } = useI18n()
     const [open, setOpen] = useState(false)
     const [reason, setReason] = useState("")
     const [duration, setDuration] = useState<BanDuration>("permanent")
+    const [notify, setNotify] = useState(true)
     const [saving, setSaving] = useState(false)
 
     if (!canBanUser(actorRole, user.role)) return null
 
     const label = displayName(user.name) === "—" ? displayName(user.email) : displayName(user.name)
     const banned = Boolean(user.bannedAt)
+    const canEmail = mailAvailable && user.emailVerified && Boolean(user.email)
+    const emailHint = !mailAvailable
+        ? t("admin.users.notifyMailOff")
+        : canEmail
+            ? t(banned ? "admin.users.notifyHint" : "admin.users.notifyHintBan", { email: user.email ?? "" })
+            : t("admin.users.notifyUnverified")
 
     async function submit() {
         try {
             setSaving(true)
-            const result = banned ? await unbanUser(user.id) : await banUser(user.id, reason, duration)
+            const sendNotice = canEmail && notify
+            const result = banned ? await unbanUser(user.id, sendNotice) : await banUser(user.id, reason, duration, sendNotice)
             if ("error" in result) {
                 toast.error(result.error)
                 return
             }
-            toast.success(banned ? t("admin.users.unbanned", { name: label }) : t("admin.users.bannedToast", { name: label }))
+            toast.success(banned ? t("admin.users.unbanned", { name: label }) : t("admin.users.bannedToast", { name: label }), {
+                description: result.notice === "sent" ? t("admin.users.notifySent", { email: user.email ?? "" }) : undefined,
+            })
+            if (result.notice === "failed" || result.notice === "unavailable") toast.warning(t("admin.users.notifyFailed", { name: label }))
             setOpen(false)
         } catch {
             toast.error(banned ? t("admin.users.unbanFailed") : t("admin.users.banFailed"))
@@ -244,6 +259,7 @@ export function UserBanButton({ user, actorRole }: { user: AdminUser; actorRole:
                 onClick={() => {
                     setReason("")
                     setDuration("permanent")
+                    setNotify(true)
                     setOpen(true)
                 }}
             >
@@ -299,6 +315,18 @@ export function UserBanButton({ user, actorRole }: { user: AdminUser; actorRole:
                             </div>
                         </div>
                     )}
+                    <div className="flex items-start justify-between gap-4 rounded-md border px-3 py-2.5">
+                        <div className="min-w-0 space-y-0.5">
+                            <Label htmlFor={`ban-notify-${user.id}`}>{t("admin.users.notifyLabel", { name: label })}</Label>
+                            <p className="break-words text-sm text-muted-foreground">{emailHint}</p>
+                        </div>
+                        <Switch
+                            id={`ban-notify-${user.id}`}
+                            checked={canEmail && notify}
+                            onCheckedChange={setNotify}
+                            disabled={!canEmail || saving}
+                        />
+                    </div>
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={saving}>
                             {t("common.cancel")}

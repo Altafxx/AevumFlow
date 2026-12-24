@@ -3,7 +3,7 @@ import { fetchAdminDirectory } from "@/app/action/admin-directory"
 import { AdminPanelV1 } from "@/components/admin/v1"
 import type { AdminTab } from "@/lib/routes"
 import { getSiteSettings } from "@/lib/site-settings"
-import { getSmtpAdminView } from "@/lib/smtp"
+import { getSmtpAdminView, mailDeliveryAvailable } from "@/lib/smtp"
 import { parseVideoSearch, videoSearchQuery } from "@/lib/video-search"
 
 /**
@@ -18,10 +18,11 @@ export async function AdminPageContent({
     searchParams?: Record<string, string | string[] | undefined>
 }) {
     const videoSearch = tab === "videos" ? videoSearchQuery(parseVideoSearch(searchParams)) : ""
-    const [admin, settings, smtp, queue] = await Promise.all([
+    const [admin, settings, smtp, mailAvailable, queue] = await Promise.all([
         fetchAdminDirectory(videoSearch),
         getSiteSettings(),
         getSmtpAdminView(),
+        mailDeliveryAvailable(),
         fetchVideoQueue(),
     ])
 
@@ -38,6 +39,7 @@ export async function AdminPageContent({
             thumbnailWorkerConcurrency={settings.thumbnailWorkerConcurrency}
             maxUploadSizeMb={settings.maxUploadSizeMb}
             smtp={smtp}
+            mailAvailable={mailAvailable}
             queue={queue}
             initialTab={tab}
             videoSearch={videoSearch}

@@ -14,6 +14,7 @@ import { emailSchema, fullNameFromParts, userProfileDetailsSchema } from "@/lib/
 import { zodError } from "@/lib/schemas/result"
 import { isUserBanned, parseBanDuration } from "@/lib/user-ban"
 import { requireSuperAdmin } from "@/lib/admin-guards"
+import { sendBanNotice } from "@/lib/ban-notice"
 
 /** Changes a user's site role within the staff actor's role ceiling and revalidates `/admin`. */
 export async function updateUserRole(userId: string, role: string) {
@@ -85,9 +86,10 @@ export async function disableApiKey(id: string) {
 
 /**
  * Bans a lower-ranked user account (permanently or for a temporary duration), immediately revoking all of their active sessions,
- * and revalidates `/admin`. Staff cannot ban themselves or accounts with an equal or higher role.
+ * and revalidates `/admin`. Staff cannot ban themselves or accounts with an equal or higher role. With `notify`, the user is
+ * emailed after the ban is saved; `notice` reports how that went, and a failed email never undoes the ban.
  */
-export async function banUser(userId: string, reason?: string, duration?: string) {
+export async function banUser(userId: string, reason?: string, duration?: string, notify?: boolean) {
     const { t } = await getServerTranslations()
     const actor = await getActor()
     if (!actor.id || !isStaffRole(actor.role)) return { error: t("server.common.permissionDenied") }
@@ -104,7 +106,7 @@ export async function banUser(userId: string, reason?: string, duration?: string
 
     const target = await db.user.findUnique({
         where: { id: userId },
-        select: { id: true, role: true, bannedAt: true, banExpiresAt: true },
+        select: { id: true, role: true, bannedAt: true, banExpiresAt: true, email: true, emailVerified: true },
     })
     if (!target) return { error: t("server.common.thatAccountNotFound") }
     if (!canBanUser(actor.role, target.role)) {
@@ -130,18 +132,23 @@ export async function banUser(userId: string, reason?: string, duration?: string
         duration: duration ?? "permanent",
     })
     revalidatePath(ROUTES.admin)
-    return { ok: true as const }
+    const notice = await sendBanNotice(
+        target,
+        { kind: "ban", reason: trimmedReason || null, expiresAt: parsedDuration.expiresAt },
+        notify === true,
+    )
+    return { ok: true as const, notice }
 }
 
-/** Lifts an active permanent or temporary ban on a lower-ranked user account and revalidates `/admin`. */
-export async function unbanUser(userId: string) {
+/** Lifts an active permanent or temporary ban on a lower-ranked user account and revalidates `/admin`, emailing the user with `notify`. */
+export async function unbanUser(userId: string, notify?: boolean) {
     const { t } = await getServerTranslations()
     const actor = await getActor()
     if (!actor.id || !isStaffRole(actor.role)) return { error: t("server.common.permissionDenied") }
 
     const target = await db.user.findUnique({
         where: { id: userId },
-        select: { id: true, role: true, bannedAt: true, banExpiresAt: true },
+        select: { id: true, role: true, bannedAt: true, banExpiresAt: true, email: true, emailVerified: true },
     })
     if (!target) return { error: t("server.common.thatAccountNotFound") }
     if (!canBanUser(actor.role, target.role)) {
@@ -156,5 +163,6 @@ export async function unbanUser(userId: string) {
 
     log.info("Admin unbanned user", { event: "admin.user_unbanned", actorId: actor.id, targetUserId: userId })
     revalidatePath(ROUTES.admin)
-    return { ok: true as const }
+    const notice = await sendBanNotice(target, { kind: "unban" }, notify === true)
+    return { ok: true as const, notice }
 }

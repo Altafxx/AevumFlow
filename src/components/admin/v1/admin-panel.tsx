@@ -33,6 +33,7 @@ export async function AdminPanelV1({
     thumbnailWorkerConcurrency,
     maxUploadSizeMb,
     smtp,
+    mailAvailable = false,
     queue,
     initialTab = "videos",
     videoSearch = "",
@@ -48,6 +49,8 @@ export async function AdminPanelV1({
     thumbnailWorkerConcurrency: number
     maxUploadSizeMb: number
     smtp: SmtpAdminView
+    /** Whether SMTP is on and configured, so ban and unban dialogs can offer to email the user. */
+    mailAvailable?: boolean
     queue: VideoQueueJob[]
     initialTab?: AdminTab
     /** Videos tab search as a query string, already applied to `directory.videos` and `counts.videosMatching`. */
@@ -179,7 +182,7 @@ export async function AdminPanelV1({
                                 ? t("admin.section.usersManage")
                                 : t("admin.section.usersView")}
                         >
-                            <PagedAdminTable kind="users" initialRows={directory.users} total={counts.users} canManage={canManage} actorRole={actorRole} />
+                            <PagedAdminTable kind="users" initialRows={directory.users} total={counts.users} canManage={canManage} actorRole={actorRole} mailAvailable={mailAvailable} />
                         </TableSection>
                     </TabsContent>
 
@@ -187,7 +190,7 @@ export async function AdminPanelV1({
                         <TableSection
                             description={t("admin.section.banned")}
                         >
-                            <BannedUsersTableV1 users={bannedUsers} actorRole={actorRole} />
+                            <BannedUsersTableV1 users={bannedUsers} actorRole={actorRole} mailAvailable={mailAvailable} />
                         </TableSection>
                     </TabsContent>
 
