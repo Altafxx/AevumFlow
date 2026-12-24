@@ -109,6 +109,7 @@ services:
         - THUMBNAIL_WORKER_CONCURRENCY=${THUMBNAIL_WORKER_CONCURRENCY:-1}
         - QUEUE_BACKEND=${QUEUE_BACKEND:-valkey}
         - VALKEY_URL=${VALKEY_URL:-redis://valkey:6379}
+        - FFMPEG_ENCODE_TIMEOUT_SECONDS=${FFMPEG_ENCODE_TIMEOUT_SECONDS:-3600}
       volumes:
         - ./data/json:/app/data/json
         - ./data/vod:/app/data/vod
@@ -141,6 +142,7 @@ services:
         - MINIO_SECRET_KEY=${MINIO_SECRET_KEY:-password}
         - MINIO_USE_SSL=${MINIO_USE_SSL:-false}
         - MINIO_BUCKET=${MINIO_BUCKET:-thumbnails}
+        - FFMPEG_THUMBNAIL_TIMEOUT_SECONDS=${FFMPEG_THUMBNAIL_TIMEOUT_SECONDS:-300}
       volumes:
         - ./data/vod:/app/data/vod
         - ./data/previews:/app/data/previews

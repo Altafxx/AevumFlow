@@ -4,6 +4,7 @@ import { getServerTranslations } from "@/lib/i18n/server"
 
 import { revalidatePath } from "next/cache"
 import { getActor } from "@/lib/access"
+import { requireSuperAdmin } from "@/lib/admin-guards"
 import { db } from "@/lib/db-client"
 import { createLogger } from "@/lib/logger"
 
@@ -100,13 +101,11 @@ export async function updateSiteSettings(input: {
     return { ok: true as const }
 }
 
-/** Ensures the caller is a signed-in staff member, returning an error payload otherwise. */
-async function requireStaff() {
+/** Ensures the caller is the signed-in super admin, the only role that may read or change SMTP settings. */
+async function requireSmtpAdmin() {
     const { t } = await getServerTranslations()
-    const actor = await getActor()
-    if (!actor.id || !isStaffRole(actor.role)) {
-        return { error: t("server.settings.noPermission") }
-    }
+    const actor = await requireSuperAdmin()
+    if (!actor) return { error: t("server.settings.noPermission") }
     return { actor }
 }
 
@@ -133,7 +132,7 @@ function smtpFields(input: {
     }
 }
 
-/** Staff-only action that validates and persists SMTP server configuration in site settings. */
+/** Super-admin-only action that validates and persists SMTP server configuration in site settings. */
 export async function updateSmtpSettings(input: {
     host: string
     port: number
@@ -144,7 +143,7 @@ export async function updateSmtpSettings(input: {
     from: string
     rejectUnauthorized: boolean
 }) {
-    const staff = await requireStaff()
+    const staff = await requireSmtpAdmin()
     if ("error" in staff) return staff
 
     const parsed = await composeSmtpSettings(smtpFields(input))
@@ -170,9 +169,9 @@ export async function updateSmtpSettings(input: {
     return { ok: true as const }
 }
 
-/** Staff-only action that toggles SMTP on or off without clearing saved server settings, and revalidates auth and settings pages. */
+/** Super-admin-only action that toggles SMTP on or off without clearing saved server settings, and revalidates auth and settings pages. */
 export async function setSmtpEnabled(enabled: boolean) {
-    const staff = await requireStaff()
+    const staff = await requireSmtpAdmin()
     if ("error" in staff) return staff
 
     await db.siteSettings.upsert({
@@ -190,7 +189,7 @@ export async function setSmtpEnabled(enabled: boolean) {
     return { ok: true as const }
 }
 
-/** Staff-only action that sends a test email using the provided SMTP settings; requires SMTP to be enabled. */
+/** Super-admin-only action that sends a test email using the provided SMTP settings; requires SMTP to be enabled. */
 export async function sendSmtpTest(input: {
     host: string
     port: number
@@ -203,7 +202,7 @@ export async function sendSmtpTest(input: {
     to: string
 }) {
     const { t } = await getServerTranslations()
-    const staff = await requireStaff()
+    const staff = await requireSmtpAdmin()
     if ("error" in staff) return staff
 
     if (!await isSmtpEnabled()) {

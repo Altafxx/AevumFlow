@@ -217,7 +217,11 @@ export async function AdminPanelV1({
                             maxUploadSizeMb={maxUploadSizeMb}
                             smtpEnabled={smtp.enabled}
                         />
-                        <SmtpSettingsForm {...smtp} />
+                        {canManage ? (
+                            <SmtpSettingsForm {...smtp} />
+                        ) : (
+                            <p className="mt-10 text-sm text-muted-foreground">{t("admin.smtp.superAdminOnly")}</p>
+                        )}
                     </TabsContent>
                 </AdminTabs>
             </QueueLive>

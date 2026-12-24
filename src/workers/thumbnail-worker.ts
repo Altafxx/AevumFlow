@@ -8,6 +8,7 @@ import { tmpdir } from 'os';
 import { db } from '@/lib/db-client';
 import { thumbnailBucket } from '@/lib/thumbnail-storage';
 import { createLogger } from '@/lib/logger';
+import { ffmpegTimeoutSeconds } from '@/lib/worker-limits';
 import type { VideoJob } from '@/workers/resolution-worker';
 
 const log = createLogger('worker-thumbnail');
@@ -47,7 +48,7 @@ export async function processVideoThumbnail(data: VideoJob, onProgress?: (stage:
 
         // Generate thumbnail
         await new Promise((resolve, reject) => {
-            Ffmpeg(data.videopath)
+            Ffmpeg(data.videopath, { timeout: ffmpegTimeoutSeconds('thumbnail') })
                 .takeScreenshots({
                     count: 1,
                     timemarks: ['2'],

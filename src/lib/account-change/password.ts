@@ -1,5 +1,8 @@
 import { hash } from "bcrypt"
+import { getServerSession } from "next-auth"
+import { authOptions } from "@/lib/auth-options"
 import { db } from "@/lib/db-client"
+import { revokeOtherUserSessions } from "@/lib/user-sessions"
 import { getServerTranslations } from "@/lib/i18n/server"
 import {
     changeCodes,
@@ -64,7 +67,7 @@ export async function verifyPasswordCode(code: string): Promise<Result> {
     return settings ? { ok: true, settings } : { error: t("server.accountChange.confirmCodeFailed") }
 }
 
-/** Validates the new password, saves its bcrypt hash, and clears pending password-change challenges. */
+/** Validates the new password, saves its bcrypt hash, clears pending password-change challenges, and signs out every other session. */
 async function savePassword(userId: string, password: string, confirmation: string): Promise<Result> {
     const { t, locale } = await getServerTranslations()
     const invalid = passwordError(password, confirmation, locale)
@@ -77,6 +80,8 @@ async function savePassword(userId: string, password: string, confirmation: stri
     await db.accountChangeChallenge.deleteMany({
         where: { userId, purpose: { in: [PASSWORD, PASSWORD_UNLOCKED] } },
     })
+    const session = await getServerSession(authOptions)
+    await revokeOtherUserSessions(userId, session?.sessionId ?? null)
     const settings = await accountSettingsFor(userId)
     return settings ? { ok: true, settings } : { error: t("server.accountChange.passwordUpdateFailed") }
 }

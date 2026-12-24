@@ -69,9 +69,10 @@ export type VideoQueueJob = {
     filename: string
     ownerName: string | null
     createdAt: string
-    state: "running" | "waiting"
-    position: number
+    state: "running" | "waiting" | "failed"
+    position: number | null
     resolution: string | null
+    retryable: boolean
 }
 
 export type AdminDirectory = {

@@ -315,6 +315,19 @@ describe("deleting and editing folders", () => {
         expect(await folders.deleteFolder(folder.id)).toMatchObject({ message: "Folder deleted successfully" })
     })
 
+    it("stops a folder creator who left the workspace from deleting the folder", async () => {
+        const owner = await user("owner")
+        const ws = await personalWorkspace(owner)
+        const creator = await user("creator")
+        await addMember(ws, creator, WorkspaceRole.MEMBER)
+        const folder = await createFolderAs(creator, ws, "Left behind")
+
+        await db.workspaceMember.delete({ where: { workspaceId_userId: { workspaceId: ws, userId: creator.id } } })
+        signIn(creator, ws)
+        expect(await folders.deleteFolder(folder.id)).toEqual({ error: "Permission denied" })
+        expect(await db.folder.count({ where: { id: folder.id } })).toBe(1)
+    })
+
     it("lets the workspace Owner delete any folder, but not workspace admins", async () => {
         const owner = await user("owner")
         const ws = await personalWorkspace(owner)

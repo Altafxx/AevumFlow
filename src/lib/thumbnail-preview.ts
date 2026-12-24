@@ -1,6 +1,7 @@
 import Ffmpeg from 'fluent-ffmpeg';
 import { copyFile, mkdir, readdir, symlink, unlink } from 'fs/promises';
 import { dirname, join, relative } from 'path';
+import { ffmpegTimeoutSeconds } from './worker-limits';
 
 /**
  * Preview files that can stand in for the still thumbnail.
@@ -57,7 +58,7 @@ export async function createThumbnailPreview(request: ThumbnailPreviewRequest) {
     return { kind: 'video' as const, ...preview };
 }
 
-/** Samples frames from a video via FFmpeg with a generated palette and writes a looping animated GIF to `outputPath`. */
+/** Samples frames from a video via FFmpeg with a generated palette and writes a looping animated GIF to `outputPath`, killed after the thumbnail timeout. */
 export async function generateGifPreview(options: {
     videoPath: string;
     outputPath: string;
@@ -88,7 +89,7 @@ export async function generateGifPreview(options: {
     await mkdir(dirname(options.outputPath), { recursive: true });
 
     await new Promise<void>((resolve, reject) => {
-        Ffmpeg(options.videoPath)
+        Ffmpeg(options.videoPath, { timeout: ffmpegTimeoutSeconds('thumbnail') })
             .complexFilter(filter, ['[v]'])
             .outputOptions([
                 '-frames:v', String(frameCount),

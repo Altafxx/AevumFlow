@@ -20,7 +20,7 @@ Signed-out visitors see **Sign in** and **Sign up**. Registration asks for a nam
 
 Five wrong passwords (or wrong two-factor codes) for one account within 15 minutes lock that account's sign-in for 15 minutes, and 20 failures from one IP address lock that address for 15 minutes. A locked sign-in is refused even with the right password, and the page says "Too many failed sign-ins. Try again in 15 minutes." Unknown emails and usernames lock the same way, so a lockout does not reveal whether an account exists. Resetting the password with **Forgot password?** lifts the account lock. The IP limit relies on nginx seeing the real client address: behind a reverse proxy or Cloudflare Tunnel (`cloudflared`), set `TRUSTED_PROXIES` (for example `172.18.0.0/16`) and `REAL_IP_HEADER` (`CF-Connecting-IP` for Cloudflare / `cloudflared`, or `X-Forwarded-For` for Traefik/Caddy/nginx) in `.env` and restart the `video` container. Otherwise every visitor shares one IP and 20 failures lock everyone out.
 
-**Forgot password?** appears on the sign-in page when SMTP is on and configured. It sends a one-hour link to the address on the account. The page says a link was sent even when that address has no account. The link opens a page to choose a new password and works once. Changing a password while signed in stays on **Settings**.
+**Forgot password?** appears on the sign-in page when SMTP is on and configured. It sends a one-hour link to the address on the account. The page says a link was sent even when that address has no account. The link opens a page to choose a new password and works once. Completing a reset signs out every signed-in device. Changing a password while signed in stays on **Settings**, and it signs out your other devices.
 
 The account menu has, from top to bottom:
 
@@ -61,7 +61,7 @@ Open a video to play it. The page shows the title, description, view count, fold
 
 While a video is processing, the player waits and the page says **Processing video**. Refresh after the renditions finish.
 
-On your own video (or any video in a workspace where your workspace role is Owner or Admin) you can change the title and description, move it to Trash, and set who can watch it. The title needs at least 2 characters. A blank description is cleared. Outside `/admin`, workspace roles decide who manages videos; inside `/admin`, only the super admin edits or deletes videos.
+On your own video (while your workspace role is Owner, Admin, or Member; a removed member or a Viewer loses this) or on any video in a workspace where your role is Owner or Admin, you can change the title and description, move it to Trash, and set who can watch it. The title needs at least 2 characters. A blank description is cleared. Outside `/admin`, workspace roles decide who manages videos; inside `/admin`, only the super admin edits or deletes videos.
 
 Videos have four privacy scopes:
 
@@ -155,7 +155,7 @@ Admins and the super admin open **Admin** from the bar. The page summarizes the 
 
 ### Queue
 
-Uploads are processed oldest first, up to the worker concurrency limit (1–64) set in Admin → Settings. This tab lists the videos being encoded and the ones waiting behind them. The running row starts with Thumbnail, then names each resolution, and ends with Preview. The list updates on its own. A video that failed encoding leaves the queue and shows as not ready on the Videos tab.
+Uploads are processed oldest first, up to the worker concurrency limit (1–64) set in Admin → Settings. This tab lists the videos being encoded and the ones waiting behind them. The running row starts with Thumbnail, then names each resolution, and ends with Preview. The list updates on its own. A video whose encode failed shows as a red **Failed** row with the stage that failed. Super admins and admins can **Retry** it while its upload is still on disk. A failed encode deletes its partial files, and a job whose worker crashes three times is marked failed instead of retried forever.
 
 ### Videos
 
@@ -177,14 +177,14 @@ Staff can also **ban** or **unban** accounts strictly below their own role (neve
 
 ### Settings
 
-Both admins and the super admin can save these:
+Admins and the super admin can save these:
 
 - **Require email verification** for new signups
 - **Email a code to change email**
 - **Email a code to change password**
 - **Require an API key for public videos**
 - **Explore hover**: zoom, animated GIF, or muted video
-- **Email**: **Enable SMTP** turns mail on or off without clearing the saved server. Off stops forgot password, verification emails, account-change codes, and the test email. **Email name** is the name people see, and **From** is the address. The host, port, account, name, and From address stay saved, and the password is not shown again. Use the test send when SMTP is on and you want to check that mail works.
+**Email** (SMTP) is for the super admin only. Other staff see a notice instead. The super admin can use **Enable SMTP** to turn mail on or off without clearing the saved server. Off stops forgot password, verification emails, account-change codes, and the test email. **Email name** is the name people see, and **From** is the address. The host, port, account, name, and From address stay saved, and the password is not shown again. If you change the host or port, enter the password again; a saved password is only reused for the same server. Use the test send when SMTP is on and you want to check that mail works.
 
 A GIF or muted preview is created for new uploads. An older video that does not have one keeps the zoom.
 

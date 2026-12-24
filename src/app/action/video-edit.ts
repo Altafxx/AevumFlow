@@ -8,7 +8,7 @@ import { createLogger } from "@/lib/logger"
 const log = createLogger("action:video");
 import { revalidatePath } from "next/cache";
 import { getActor } from "@/lib/access";
-import { canManageItem } from "@/lib/workspace";
+import { canManageItem, isContributingOwner, workspaceRoleFor } from "@/lib/workspace";
 import { Permission, roleHasPermission } from "@/lib/permission-map";
 import { zodError } from "@/lib/schemas/result";
 import { ownerVideoSchema } from "@/lib/schemas/video";
@@ -56,7 +56,7 @@ export async function updateVideoDetails(videoId: number, title: string, descrip
     return { message: t("server.video.updated"), video: updated }
 }
 
-/** Updates a video's visibility scope and Private allowed-user list; restricted to the video's owner with `VIDEO_UPDATE` permission, then revalidates video pages. */
+/** Updates a video's visibility scope and Private allowed-user list; restricted to the video's owner while they can still create content in its workspace, then revalidates video pages. */
 export async function updateVideoPermissions(videoId: number, visibility: VideoVisibility, allowedUsers?: string[]) {
     const { t } = await getServerTranslations()
     const actor = await getActor()
@@ -69,7 +69,8 @@ export async function updateVideoPermissions(videoId: number, visibility: VideoV
         where: { id: videoId }
     });
 
-    if (!video || video.ownerId !== actor.id || !roleHasPermission(actor.role, Permission.VIDEO_UPDATE)) {
+    const role = video ? await workspaceRoleFor(actor.id, video.workspaceId) : null
+    if (!video || !isContributingOwner(actor, video, role) || !roleHasPermission(actor.role, Permission.VIDEO_UPDATE)) {
         return failure(t("server.common.permissionDenied"));
     }
 

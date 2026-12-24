@@ -10,7 +10,7 @@ import { z } from "zod";
 import { fetchMaxUploadSizeMb } from "@/app/action/settings";
 import { createUploadFormSchema, uploadFormSchema } from "@/lib/schemas/video";
 import { DEFAULT_MAX_UPLOAD_SIZE_MB } from "@/lib/upload-limit";
-import { uploadVideo } from "@/app/action/video-upload";
+import { postVideoUpload } from "@/components/upload/upload-request";
 import { fetchFolders } from "@/app/action/folder";
 import { useRouter } from 'next/navigation'
 import { useI18n } from "@/components/i18n-provider";
@@ -129,14 +129,17 @@ export default function Upload() {
             }
 
             await toast.promise(
-                uploadVideo(
-                    title,
-                    video[0],
-                    description,
-                    folder || undefined,
-                    visibility,
-                    visibility === VideoVisibility.PRIVATE ? allowedUsers : [],
-                    tags,
+                postVideoUpload(
+                    {
+                        title,
+                        video: video[0],
+                        description,
+                        folder: folder || undefined,
+                        visibility,
+                        allowedUsers: visibility === VideoVisibility.PRIVATE ? allowedUsers : [],
+                        tags,
+                    },
+                    (status) => t("upload.requestFailed", { status }),
                 ).then((result) => {
                     if ("error" in result) throw new Error(result.error)
                     return router.refresh()

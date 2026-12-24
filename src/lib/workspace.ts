@@ -169,10 +169,10 @@ export function folderListWhere(workspaceId: string, userId: string, role: Works
     return { workspaceId, ...accessibleFolderWhere(userId) }
 }
 
-/** The folder creator and the workspace Owner can delete a folder. Its videos move to the workspace root. */
+/** The folder creator (while still in its workspace) and the workspace Owner can delete a folder. Its videos move to the workspace root. */
 export function canDeleteFolder(actor: Actor, folder: { ownerId: string | null }, role: WorkspaceRole | null) {
     if (!actor.id || !roleHasPermission(actor.role, Permission.FOLDER_DELETE)) return false
-    return folder.ownerId === actor.id || role === WorkspaceRole.OWNER
+    return (folder.ownerId === actor.id && role != null) || role === WorkspaceRole.OWNER
 }
 
 /** Looks up a user's role in a specific workspace, or returns null if they are not a member. */
@@ -190,9 +190,14 @@ export function canCreateInWorkspace(actor: Actor, role: WorkspaceRole | null, p
     return actor.id != null && roleHasPermission(actor.role, permission) && workspaceRoleHas(role, "CONTENT_CREATE")
 }
 
+/** Whether the actor uploaded or created the item and still holds a workspace role that can create content there. */
+export function isContributingOwner(actor: Actor, item: { ownerId: string | null }, role: WorkspaceRole | null) {
+    return actor.id != null && item.ownerId === actor.id && workspaceRoleHas(role, "CONTENT_CREATE")
+}
+
 /**
- * Uploaders keep control of their own items, and workspace owners and admins manage workspace
- * content. Outside `/admin`, platform roles do not override workspace roles.
+ * Uploaders keep control of their own items while they can still create content in the workspace, and
+ * workspace owners and admins manage workspace content. Outside `/admin`, platform roles do not override workspace roles.
  */
 export function canManageWorkspaceItem(
     actor: Actor,
@@ -201,7 +206,7 @@ export function canManageWorkspaceItem(
     permission: Permission,
 ) {
     if (!actor.id || !roleHasPermission(actor.role, permission)) return false
-    if (item.ownerId === actor.id) return true
+    if (isContributingOwner(actor, item, role)) return true
     return workspaceRoleHas(role, "CONTENT_MANAGE_ANY")
 }
 

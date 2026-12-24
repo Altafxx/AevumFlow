@@ -204,12 +204,19 @@ describe("password reset", () => {
         expect(await resetLib.previewPasswordResetToken(raw)).toBe("valid")
         expect(await resetLib.previewPasswordResetToken("zz")).toBe("invalid")
 
+        const future = new Date(Date.now() + 60_000)
+        await db.userSession.createMany({
+            data: [1, 2].map(() => ({ userId: user.id, createdAt: new Date(), lastSeenAt: new Date(), expiresAt: future })),
+        })
+
         expect(await reset.resetPasswordAction(raw, "newpassword", "different")).toEqual({ error: "Passwords do not match" })
+        expect(await db.userSession.count({ where: { userId: user.id, revokedAt: null } })).toBe(2)
         expect(await reset.resetPasswordAction(raw, "newpassword", "newpassword")).toEqual({ ok: true })
 
         const updated = await db.user.findUniqueOrThrow({ where: { id: user.id } })
         expect(await compare("newpassword", updated.hashedPassword!)).toBe(true)
         expect(await db.accountChangeChallenge.count({ where: { userId: user.id } })).toBe(0)
+        expect(await db.userSession.count({ where: { userId: user.id, revokedAt: null } })).toBe(0)
         expect(await reset.resetPasswordAction(raw, "another123", "another123")).toEqual({ error: expect.stringContaining("invalid") })
     })
 

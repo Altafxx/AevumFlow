@@ -51,3 +51,8 @@ env -u DATABASE_URL docker compose up -d --build
 ## Job Queue Backends (Valkey & SQLite)
 
 `src/lib/video-queue.ts` supports both Valkey (`QUEUE_BACKEND=valkey`, `VALKEY_URL=redis://valkey:6379`) and SQLite (`QUEUE_BACKEND=sqlite`). Any changes to enqueueing, claiming, stage reporting, retries, cleanup, or completion must keep both paths behaviorally equivalent.
+
+- A job interrupted during its third attempt (`MAX_JOB_ATTEMPTS` in `src/lib/worker-limits.ts`) is marked FAILED instead of re-queued. Retrying a video gives it three fresh attempts.
+- A failed encode removes its partial renditions, manifest and `VideoVersion` rows through `removeEncodeOutputs` (`src/lib/encode-outputs.ts`).
+- ffmpeg runs are killed after `FFMPEG_ENCODE_TIMEOUT_SECONDS` (default 3600) or `FFMPEG_THUMBNAIL_TIMEOUT_SECONDS` (default 300). The worker services in `docker-compose.yml` pass these through; recreate them after changing the values.
+- Uploads go through `/api/upload`, which checks the session, role and declared size before reading the body. nginx only allows the large body size on that path. Its security headers come from `src/lib/next-config/security-headers.ts` (Next) and `docker/nginx.conf` (HLS locations).

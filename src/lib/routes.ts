@@ -16,6 +16,7 @@ export const ROUTES = {
     home: "/home",
     explore: "/explore",
     upload: "/upload",
+    uploadApi: "/api/upload",
     folders: "/folders",
     trash: "/trash",
     workspace: "/workspace",

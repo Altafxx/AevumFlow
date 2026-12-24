@@ -9,9 +9,14 @@ const log = createLogger("video-queue")
 import { INTERNAL_TOKEN_HEADER, internalRequestToken } from "@/lib/internal-request"
 import { ROUTES } from "@/lib/routes"
 import { getValkeyClient, isValkeyEnabled } from "@/lib/valkey"
+import { removeEncodeOutputs } from "@/lib/encode-outputs"
+import { ACTIVE_STAGES_KEY, processingKey, queueKey } from "@/lib/video-queue-keys"
+import { MAX_JOB_ATTEMPTS } from "@/lib/worker-limits"
 import type { VideoJob } from "@/workers/resolution-worker"
 import { rm } from "fs/promises"
 import path from "path"
+
+export { readVideoQueueActivity } from "@/lib/video-queue-activity"
 
 export const ProcessingJobType = PrismaProcessingJobType
 export type ProcessingJobType = (typeof ProcessingJobType)[keyof typeof ProcessingJobType]
@@ -31,18 +36,13 @@ export type ClaimedJob = {
     }
 }
 
-const KEY_PREFIX = "aevumflow"
-const queueKey = (type: ProcessingJobType) => `${KEY_PREFIX}:queue:${type}`
-const processingKey = (type: ProcessingJobType) => `${KEY_PREFIX}:processing:${type}`
-const ACTIVE_STAGES_KEY = `${KEY_PREFIX}:active`
-
 /** Reports which queue backend is active: Valkey when configured, otherwise the SQLite DB queue. */
 export function queueBackendName(): "valkey" | "sqlite" {
     return isValkeyEnabled() ? "valkey" : "sqlite"
 }
 
 /**
- * Upserts PENDING thumbnail and encode jobs for a video (resetting any previous run) and pushes them onto Valkey when enabled.
+ * Upserts PENDING thumbnail and encode jobs for a video (resetting any previous run and its attempt count) and pushes them onto Valkey when enabled.
  * The DB row is the source of truth; a failed Valkey push is logged and later recovered by `syncPendingJobsToValkey`.
  */
 export async function enqueueVideoJobs(videoId: number) {
@@ -55,6 +55,7 @@ export async function enqueueVideoJobs(videoId: number) {
                 status: ProcessingJobStatus.PENDING,
                 stage: null,
                 error: null,
+                attempts: 0,
                 startedAt: null,
                 completedAt: null,
             },
@@ -104,12 +105,21 @@ export async function syncPendingJobsToValkey(type: ProcessingJobType) {
 }
 
 /**
- * Requeues jobs of a type left RUNNING by an interrupted worker: moves Valkey processing entries back to the queue front,
- * resets RUNNING DB rows to PENDING, and resyncs Valkey. Returns the number of jobs requeued.
+ * Recovers jobs of a type left RUNNING by an interrupted worker: jobs that already used `MAX_JOB_ATTEMPTS` are marked FAILED,
+ * the rest move from Valkey's processing list back to the queue front and from RUNNING to PENDING in the DB. Returns the number requeued.
  */
 export async function resetStaleRunningJobs(type: ProcessingJobType) {
     const valkey = getValkeyClient()
     let requeued = 0
+
+    const exhausted = await db.processingJob.findMany({
+        where: { type, status: ProcessingJobStatus.RUNNING, attempts: { gte: MAX_JOB_ATTEMPTS } },
+        select: { id: true, videoId: true, type: true, video: { select: { id: true, publicId: true, path: true, filename: true } } },
+    })
+    for (const job of exhausted) {
+        log.warn("Job interrupted too many times, marking failed", { jobType: type, jobId: job.id, videoId: job.videoId })
+        await completeJob(job, ProcessingJobStatus.FAILED, `Worker stopped during ${MAX_JOB_ATTEMPTS} attempts`)
+    }
 
     if (valkey) {
         try {
@@ -244,8 +254,9 @@ export async function updateJobStage(jobId: number, stage: string, meta?: { vide
 }
 
 /**
- * Marks a claimed job COMPLETED or FAILED, clears its Valkey bookkeeping, updates the video's ready state after encoding,
- * and revalidates its pages. Deletes the uploaded source file once encoding succeeded and the thumbnail job has finished.
+ * Marks a claimed job COMPLETED or FAILED (keeping the failed stage), clears its Valkey bookkeeping, updates the video's ready state
+ * after encoding, removes partial renditions of a failed encode, and revalidates its pages. Deletes the uploaded source file once
+ * encoding succeeded and the thumbnail job has finished.
  */
 export async function completeJob(
     job: ClaimedJob,
@@ -264,7 +275,7 @@ export async function completeJob(
         where: { id: job.id },
         data: {
             status,
-            stage: null,
+            ...(status === ProcessingJobStatus.FAILED ? {} : { stage: null }),
             error: error ? error.slice(0, 1000) : null,
             completedAt: new Date(),
         },
@@ -279,6 +290,8 @@ export async function completeJob(
 
     if (job.type === ProcessingJobType.ENCODE) {
         const ready = status === ProcessingJobStatus.COMPLETED
+        const source = ready ? null : sourceFileForVideo(job.video)
+        if (source) await removeEncodeOutputs(source)
         await db.video.updateMany({
             where: { id: job.videoId },
             data: { isProcessing: false, isReady: ready },
@@ -301,58 +314,6 @@ export async function completeJob(
                 log.error("Could not remove upload file for video", { videoId: job.videoId, err })
             })
         }
-    }
-}
-
-/**
- * Summarizes currently running jobs (from Valkey's active-stages hash, falling back to the DB) with per-video stage labels
- * and a primary video, preferring an encode job.
- */
-export async function readVideoQueueActivity() {
-    const valkey = getValkeyClient()
-    let runningJobs: { videoId: number; type: ProcessingJobType; stage: string | null }[] = []
-
-    if (valkey) {
-        try {
-            const entries = await valkey.hvals(ACTIVE_STAGES_KEY)
-            runningJobs = entries
-                .map((raw) => {
-                    try {
-                        return JSON.parse(raw) as { videoId: number; type: ProcessingJobType; stage: string | null }
-                    } catch {
-                        return null
-                    }
-                })
-                .filter((item): item is { videoId: number; type: ProcessingJobType; stage: string | null } => item !== null)
-        } catch (error) {
-            log.error("Failed to read active stages from Valkey, falling back to DB", { err: error })
-            runningJobs = await db.processingJob.findMany({
-                where: { status: ProcessingJobStatus.RUNNING },
-                orderBy: { startedAt: "asc" },
-                select: { videoId: true, type: true, stage: true },
-            })
-        }
-    } else {
-        runningJobs = await db.processingJob.findMany({
-            where: { status: ProcessingJobStatus.RUNNING },
-            orderBy: { startedAt: "asc" },
-            select: { videoId: true, type: true, stage: true },
-        })
-    }
-
-    const activeByVideoId = new Map<number, string | null>()
-    for (const job of runningJobs) {
-        const label = job.stage ?? (job.type === ProcessingJobType.THUMBNAIL ? "Thumbnail" : "Encoding")
-        const existing = activeByVideoId.get(job.videoId)
-        activeByVideoId.set(job.videoId, existing ? `${existing}, ${label}` : label)
-    }
-
-    const primary = runningJobs.find((job) => job.type === ProcessingJobType.ENCODE) ?? runningJobs[0] ?? null
-    return {
-        running: runningJobs.length > 0,
-        currentId: primary?.videoId ?? null,
-        stage: primary ? (activeByVideoId.get(primary.videoId) ?? null) : null,
-        activeByVideoId,
     }
 }
 

@@ -6,7 +6,7 @@ import { clearTables, createTestDatabase } from "@/test-utils/test-db"
 type Mail = { to: string; subject: string; text: string }
 
 const state = vi.hoisted(() => ({
-    session: null as null | { user: { id: string; email: string } },
+    session: null as null | { user: { id: string; email: string }; sessionId?: string },
     mail: [] as Mail[],
 }))
 
@@ -75,6 +75,20 @@ function lastCode() {
 
 function wrongCode(code: string) {
     return code === "000000" ? "111111" : "000000"
+}
+
+async function openSessions(userId: string, count: number) {
+    const expiresAt = new Date(Date.now() + 60_000)
+    const ids: string[] = []
+    for (let index = 0; index < count; index += 1) {
+        ids.push((await db.userSession.create({ data: { userId, expiresAt }, select: { id: true } })).id)
+    }
+    return ids
+}
+
+async function activeSessionIds(userId: string) {
+    const rows = await db.userSession.findMany({ where: { userId, revokedAt: null }, select: { id: true } })
+    return rows.map((row) => row.id)
 }
 
 async function allowResend(userId: string) {
@@ -236,8 +250,13 @@ describe("password change", () => {
         expect(await account.savePasswordAfterCode("newpassword", "newpassword")).toMatchObject({ error: "Confirm the code sent to your email first" })
         expect(await account.requestPasswordCode()).toMatchObject({ ok: true, settings: { passwordStep: "verify-code" } })
         expect(await account.confirmPasswordCode(lastCode())).toMatchObject({ ok: true, settings: { passwordStep: "choose-password" } })
+        const [current, other] = await openSessions(me.id, 2)
+        state.session = { ...state.session!, sessionId: current }
         expect(await account.savePasswordAfterCode("newpassword", "other")).toMatchObject({ error: "Passwords do not match" })
+        expect(await activeSessionIds(me.id)).toHaveLength(2)
         expect(await account.savePasswordAfterCode("newpassword", "newpassword")).toMatchObject({ ok: true, settings: { passwordStep: "idle" } })
+        expect(await activeSessionIds(me.id)).toEqual([current])
+        expect(await activeSessionIds(me.id)).not.toContain(other)
 
         const updated = await db.user.findUniqueOrThrow({ where: { id: me.id } })
         expect(await compare("newpassword", updated.hashedPassword!)).toBe(true)
@@ -267,7 +286,10 @@ describe("password change", () => {
         expect(await account.requestPasswordCode()).toMatchObject({ error: "Password codes are turned off" })
         expect(await account.savePasswordWithCurrent("wrong", "newpassword", "newpassword")).toMatchObject({ error: "Current password is incorrect" })
         expect(await account.savePasswordWithCurrent("current-pass", "short", "short")).toMatchObject({ error: "Password must be at least 8 characters" })
+        const [current] = await openSessions(me.id, 3)
+        state.session = { ...state.session!, sessionId: current }
         expect(await account.savePasswordWithCurrent("current-pass", "newpassword", "newpassword")).toMatchObject({ ok: true })
         expect(await compare("newpassword", (await db.user.findUniqueOrThrow({ where: { id: me.id } })).hashedPassword!)).toBe(true)
+        expect(await activeSessionIds(me.id)).toEqual([current])
     })
 })

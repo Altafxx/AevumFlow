@@ -3,7 +3,9 @@ import { ROUTES } from "@/lib/routes"
 import { getServerTranslations } from "@/lib/i18n/server"
 
 import type { AdminDirectory, UsageStatistics, VideoQueueJob } from "@/components/admin/v1/types"
-import { readVideoQueueActivity } from "@/lib/video-queue"
+import { ProcessingJobStatus, ProcessingJobType } from "@/generated/prisma/enums"
+import { readVideoQueueActivity, sourceFileForVideo } from "@/lib/video-queue"
+import { uploadSourceExists } from "@/lib/encode-outputs"
 import { db } from "@/lib/db-client"
 import { type Role } from "@/lib/permission-map"
 import { purgeExpiredTrashedVideos } from "@/lib/trash"
@@ -112,25 +114,48 @@ export async function fetchAdminDirectory(): Promise<{ directory: AdminDirectory
     }
 }
 
-/** Lists currently processing videos merged with live worker queue state and stage for the staff-only `/admin/queue` tab. */
+/** Lists processing videos (with live worker state and stage) followed by untrashed videos with a FAILED job and its failed stage, for the staff-only `/admin/queue` tab. */
 export async function fetchVideoQueue(): Promise<VideoQueueJob[]> {
     await requireStaff(ROUTES.admin)
     const activity = await readVideoQueueActivity()
     const { currentId, stage, activeByVideoId } = activity
-    const videos = await db.video.findMany({
-        where: { isProcessing: true },
-        orderBy: { createdAt: "asc" },
-        select: {
-            id: true,
-            publicId: true,
-            title: true,
-            filename: true,
-            createdAt: true,
-            owner: { select: { name: true, email: true } },
-        },
-    })
+    const select = {
+        id: true,
+        publicId: true,
+        title: true,
+        filename: true,
+        path: true,
+        createdAt: true,
+        owner: { select: { name: true, email: true } },
+    } as const
+    const [videos, failedVideos] = await Promise.all([
+        db.video.findMany({ where: { isProcessing: true }, orderBy: { createdAt: "asc" }, select }),
+        db.video.findMany({
+            where: { isProcessing: false, trashedAt: null, processingJobs: { some: { status: ProcessingJobStatus.FAILED } } },
+            orderBy: { createdAt: "asc" },
+            select: {
+                ...select,
+                processingJobs: { where: { status: ProcessingJobStatus.FAILED }, orderBy: { type: "asc" }, select: { type: true, stage: true } },
+            },
+        }),
+    ])
 
-    return videos.map((video, index) => {
+    const failed = await Promise.all(failedVideos.map(async (video): Promise<VideoQueueJob> => ({
+        id: video.id,
+        publicId: video.publicId,
+        title: video.title,
+        filename: video.filename,
+        ownerName: ownerLabel(video.owner),
+        createdAt: video.createdAt.toISOString(),
+        state: "failed",
+        position: null,
+        resolution: video.processingJobs
+            .map((job) => job.stage ?? (job.type === ProcessingJobType.THUMBNAIL ? "Thumbnail" : "Encoding"))
+            .join(", "),
+        retryable: await uploadSourceExists(sourceFileForVideo(video)),
+    })))
+
+    return [...videos.map((video, index): VideoQueueJob => {
         const active = activeByVideoId ? activeByVideoId.has(video.id) : video.id === currentId
         const activeStage = activeByVideoId ? (activeByVideoId.get(video.id) ?? null) : (video.id === currentId ? stage : null)
         return {
@@ -143,8 +168,9 @@ export async function fetchVideoQueue(): Promise<VideoQueueJob[]> {
             state: active ? "running" : "waiting",
             position: index + 1,
             resolution: active ? activeStage : null,
+            retryable: false,
         }
-    })
+    }), ...failed]
 }
 
 /** Aggregates site-wide video, folder, workspace, account, and API key storage and usage metrics for staff at `/admin/statistics`. */

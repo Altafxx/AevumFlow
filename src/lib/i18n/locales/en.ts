@@ -173,6 +173,7 @@ export const en = {
     "upload.submit": "Upload",
     "upload.done": "Uploaded. Encoding starts now.",
     "upload.failed": "Upload failed: {message}",
+    "upload.requestFailed": "The server refused the upload (HTTP {status})",
     "upload.folderDialog.description": "The video goes into it once it's created.",
     "upload.folderDialog.name": "Name",
     "upload.folderDialog.namePlaceholder": "e.g. Product demos",

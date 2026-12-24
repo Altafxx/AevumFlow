@@ -11,6 +11,7 @@ import {
     type Resolution,
 } from '@/lib/video-resolutions';
 import { createLogger } from '@/lib/logger';
+import { ffmpegTimeoutSeconds } from '@/lib/worker-limits';
 
 const log = createLogger('worker-encode');
 
@@ -42,7 +43,7 @@ function getStreamRotation(stream: Ffmpeg.FfprobeStream): number | string | unde
 // appears in the master playlist and the player cannot switch to it.
 const remuxForVod = (inputPath: string, outputPath: string): Promise<void> => {
     return new Promise((resolve, reject) => {
-        Ffmpeg(inputPath)
+        Ffmpeg(inputPath, { timeout: ffmpegTimeoutSeconds('encode') })
             .outputOptions(['-c', 'copy', '-movflags', '+faststart'])
             .on('end', () => resolve())
             .on('error', reject)
@@ -50,11 +51,11 @@ const remuxForVod = (inputPath: string, outputPath: string): Promise<void> => {
     });
 };
 
-/** Encodes a single H.264/AAC MP4 rendition at the target resolution with faststart enabled for nginx-vod. */
+/** Encodes a single H.264/AAC MP4 rendition at the target resolution with faststart enabled for nginx-vod, killed after the encode timeout. */
 const processVideo = async (inputPath: string, outputPath: string, resolution: Resolution): Promise<void> => {
     const bitrate = getBitrateForResolution(resolution.shortSide);
     return new Promise((resolve, reject) => {
-        Ffmpeg(inputPath)
+        Ffmpeg(inputPath, { timeout: ffmpegTimeoutSeconds('encode') })
             .videoFilters(`scale=${resolution.width}:${resolution.height}:flags=lanczos`)
             .addOption('-pix_fmt', 'yuv420p')
             // Add keyframe settings

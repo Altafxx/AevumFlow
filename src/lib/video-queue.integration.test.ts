@@ -1,7 +1,9 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { clearTables, createTestDatabase } from "@/test-utils/test-db"
+import { installMockValkey as installValkeyMock, QUEUE_BACKENDS, selectQueueBackend } from "@/test-utils/mock-valkey"
+import { MAX_JOB_ATTEMPTS } from "@/lib/worker-limits"
 
 let testDb: ReturnType<typeof createTestDatabase>
 let db: typeof import("@/lib/db-client").db
@@ -93,91 +95,12 @@ describe("video-queue", () => {
     })
 })
 
-function createMockValkey() {
-    const lists = new Map<string, string[]>()
-    const hashes = new Map<string, Map<string, string>>()
-    const getList = (key: string) => {
-        let list = lists.get(key)
-        if (!list) {
-            list = []
-            lists.set(key, list)
-        }
-        return list
-    }
-    return {
-        failNextRpush: false,
-        async rpush(key: string, value: string) {
-            if (this.failNextRpush) {
-                this.failNextRpush = false
-                throw new Error("Valkey restarting")
-            }
-            getList(key).push(value)
-            return getList(key).length
-        },
-        async lrange(key: string, start: number, stop: number) {
-            const list = getList(key)
-            const end = stop < 0 ? list.length + stop + 1 : stop + 1
-            return list.slice(start, end)
-        },
-        async lmove(src: string, dst: string, from: "LEFT" | "RIGHT", to: "LEFT" | "RIGHT") {
-            const srcList = getList(src)
-            if (srcList.length === 0) return null
-            const item = from === "LEFT" ? srcList.shift()! : srcList.pop()!
-            const dstList = getList(dst)
-            if (to === "LEFT") dstList.unshift(item)
-            else dstList.push(item)
-            return item
-        },
-        async lrem(key: string, _count: number, value: string) {
-            const list = getList(key)
-            const idx = list.indexOf(value)
-            if (idx === -1) return 0
-            list.splice(idx, 1)
-            return 1
-        },
-        async hset(key: string, field: string, value: string) {
-            let map = hashes.get(key)
-            if (!map) {
-                map = new Map()
-                hashes.set(key, map)
-            }
-            map.set(field, value)
-            return 1
-        },
-        async hdel(key: string, field: string) {
-            return hashes.get(key)?.delete(field) ? 1 : 0
-        },
-        async hvals(key: string) {
-            return [...(hashes.get(key)?.values() ?? [])]
-        },
-        async quit() {
-            return "OK"
-        },
-        disconnect() {},
-    }
-}
-
 describe("video-queue (valkey backend)", () => {
-    const g = globalThis as unknown as { valkeyClient?: unknown; valkeyUrl?: string }
-    const origBackend = process.env.QUEUE_BACKEND
-    const origUrl = process.env.VALKEY_URL
-
+    let restoreEnv = () => {}
     const installMockValkey = () => {
-        const mock = createMockValkey()
-        process.env.QUEUE_BACKEND = "valkey"
-        process.env.VALKEY_URL = "redis://mock:6379"
-        g.valkeyClient = mock
-        g.valkeyUrl = "redis://mock:6379"
-        return mock
-    }
-
-    const restoreEnv = () => {
-        g.valkeyClient = null
-        g.valkeyUrl = undefined
-        if (origBackend === undefined) delete process.env.QUEUE_BACKEND
-        else process.env.QUEUE_BACKEND = origBackend
-        if (origUrl === undefined) delete process.env.VALKEY_URL
-        else process.env.VALKEY_URL = origUrl
+        const installed = installValkeyMock()
+        restoreEnv = installed.restore
+        return installed.mock
     }
 
     it("enqueues, claims, tracks stage via Valkey, completes, and cleans up", async () => {
@@ -232,5 +155,100 @@ describe("video-queue (valkey backend)", () => {
             errSpy.mockRestore()
             restoreEnv()
         }
+    })
+})
+
+describe.each(QUEUE_BACKENDS)("video-queue failure handling (%s backend)", (backend) => {
+    let restore = () => {}
+    beforeEach(() => {
+        restore = selectQueueBackend(backend)
+    })
+    afterEach(() => restore())
+
+    /** Writes renditions, a manifest, and a VideoVersion row as an encode attempt would. */
+    async function writeEncodeOutputs(videoId: number, uploadPath: string, manifestPath: string) {
+        const dir = join(uploadPath, "..")
+        writeFileSync(join(dir, "720p.mp4"), "partial")
+        writeFileSync(join(dir, "raw.mp4"), "raw")
+        mkdirSync(join(manifestPath, ".."), { recursive: true })
+        writeFileSync(manifestPath, "{}")
+        await db.videoVersion.create({ data: { videoId, resolution: "720p", path: "/x/720p.mp4" } })
+        return dir
+    }
+
+    it("re-queues an interrupted job below the attempt cap and fails it once the cap is reached", async () => {
+        expect(queue.queueBackendName()).toBe(backend)
+        const { video, uploadPath } = await createVideoWithUpload(`cap-${backend}`)
+        const manifestPath = join(testDb.root, "data", "json", video.workspaceId, `vid-cap-${backend}.json`)
+        await queue.enqueueVideoJobs(video.id)
+
+        for (let attempt = 1; attempt < MAX_JOB_ATTEMPTS; attempt += 1) {
+            const claimed = await queue.claimNextJob(queue.ProcessingJobType.ENCODE)
+            expect(claimed?.videoId).toBe(video.id)
+            await queue.updateJobStage(claimed!.id, "720p", { videoId: video.id, type: queue.ProcessingJobType.ENCODE })
+            expect(await queue.resetStaleRunningJobs(queue.ProcessingJobType.ENCODE)).toBe(1)
+            expect(await db.processingJob.findUniqueOrThrow({ where: { id: claimed!.id } })).toMatchObject({
+                status: queue.ProcessingJobStatus.PENDING,
+                attempts: attempt,
+            })
+        }
+
+        const last = await queue.claimNextJob(queue.ProcessingJobType.ENCODE)
+        expect(last).not.toBeNull()
+        await queue.updateJobStage(last!.id, "480p", { videoId: video.id, type: queue.ProcessingJobType.ENCODE })
+        const dir = await writeEncodeOutputs(video.id, uploadPath, manifestPath)
+
+        expect(await queue.resetStaleRunningJobs(queue.ProcessingJobType.ENCODE)).toBe(0)
+        expect(await db.processingJob.findUniqueOrThrow({ where: { id: last!.id } })).toMatchObject({
+            status: queue.ProcessingJobStatus.FAILED,
+            stage: "480p",
+            attempts: MAX_JOB_ATTEMPTS,
+            error: expect.stringContaining(`${MAX_JOB_ATTEMPTS} attempts`),
+        })
+        expect(await db.video.findUniqueOrThrow({ where: { id: video.id } })).toMatchObject({ isProcessing: false, isReady: false })
+        expect(await queue.claimNextJob(queue.ProcessingJobType.ENCODE)).toBeNull()
+        expect((await queue.readVideoQueueActivity()).activeByVideoId.has(video.id)).toBe(false)
+        expect(existsSync(uploadPath)).toBe(true)
+        expect(existsSync(join(dir, "720p.mp4"))).toBe(false)
+        expect(existsSync(join(dir, "raw.mp4"))).toBe(false)
+        expect(existsSync(manifestPath)).toBe(false)
+        expect(await db.videoVersion.count({ where: { videoId: video.id } })).toBe(0)
+    })
+
+    it("removes a failed encode's renditions and versions but keeps the upload, video row, and failed stage", async () => {
+        const { video, uploadPath } = await createVideoWithUpload(`fail-${backend}`)
+        const manifestPath = join(testDb.root, "data", "json", video.workspaceId, `vid-fail-${backend}.json`)
+        await queue.enqueueVideoJobs(video.id)
+        const job = await queue.claimNextJob(queue.ProcessingJobType.ENCODE)
+        await queue.updateJobStage(job!.id, "Preview", { videoId: video.id, type: queue.ProcessingJobType.ENCODE })
+        const dir = await writeEncodeOutputs(video.id, uploadPath, manifestPath)
+
+        await queue.completeJob(job!, queue.ProcessingJobStatus.FAILED, "process ran into a timeout (3600s)")
+
+        expect(await db.processingJob.findUniqueOrThrow({ where: { id: job!.id } })).toMatchObject({
+            status: queue.ProcessingJobStatus.FAILED,
+            stage: "Preview",
+        })
+        expect(await db.video.findUniqueOrThrow({ where: { id: video.id } })).toMatchObject({ isProcessing: false, isReady: false })
+        expect(existsSync(uploadPath)).toBe(true)
+        expect(existsSync(join(dir, "720p.mp4"))).toBe(false)
+        expect(existsSync(manifestPath)).toBe(false)
+        expect(await db.videoVersion.count({ where: { videoId: video.id } })).toBe(0)
+    })
+
+    it("resets attempts when a video's jobs are enqueued again", async () => {
+        const { video } = await createVideoWithUpload(`again-${backend}`)
+        await queue.enqueueVideoJobs(video.id)
+        const job = await queue.claimNextJob(queue.ProcessingJobType.ENCODE)
+        await queue.completeJob(job!, queue.ProcessingJobStatus.FAILED, "boom")
+
+        await queue.enqueueVideoJobs(video.id)
+        expect(await db.processingJob.findUniqueOrThrow({ where: { id: job!.id } })).toMatchObject({
+            status: queue.ProcessingJobStatus.PENDING,
+            attempts: 0,
+            stage: null,
+            error: null,
+        })
+        expect((await queue.claimNextJob(queue.ProcessingJobType.ENCODE))?.id).toBe(job!.id)
     })
 })

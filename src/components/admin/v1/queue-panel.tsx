@@ -1,16 +1,19 @@
 "use client"
 
 import { fetchVideoQueue } from "@/app/action/admin-reads"
+import { retryVideoProcessing } from "@/app/action/admin-queue"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { TableSection } from "./resource-table"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { ListOrdered } from "lucide-react"
+import { ListOrdered, RotateCcw } from "lucide-react"
 import { useI18n } from "@/components/i18n-provider"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { toast } from "sonner"
 import { ROUTES } from "@/lib/routes"
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
+import { createContext, useContext, useEffect, useState, useTransition, type ReactNode } from "react"
 import { displayName, formatCreatedAt } from "./format"
 import type { VideoQueueJob } from "./types"
 
@@ -84,18 +87,49 @@ export function QueueTabBadge() {
 
 function QueueState({ state }: { state: VideoQueueJob["state"] }) {
     const { t } = useI18n()
+    const dot = state === "running" ? "bg-[#F5A524]" : state === "failed" ? "bg-destructive" : "bg-muted-foreground/50"
     return (
-        <span className="inline-flex items-center gap-2 whitespace-nowrap">
-            <span aria-hidden className={`size-2 rounded-full ${state === "running" ? "bg-[#F5A524]" : "bg-muted-foreground/50"}`} />
-            {state === "running" ? t("admin.queue.encoding") : t("admin.queue.waiting")}
+        <span className={`inline-flex items-center gap-2 whitespace-nowrap ${state === "failed" ? "text-destructive" : ""}`}>
+            <span aria-hidden className={`size-2 rounded-full ${dot}`} />
+            {state === "running" ? t("admin.queue.encoding") : state === "failed" ? t("admin.queue.failed") : t("admin.queue.waiting")}
         </span>
+    )
+}
+
+/** Re-queues a failed video's processing through `retryVideoProcessing` and refreshes the page. */
+function RetryButton({ job }: { job: VideoQueueJob }) {
+    const { t } = useI18n()
+    const router = useRouter()
+    const [pending, startTransition] = useTransition()
+
+    const onRetry = () => {
+        startTransition(async () => {
+            try {
+                const result = await retryVideoProcessing(job.id)
+                if ("error" in result) {
+                    toast.error(result.error)
+                    return
+                }
+                toast.success(t("admin.queue.retryQueued"))
+                router.refresh()
+            } catch {
+                toast.error(t("admin.queue.retryFailed"))
+            }
+        })
+    }
+
+    return (
+        <Button type="button" variant="outline" size="sm" aria-label={t("admin.queue.retryName", { title: job.title })} disabled={pending} onClick={onRetry}>
+            <RotateCcw className="h-4 w-4" aria-hidden />
+            {t("admin.queue.retry")}
+        </Button>
     )
 }
 
 /** What the workers are doing right now, refreshed with the queue. */
 export function NowEncoding() {
     const { t } = useI18n()
-    const jobs = useContext(QueueContext)
+    const jobs = useContext(QueueContext).filter((job) => job.state !== "failed")
     const running = jobs.filter((job) => job.state === "running")
     const waiting = jobs.filter((job) => job.state === "waiting")
     const next = waiting.slice(0, 3)
@@ -169,7 +203,8 @@ export function QueuePanel() {
     const running = jobs.filter((job) => job.state === "running").length
     const waiting = jobs.filter((job) => job.state === "waiting").length
     const processing = t(running === 1 ? "admin.queue.processing.one" : "admin.queue.processing.other", { count: running })
-    const summary = jobs.length === 0
+    const hasFailed = jobs.some((job) => job.state === "failed")
+    const summary = running + waiting === 0
         ? t("admin.queue.nothing")
         : running > 0 && waiting > 0
             ? t("admin.queue.summaryBoth", { processing, count: waiting })
@@ -204,12 +239,13 @@ export function QueuePanel() {
                                 <TableHead>{t("admin.col.file")}</TableHead>
                                 <TableHead>{t("admin.col.owner")}</TableHead>
                                 <TableHead>{t("admin.col.added")}</TableHead>
+                                {hasFailed ? <TableHead className="w-28" /> : null}
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {jobs.map((job) => (
                                 <TableRow key={job.id}>
-                                    <TableCell>{job.position}</TableCell>
+                                    <TableCell>{job.position ?? "—"}</TableCell>
                                     <TableCell>
                                         <QueueState state={job.state} />
                                     </TableCell>
@@ -228,6 +264,11 @@ export function QueuePanel() {
                                     </TableCell>
                                     <TableCell>{displayName(job.ownerName)}</TableCell>
                                     <TableCell className="whitespace-nowrap">{formatCreatedAt(job.createdAt, locale)}</TableCell>
+                                    {hasFailed ? (
+                                        <TableCell className="text-right">
+                                            {job.state === "failed" && job.retryable ? <RetryButton job={job} /> : null}
+                                        </TableCell>
+                                    ) : null}
                                 </TableRow>
                             ))}
                         </TableBody>

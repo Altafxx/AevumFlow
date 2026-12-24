@@ -184,15 +184,33 @@ describe("site settings", () => {
 })
 
 describe("SMTP settings", () => {
-    it("only lets staff save SMTP settings", async () => {
-        await signInAs(Role.USER)
-        expect(await actions.updateSmtpSettings(SMTP)).toEqual({ error: expect.stringContaining("permission") })
-        expect(await actions.setSmtpEnabled(false)).toEqual({ error: expect.stringContaining("permission") })
-        expect(await actions.sendSmtpTest({ ...SMTP, to: "a@example.test" })).toEqual({ error: expect.stringContaining("permission") })
+    it("only lets the super admin save, toggle, or test SMTP settings", async () => {
+        for (const role of [Role.USER, Role.ADMIN]) {
+            await signInAs(role)
+            expect(await actions.updateSmtpSettings(SMTP)).toEqual({ error: expect.stringContaining("permission") })
+            expect(await actions.setSmtpEnabled(false)).toEqual({ error: expect.stringContaining("permission") })
+            expect(await actions.sendSmtpTest({ ...SMTP, to: "a@example.test" })).toEqual({ error: expect.stringContaining("permission") })
+        }
+        expect(await db.siteSettings.findUnique({ where: { id: 1 } })).toBeNull()
+    })
+
+    it("reuses the saved password only for the same host and port", async () => {
+        await signInAs(Role.SUPER_ADMIN)
+        expect(await actions.updateSmtpSettings(SMTP)).toEqual({ ok: true })
+        const passwordRequired = { ok: false, error: "Enter the SMTP password again when you change the host or port." }
+
+        expect(await actions.sendSmtpTest({ ...SMTP, password: "", host: "attacker.example.test", to: "a@example.test" })).toEqual(passwordRequired)
+        expect(await actions.sendSmtpTest({ ...SMTP, password: "", port: 2525, to: "a@example.test" })).toEqual(passwordRequired)
+        expect(await actions.updateSmtpSettings({ ...SMTP, password: "", host: "attacker.example.test" })).toEqual(passwordRequired)
+        expect((await db.siteSettings.findUniqueOrThrow({ where: { id: 1 } })).smtpHost).toBe("smtp.example.test")
+
+        expect(await actions.sendSmtpTest({ ...SMTP, password: "", host: " SMTP.example.test ", to: "a@example.test" })).toEqual({ ok: true })
+        expect(await actions.updateSmtpSettings({ ...SMTP, password: "new-secret", host: "other.example.test" })).toEqual({ ok: true })
+        expect(await db.siteSettings.findUniqueOrThrow({ where: { id: 1 } })).toMatchObject({ smtpHost: "other.example.test", smtpPassword: "new-secret" })
     })
 
     it("keeps the saved password when the form leaves it blank, and never shows it", async () => {
-        await signInAs(Role.ADMIN)
+        await signInAs(Role.SUPER_ADMIN)
         expect(await actions.updateSmtpSettings(SMTP)).toEqual({ ok: true })
         expect(await actions.updateSmtpSettings({ ...SMTP, password: "", fromName: "Renamed" })).toEqual({ ok: true })
 
@@ -206,7 +224,7 @@ describe("SMTP settings", () => {
     })
 
     it("turns SMTP off without clearing the saved server, which stops mail and test emails", async () => {
-        await signInAs(Role.ADMIN)
+        await signInAs(Role.SUPER_ADMIN)
         await actions.updateSmtpSettings(SMTP)
         expect(await smtp.mailDeliveryAvailable()).toBe(true)
 
@@ -225,7 +243,7 @@ describe("SMTP settings", () => {
     })
 
     it("validates the test email recipient", async () => {
-        await signInAs(Role.ADMIN)
+        await signInAs(Role.SUPER_ADMIN)
         expect(await actions.sendSmtpTest({ ...SMTP, to: "bad" })).toEqual({ error: "Enter a valid recipient email" })
         expect(await actions.sendSmtpTest({ ...SMTP, to: "a@example.test" })).toEqual({ ok: true })
     })

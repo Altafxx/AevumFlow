@@ -6,6 +6,7 @@ import { join } from "node:path"
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { clearTables, createTestDatabase } from "@/test-utils/test-db"
 import { VideoVisibility } from "@/lib/video-visibility"
+import { ProcessingJobStatus, ProcessingJobType } from "@/generated/prisma/enums"
 
 const state = vi.hoisted(() => ({
     session: null as null | { user: { id: string; email: string } },
@@ -29,7 +30,10 @@ vi.mock("next/navigation", () => ({
         throw new Error(`REDIRECT ${url}`)
     },
 }))
-vi.mock("@/lib/video-queue", () => ({ readVideoQueueActivity: () => state.queue }))
+vi.mock("@/lib/video-queue", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/lib/video-queue")>()),
+    readVideoQueueActivity: () => state.queue,
+}))
 
 type Db = typeof import("@/lib/db-client")["db"]
 
@@ -158,6 +162,33 @@ describe("admin access", () => {
         expect(await admin.fetchVideoQueue()).toEqual([
             expect.objectContaining({ id: first.id, state: "running", position: 1, resolution: "720p" }),
             expect.objectContaining({ id: second.id, state: "waiting", position: 2, resolution: null }),
+        ])
+    })
+
+    it("lists failed jobs after the queue with their failed stage and whether the upload can be retried", async () => {
+        const { admin: staffAdmin, user } = await staff()
+        const running = await video(user, `${user.workspaceId}/run`, { isProcessing: true })
+        const failed = await video(user, `${user.workspaceId}/broken`)
+        const gone = await video(user, `${user.workspaceId}/gone`)
+        const trashed = await video(user, `${user.workspaceId}/trashed`)
+        await db.video.update({ where: { id: trashed.id }, data: { trashedAt: new Date() } })
+        writeBytes(`data/vod/${user.workspaceId}/broken/upload.mp4`, 1)
+        await db.processingJob.createMany({
+            data: [
+                { videoId: failed.id, type: ProcessingJobType.ENCODE, status: ProcessingJobStatus.FAILED, stage: "720p" },
+                { videoId: failed.id, type: ProcessingJobType.THUMBNAIL, status: ProcessingJobStatus.FAILED, stage: null },
+                { videoId: gone.id, type: ProcessingJobType.ENCODE, status: ProcessingJobStatus.FAILED, stage: "Preview" },
+                { videoId: gone.id, type: ProcessingJobType.THUMBNAIL, status: ProcessingJobStatus.COMPLETED },
+                { videoId: trashed.id, type: ProcessingJobType.ENCODE, status: ProcessingJobStatus.FAILED },
+            ],
+        })
+        state.queue = { running: true, currentId: running.id, stage: "1080p" }
+        signIn(staffAdmin)
+
+        expect(await admin.fetchVideoQueue()).toEqual([
+            expect.objectContaining({ id: running.id, state: "running", position: 1, retryable: false }),
+            expect.objectContaining({ id: failed.id, state: "failed", position: null, resolution: "720p, Thumbnail", retryable: true }),
+            expect.objectContaining({ id: gone.id, state: "failed", position: null, resolution: "Preview", retryable: false }),
         ])
     })
 })

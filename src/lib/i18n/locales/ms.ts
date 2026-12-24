@@ -175,6 +175,7 @@ export const ms: Record<TranslationKey, string> = {
     "upload.submit": "Muat naik",
     "upload.done": "Dimuat naik. Pengekodan bermula sekarang.",
     "upload.failed": "Muat naik gagal: {message}",
+    "upload.requestFailed": "Pelayan menolak muat naik (HTTP {status})",
     "upload.folderDialog.description": "Video akan dimasukkan ke dalamnya sebaik sahaja folder dicipta.",
     "upload.folderDialog.name": "Nama",
     "upload.folderDialog.namePlaceholder": "cth. Demo produk",

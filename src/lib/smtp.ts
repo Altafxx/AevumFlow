@@ -208,7 +208,15 @@ export async function getSmtpAdminView(): Promise<SmtpAdminView> {
     }
 }
 
-/** Validates submitted SMTP settings in the request locale, preserving the previously saved password when the password field is left blank. */
+/** Whether the submitted host and port point at the same server as the saved SMTP settings. */
+function sameSmtpServer(saved: SmtpSettings, host: string, port: number) {
+    return saved.host.toLowerCase() === host.trim().toLowerCase() && saved.port === Number(port)
+}
+
+/**
+ * Validates submitted SMTP settings in the request locale. A blank password reuses the saved one only
+ * when the host and port are unchanged, so the saved password is never sent to a different server.
+ */
 export async function composeSmtpSettings(input: {
     host: string
     port: number
@@ -223,7 +231,14 @@ export async function composeSmtpSettings(input: {
     let pass = input.password
     if (!pass.trim()) {
         const current = await loadSmtpConfig()
-        pass = current.ok ? current.settings.pass ?? "" : ""
+        const saved = current.ok ? current.settings.pass ?? "" : ""
+        if (saved && current.ok && sameSmtpServer(current.settings, input.host, input.port)) {
+            pass = saved
+        } else if (saved && input.user.trim()) {
+            return { ok: false as const, error: t("server.smtp.passwordRequired") }
+        } else {
+            pass = ""
+        }
     }
 
     return parseSmtpSettings({

@@ -373,6 +373,44 @@ describe("editing and deleting videos", () => {
         expect(await db.video.count()).toBe(0)
     })
 
+    it("takes management of their own videos away from uploaders who left the workspace or became Viewers", async () => {
+        const owner = await person("owner")
+        const removed = await person("removed")
+        const demoted = await person("demoted")
+        const member = await person("member")
+        for (const who of [removed, demoted, member]) await join_(owner.workspaceId, who, WorkspaceRole.MEMBER)
+        const inWorkspace = (who: Person) => ({ ...who, workspaceId: owner.workspaceId })
+        const removedVideo = await video(inWorkspace(removed), "removed-clip")
+        const demotedVideo = await video(inWorkspace(demoted), "demoted-clip")
+        const memberVideo = await video(inWorkspace(member), "member-clip")
+        const removedTrashed = await video(inWorkspace(removed), "removed-trashed")
+        await db.video.update({ where: { id: removedTrashed.id }, data: { trashedAt: new Date() } })
+
+        await workspaces.leaveWorkspaceRows(owner.workspaceId, removed.id)
+        await db.workspaceMember.update({
+            where: { workspaceId_userId: { workspaceId: owner.workspaceId, userId: demoted.id } },
+            data: { role: WorkspaceRole.VIEWER },
+        })
+
+        for (const [who, own] of [[removed, removedVideo], [demoted, demotedVideo]] as const) {
+            signIn(who, owner.workspaceId)
+            expect(await videos.updateVideoDetails(own.id, "Renamed")).toEqual(failed("Permission denied"))
+            expect(await videos.updateVideoPermissions(own.id, VideoVisibility.PUBLIC)).toEqual(failed("Permission denied"))
+            expect(await videos.deleteVideo(own.id)).toEqual(failed("Permission denied"))
+        }
+        signIn(removed, owner.workspaceId)
+        expect(await videos.restoreVideo(removedTrashed.id)).toEqual(failed("Permission denied"))
+        expect(await videos.permanentlyDeleteVideo(removedTrashed.id)).toEqual(failed("Permission denied"))
+        expect(await db.video.findUniqueOrThrow({ where: { id: removedVideo.id } })).toMatchObject({ title: "removed-clip", trashedAt: null })
+        expect(await db.video.findUniqueOrThrow({ where: { id: demotedVideo.id } })).toMatchObject({ visibility: VideoVisibility.WORKSPACE, trashedAt: null })
+
+        signIn(member, owner.workspaceId)
+        expect(await videos.updateVideoDetails(memberVideo.id, "Renamed")).toMatchObject({ video: { title: "Renamed" } })
+        expect(await videos.updateVideoPermissions(memberVideo.id, VideoVisibility.PUBLIC)).toMatchObject({ video: { visibility: VideoVisibility.PUBLIC } })
+        expect(await videos.deleteVideo(memberVideo.id)).toEqual({ message: "Moved to trash" })
+        expect(await videos.restoreVideo(memberVideo.id)).toEqual({ message: "Video restored" })
+    })
+
     it("removes the stored thumbnail when a video is permanently deleted", async () => {
         const owner = await person("owner")
         const trashed = await video(owner, "thumbed")

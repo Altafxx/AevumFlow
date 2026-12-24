@@ -9,7 +9,7 @@ import { FolderClosed } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import { getActor } from "@/lib/access";
-import { canManageWorkspaceItem, isFolderMember, workspaceRoleFor } from "@/lib/workspace";
+import { canManageWorkspaceItem, isContributingOwner, isFolderMember, workspaceRoleFor } from "@/lib/workspace";
 import { VideoManage } from "@/components/video-manage";
 import { PlaybackUrl } from "@/components/playback-url";
 import { createPlaybackToken } from "@/lib/playback-token";
@@ -198,7 +198,7 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
                             visibility={video.visibility}
                             inFolder={video.folderID != null}
                             allowedUsers={video.ownerId === userId ? video.allowedUsers.map((allowed) => allowed.userId) : []}
-                            isOwner={video.ownerId === userId}
+                            isOwner={isContributingOwner(actor, video, workspaceRole)}
                         />
                     </section>
 
