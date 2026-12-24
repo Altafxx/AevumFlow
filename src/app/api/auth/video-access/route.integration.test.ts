@@ -6,7 +6,7 @@ import { clearTables, createTestDatabase } from "@/test-utils/test-db"
 import { VideoVisibility } from "@/lib/video-visibility"
 
 const state = vi.hoisted(() => ({
-    token: null as { sub: string; role: string } | null,
+    token: null as { sub: string; role: string; sessionId?: string } | null,
 }))
 
 vi.mock("next-auth/jwt", () => ({
@@ -384,5 +384,59 @@ describe("GET/HEAD /api/auth/video-access", () => {
 
         const ownToken = createPlaybackToken(owner.id, privateVideo.path)
         expect((await GET(makeRequest(`${privateVideo.path}?key=${ownToken}`))).status).toBe(200)
+    })
+
+    it("refuses a session cookie whose session was revoked or whose account is banned, until a temporary ban expires", async () => {
+        const { owner, privateVideo } = await seedFixture()
+        const { createUserSession, revokeUserSessionById } = await import("@/lib/user-sessions")
+
+        const sessionId = await createUserSession(owner.id)
+        state.token = { sub: owner.id, role: Role.USER, sessionId }
+        expect((await GET(makeRequest(privateVideo.path))).status).toBe(200)
+
+        await revokeUserSessionById(owner.id, sessionId)
+        expect((await GET(makeRequest(privateVideo.path))).status).toBe(401)
+
+        state.token = { sub: owner.id, role: Role.USER, sessionId: await createUserSession(owner.id) }
+        await db.user.update({ where: { id: owner.id }, data: { bannedAt: new Date() } })
+        expect((await GET(makeRequest(privateVideo.path))).status).toBe(401)
+
+        await db.user.update({ where: { id: owner.id }, data: { banExpiresAt: new Date(Date.now() - 1000) } })
+        expect((await GET(makeRequest(privateVideo.path))).status).toBe(200)
+    })
+
+    it("plays Folder-scope videos by the folder's privacy, not by leftover member rows", async () => {
+        const { owner, workspace, folder } = await seedFixture()
+        const member = await db.user.create({
+            data: { email: "member@test.local", name: "Member", hashedPassword: "hash", role: Role.USER },
+        })
+        await db.workspaceMember.create({ data: { workspaceId: workspace.id, userId: member.id, role: WorkspaceRole.MEMBER } })
+        const folderVideo = await db.video.create({
+            data: {
+                title: "Folder",
+                filename: "folder.mp4",
+                path: `/video/${workspace.id}/folder-uuid-2.json/master.m3u8`,
+                visibility: VideoVisibility.FOLDER,
+                ownerId: owner.id,
+                workspaceId: workspace.id,
+                folderID: folder.id,
+            },
+        })
+        state.token = { sub: member.id, role: Role.USER }
+
+        expect((await GET(makeRequest(folderVideo.path))).status).toBe(403)
+
+        await db.folder.update({ where: { id: folder.id }, data: { visibility: "WORKSPACE" } })
+        expect((await GET(makeRequest(folderVideo.path))).status).toBe(200)
+
+        await db.folderMember.create({ data: { folderId: folder.id, userId: member.id } })
+        await db.folder.update({ where: { id: folder.id }, data: { visibility: "PRIVATE" } })
+        expect((await GET(makeRequest(folderVideo.path))).status).toBe(403)
+
+        await db.folder.update({ where: { id: folder.id }, data: { visibility: "INVITATION" } })
+        expect((await GET(makeRequest(folderVideo.path))).status).toBe(200)
+
+        await db.workspaceMember.delete({ where: { workspaceId_userId: { workspaceId: workspace.id, userId: member.id } } })
+        expect((await GET(makeRequest(folderVideo.path))).status).toBe(403)
     })
 })

@@ -25,6 +25,10 @@ import { getActor } from "@/lib/access"
 import { deleteAvatarFiles, saveAvatarFile } from "@/lib/avatar-storage"
 import { db } from "@/lib/db-client"
 import { createLogger } from "@/lib/logger"
+import { headers } from "next/headers"
+import { isLoginLocked, loginThrottleKeys, recordLoginFailure } from "@/lib/login-throttle"
+import { isUserBanned } from "@/lib/user-ban"
+import { viewerIp } from "@/lib/viewer-ip"
 
 const log = createLogger("action:account")
 import { ROUTES } from "@/lib/routes"
@@ -266,9 +270,13 @@ export async function sendLoginEmailTwoFactorCode(identifier: string, password: 
     const user = isUsername
         ? await db.user.findUnique({ where: { username: raw.replace(/^@/, "").toLowerCase() } })
         : await db.user.findUnique({ where: { email: raw.toLowerCase() } })
+    const throttle = loginThrottleKeys(user?.id ?? null, raw, viewerIp(await headers()))
+    if (await isLoginLocked(throttle)) return { error: t("login.error.tooMany") }
     if (!user?.hashedPassword || !(await bcrypt.compare(password, user.hashedPassword))) {
+        await recordLoginFailure(throttle)
         return { error: t("server.account.invalidCredentials") }
     }
+    if (isUserBanned(user)) return { error: t("login.error.banned") }
     if (!user.emailTwoFactorEnabled) {
         return { error: t("server.account.email2faNotEnabled") }
     }

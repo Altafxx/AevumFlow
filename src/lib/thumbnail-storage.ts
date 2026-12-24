@@ -49,6 +49,15 @@ export async function readThumbnail(thumbnail: string | null | undefined): Promi
     return minioClient.getObject(thumbnailBucket(), objectName).catch(() => null)
 }
 
+/** Deletes a video's WebP thumbnail from the private MinIO bucket, logging (not throwing) when MinIO is unavailable. */
+export async function removeThumbnail(thumbnail: string | null | undefined) {
+    const objectName = thumbnailObjectName(thumbnail)
+    if (!objectName) return
+    await minioClient.removeObject(thumbnailBucket(), objectName).catch((error) => {
+        log.warn("Could not remove thumbnail", { objectName, err: error })
+    })
+}
+
 /** The access-checked URL for a video's thumbnail. `v` changes when the thumbnail does. */
 export function videoThumbnailUrl(video: { publicId: string; thumbnail: string | null }) {
     if (!thumbnailObjectName(video.thumbnail)) return null

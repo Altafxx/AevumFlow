@@ -8,6 +8,8 @@ import { isMasterPlaylist, playbackViewerKey, recordPlayback } from "@/lib/playb
 import { getSiteSettings } from "@/lib/site-settings"
 import { viewerIp } from "@/lib/viewer-ip"
 import { canWatchVideo, watchRole } from "@/lib/watch-access"
+import { activeSessionViewer } from "@/lib/session-viewer"
+import { canAccessFolder } from "@/lib/workspace"
 import { VideoVisibility } from "@/lib/video-visibility"
 import { FolderVisibility } from "@/generated/prisma/client"
 import { createLogger } from "@/lib/logger"
@@ -81,14 +83,8 @@ async function resolveViewer(request: NextRequest): Promise<ResolvedViewer> {
         return { via: "api-key", apiKeyId: viewer.apiKeyId, viewer: { userId: viewer.userId, role: viewer.role } }
     }
 
-    const token = await getToken({ req: request })
-    return {
-        via: "session",
-        viewer: {
-            userId: typeof token?.sub === "string" ? token.sub : null,
-            role: typeof token?.role === "string" ? token.role : null,
-        },
-    }
+    const session = await activeSessionViewer(await getToken({ req: request }))
+    return { via: "session", viewer: { userId: session?.userId ?? null, role: session?.role ?? null } }
 }
 
 function granted(playbackToken?: string) {
@@ -240,7 +236,7 @@ export async function GET(request: NextRequest) {
 
         const viewer = resolved.viewer
         const viewerRole = watchRole(viewer.role)
-        const [workspaceMember, folderMember] = viewer.userId
+        const [workspaceMember, folder] = viewer.userId
             ? await Promise.all([
                 db.workspaceMember.findUnique({
                     where: { workspaceId_userId: { workspaceId: video.workspaceId, userId: viewer.userId } },
@@ -248,14 +244,21 @@ export async function GET(request: NextRequest) {
                 }),
                 video.folderID == null
                     ? null
-                    : db.folderMember.findUnique({
-                        where: { folderId_userId: { folderId: video.folderID, userId: viewer.userId } },
-                        select: { userId: true },
+                    : db.folder.findUnique({
+                        where: { id: video.folderID },
+                        select: {
+                            visibility: true,
+                            ownerId: true,
+                            members: { where: { userId: viewer.userId }, select: { userId: true } },
+                        },
                     }),
             ])
             : [null, null]
         const workspaceIds = workspaceMember ? [video.workspaceId] : []
-        const folderIds = folderMember && video.folderID != null ? [video.folderID] : []
+        const folderIds =
+            workspaceMember && folder && viewer.userId && video.folderID != null && canAccessFolder(viewer.userId, folder)
+                ? [video.folderID]
+                : []
         if (!canWatchVideo({ id: viewer.userId, role: viewerRole, workspaceIds, folderIds }, video)) {
             return denied(viewer)
         }

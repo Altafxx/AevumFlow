@@ -1,6 +1,7 @@
 import { db } from "@/lib/db-client"
 import { removeStoredVideo } from "@/lib/folder-release"
 import { isPrismaError } from "@/lib/prisma-errors"
+import { removeThumbnail } from "@/lib/thumbnail-storage"
 import { TRASH_RETENTION_MS } from "@/lib/trash-retention"
 
 export {
@@ -15,15 +16,18 @@ export {
  * Permanently deletes a video's DB records (versions, then the video) and its stored files. Returns false if the video
  * was already deleted concurrently, in which case files are left alone.
  */
-export async function purgeVideoPermanently(video: { id: number; path: string }) {
+export async function purgeVideoPermanently(video: { id: number; path: string; thumbnail: string | null }) {
     try {
-        await db.videoVersion.deleteMany({ where: { videoId: video.id } })
-        await db.video.delete({ where: { id: video.id } })
+        await db.$transaction([
+            db.videoVersion.deleteMany({ where: { videoId: video.id } }),
+            db.video.delete({ where: { id: video.id } }),
+        ])
     } catch (error) {
         if (isPrismaError(error, "P2025")) return false
         throw error
     }
     await removeStoredVideo(video.path)
+    await removeThumbnail(video.thumbnail)
     return true
 }
 
@@ -35,7 +39,7 @@ export async function purgeExpiredTrashedVideos(now: Date = new Date()): Promise
             trashedAt: { lte: cutoff },
             isProcessing: false,
         },
-        select: { id: true, path: true },
+        select: { id: true, path: true, thumbnail: true },
     })
     let purged = 0
     for (const video of expired) {

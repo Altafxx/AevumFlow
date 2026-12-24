@@ -2,9 +2,11 @@
 import { db } from "@/lib/db-client"
 import { getActor } from "@/lib/access";
 import {
+    canAccessFolder,
     canCreateInWorkspace,
     folderListWhere,
     getWorkspaceContext,
+    isFolderMember,
     watchViewerFor,
     workspaceRoleFor,
 } from "@/lib/workspace";
@@ -53,11 +55,19 @@ export async function fetchWorkspaceHome() {
         db.folder.findMany({
             where: folderListWhere(workspaceId, actorId, context.current.role),
             orderBy: { updatedAt: 'desc' },
-            select: { id: true, publicId: true, name: true, updatedAt: true, members: { where: { userId: actorId }, select: { userId: true } } },
+            select: {
+                id: true,
+                publicId: true,
+                name: true,
+                updatedAt: true,
+                visibility: true,
+                ownerId: true,
+                members: { where: { userId: actorId }, select: { userId: true } },
+            },
         }),
     ])
 
-    const openFolderIds = new Set(folders.filter((folder) => folder.members.length > 0).map((folder) => folder.id))
+    const openFolderIds = new Set(folders.filter((folder) => canAccessFolder(actorId, folder)).map((folder) => folder.id))
     const mappedFolders = folders.map((folder) => {
         const folderVideos = openFolderIds.has(folder.id) ? videos.filter((video) => video.folderID === folder.id) : []
         const latestActivity = folderVideos[0]?.createdAt.getTime() ?? folder.updatedAt.getTime()
@@ -82,22 +92,16 @@ export async function fetchWorkspaceHome() {
     }
 }
 
-/** A folder and its watchable videos, only for members of that folder (the workspace Owner cannot open a locked one). */
+/** A folder and its watchable videos, only for people with access to that folder (the workspace Owner cannot open a locked one). */
 export async function fetchFolderPage(publicId: string) {
     const actor = await getActor()
     if (!actor.id || !roleHasPermission(actor.role, Permission.VIDEO_READ)) return null
 
     const folder = await db.folder.findUnique({
         where: { publicId },
-        select: {
-            id: true,
-            publicId: true,
-            name: true,
-            workspaceId: true,
-            members: { where: { userId: actor.id }, select: { userId: true } },
-        },
+        select: { id: true, publicId: true, name: true, workspaceId: true },
     })
-    if (!folder || folder.members.length === 0) return null
+    if (!folder || !(await isFolderMember(actor.id, folder.id))) return null
 
     const [viewer, role] = await Promise.all([
         watchViewerFor(actor),

@@ -173,7 +173,7 @@ An admin can set a guest or a user to guest, user, or admin. An admin cannot cha
 
 The super admin can set lower accounts and can hand over the super admin role. Confirm that dialog only when you mean to become an admin and give the other account full control.
 
-Staff can also **ban** or **unban** accounts strictly below their own role (never themselves or the super admin), with an optional reason and either a permanent ban or a temporary duration (**1 hour**, **24 hours**, **7 days**, or **30 days**). Banning immediately revokes all active sessions, blocks sign-in, and disables the user's personal API keys while leaving workspace API keys intact. Active bans are listed on the **Banned** tab (`/admin/banned`), where staff can also unban accounts.
+Staff can also **ban** or **unban** accounts strictly below their own role (never themselves or the super admin), with an optional reason and either a permanent ban or a temporary duration (**1 hour**, **24 hours**, **7 days**, or **30 days**). Banning immediately revokes all active sessions (including video playback on devices that were already signed in), blocks sign-in, and disables the user's personal API keys while leaving workspace API keys intact. Active bans are listed on the **Banned** tab (`/admin/banned`), where staff can also unban accounts.
 
 ### Settings
 

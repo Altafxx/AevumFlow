@@ -12,6 +12,10 @@ const state = vi.hoisted(() => ({
 
 vi.mock("next-auth", () => ({ getServerSession: async () => state.session }))
 vi.mock("@/lib/auth-options", () => ({ authOptions: {} }))
+vi.mock("next/headers", () => ({
+    headers: async () => new Headers({ "x-real-ip": "10.9.9.9" }),
+    cookies: async () => ({ get: () => undefined }),
+}))
 vi.mock("@/lib/smtp", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@/lib/smtp")>()),
     sendMail: async (message: Mail) => {
@@ -76,6 +80,36 @@ function wrongCode(code: string) {
 async function allowResend(userId: string) {
     await db.accountChangeChallenge.updateMany({ where: { userId }, data: { createdAt: new Date(Date.now() - 120_000) } })
 }
+
+describe("sign-in email two-factor code", () => {
+    async function twoFactorUser() {
+        await mailSettings()
+        return db.user.create({
+            data: { email: "tfa@example.test", username: "tfa", name: "TFA", hashedPassword: passwordHash, role: Role.USER, emailTwoFactorEnabled: true },
+        })
+    }
+
+    it("sends a code for the right password and shares the sign-in lockout for wrong ones", async () => {
+        await twoFactorUser()
+        expect(await account.sendLoginEmailTwoFactorCode("tfa@example.test", "current-pass")).toEqual({ ok: true })
+        expect(state.mail).toHaveLength(1)
+
+        for (let attempt = 0; attempt < 5; attempt += 1) {
+            expect(await account.sendLoginEmailTwoFactorCode("tfa@example.test", "wrong-pass")).toEqual({ error: "Invalid credentials" })
+        }
+        expect(await account.sendLoginEmailTwoFactorCode("tfa@example.test", "current-pass")).toEqual({
+            error: "Too many failed sign-ins. Try again in 15 minutes.",
+        })
+        expect(state.mail).toHaveLength(1)
+    })
+
+    it("refuses a banned account without sending a code", async () => {
+        const user = await twoFactorUser()
+        await db.user.update({ where: { id: user.id }, data: { bannedAt: new Date() } })
+        expect(await account.sendLoginEmailTwoFactorCode("@tfa", "current-pass")).toEqual({ error: "This account has been banned" })
+        expect(state.mail).toHaveLength(0)
+    })
+})
 
 describe("account settings", () => {
     it("requires sign-in", async () => {

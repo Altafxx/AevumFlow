@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
     cookie: undefined as string | undefined,
     queueResumed: 0,
     revalidated: [] as string[],
+    removedThumbnails: [] as string[],
 }))
 
 vi.mock("next-auth", () => ({ getServerSession: async () => state.session }))
@@ -38,6 +39,9 @@ vi.mock("@/lib/thumbnail-storage", async (importOriginal) => {
     return {
         ...actual,
         initializeMinio: async () => undefined,
+        removeThumbnail: async (thumbnail: string | null) => {
+            if (thumbnail) state.removedThumbnails.push(thumbnail)
+        },
         readThumbnail: async (thumbnail: string | null) =>
             actual.thumbnailObjectName(thumbnail) ? Readable.from([Buffer.from("webp-bytes")]) : null,
     }
@@ -367,6 +371,17 @@ describe("editing and deleting videos", () => {
         expect(await videos.deleteVideo(ownersVideo.id)).toEqual({ message: "Moved to trash" })
         expect(await videos.permanentlyDeleteVideo(ownersVideo.id)).toEqual({ message: "Video permanently deleted" })
         expect(await db.video.count()).toBe(0)
+    })
+
+    it("removes the stored thumbnail when a video is permanently deleted", async () => {
+        const owner = await person("owner")
+        const trashed = await video(owner, "thumbed")
+        await db.video.update({ where: { id: trashed.id }, data: { thumbnail: "/thumbnails/thumb-key-1", trashedAt: new Date() } })
+        state.removedThumbnails = []
+
+        signIn(owner)
+        expect(await videos.permanentlyDeleteVideo(trashed.id)).toEqual({ message: "Video permanently deleted" })
+        expect(state.removedThumbnails).toEqual(["/thumbnails/thumb-key-1"])
     })
 })
 

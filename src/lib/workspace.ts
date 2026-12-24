@@ -9,8 +9,7 @@ import { createLogger } from "@/lib/logger"
 const log = createLogger("workspace")
 import type { Actor } from "@/lib/access"
 import { removeStoredVideo } from "@/lib/folder-release"
-import { minioClient } from "@/lib/minio-client"
-import { thumbnailBucket } from "@/lib/thumbnail-storage"
+import { removeThumbnail } from "@/lib/thumbnail-storage"
 import { roleHasPermission, Permission } from "@/lib/permission-map"
 import { FolderVisibility } from "@/lib/folder-visibility"
 import type { VisibilityViewer } from "@/lib/video-visibility"
@@ -249,10 +248,7 @@ export async function deleteWorkspaceAndContent(workspaceId: string): Promise<{ 
 
     for (const video of workspace.videos) {
         await removeStoredVideo(video.path)
-        const thumbnailKey = video.thumbnail?.replace(/^\/thumbnails\//, "")
-        if (thumbnailKey && !thumbnailKey.includes("..")) {
-            await minioClient.removeObject(thumbnailBucket(), `${thumbnailKey}.webp`).catch(() => undefined)
-        }
+        await removeThumbnail(video.thumbnail)
     }
     for (const folder of workspace.folders) {
         const slug = folder.path.replace(/^\//, "")
