@@ -1,4 +1,4 @@
-import { fetchUsageStatistics } from "@/app/action/admin"
+import { fetchUsageStatistics } from "@/app/action/admin-reads"
 import { StatisticsPanelV1 } from "@/components/admin/v1/statistics-panel"
 import { availableStatisticsScopes } from "@/lib/statistics-scopes"
 import { getServerTranslations } from "@/lib/i18n/server"

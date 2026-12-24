@@ -1,6 +1,6 @@
 "use client"
 
-import { fetchVideoQueue } from "@/app/action/admin"
+import { fetchVideoQueue } from "@/app/action/admin-reads"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { TableSection } from "./resource-table"

@@ -1,0 +1,29 @@
+---
+description: Keep source files small and single-purpose; how to split pages, dialogs, server actions, and libs when they grow
+globs: src/**/*.ts,src/**/*.tsx
+alwaysApply: false
+---
+
+# File size and splitting
+
+- Aim for under ~350 lines per file; 400 is the ceiling. Past that, or when a file mixes concerns, split it before adding more.
+- Exempt: flat data files such as translation dictionaries (`src/lib/i18n/locales/**`), generated code, and tests.
+- Splits are pure refactors: same exports, markup, ids, aria labels, `t()` keys, toasts, and access checks. Run tsc, eslint, vitest, and the e2e suite after.
+
+## Where pieces go
+
+- **Pages** (`src/app/**/page.tsx`) keep data loading, state, submit handlers, and layout. Move sections, dialogs, and lists into `src/components/<feature>/` (e.g. `components/folders/folder-access-dialog.tsx`, `components/upload/upload-drop-zone.tsx`).
+- **Dialogs** live in their own file. A dialog that only creates something owns its form state and reports back through a callback (`NewFolderDialog` → `onCreated(folder)`); otherwise the parent controls `open` and data.
+- **Pure helpers** go in a sibling `*-helpers.ts` with a colocated `*.test.ts` (e.g. `components/upload/upload-helpers.ts`).
+- **Server actions** are grouped by domain in separate `"use server"` files (`action/admin-reads.ts`, `admin-users.ts`, `admin-content.ts`). Shared guards live in a non-action module (`src/lib/admin-guards.ts`). A `"use server"` file only exports async actions, so never re-export actions through a barrel; update importers instead.
+- **Large libs** become a folder of focused modules behind a thin barrel that keeps the public import path (`src/lib/account-change.ts` re-exports `account-change/{codes,settings,profile,email,password}.ts`). Internal helpers are exported between modules, never from the barrel. Avoid import cycles: put helpers next to what they call.
+
+## Props over context
+
+Pass explicit props and callbacks to extracted sections; keep state in the parent unless the section fully owns it. Call `useI18n()` in each component that renders text.
+
+```tsx
+// ❌ 600-line page with an inline 250-line dialog component
+// ✅ page.tsx
+<FolderAccessDialog folder={folder} onChanged={load} />
+```

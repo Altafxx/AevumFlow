@@ -35,7 +35,9 @@ type Db = typeof import("@/lib/db-client")["db"]
 
 let testDb: { root: string; cleanup: () => void }
 let db: Db
-let admin: typeof import("@/app/action/admin")
+let admin: typeof import("@/app/action/admin-reads") &
+    typeof import("@/app/action/admin-users") &
+    typeof import("@/app/action/admin-content")
 let ownUsage: typeof import("@/lib/own-usage")
 let workspaceUsage: typeof import("@/lib/workspace-usage")
 let statisticsScopes: typeof import("@/lib/statistics-scopes")
@@ -45,7 +47,11 @@ beforeAll(async () => {
     testDb = createTestDatabase()
     vi.spyOn(process, "cwd").mockReturnValue(testDb.root)
     db = (await import("@/lib/db-client")).db
-    admin = await import("@/app/action/admin")
+    admin = {
+        ...(await import("@/app/action/admin-reads")),
+        ...(await import("@/app/action/admin-users")),
+        ...(await import("@/app/action/admin-content")),
+    }
     ownUsage = await import("@/lib/own-usage")
     workspaceUsage = await import("@/lib/workspace-usage")
     statisticsScopes = await import("@/lib/statistics-scopes")

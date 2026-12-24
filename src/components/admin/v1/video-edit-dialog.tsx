@@ -1,6 +1,6 @@
 "use client"
 
-import { deleteAdminVideo, updateAdminVideo } from "@/app/action/admin"
+import { deleteAdminVideo, updateAdminVideo } from "@/app/action/admin-content"
 import { useI18n } from "@/components/i18n-provider"
 import { Button } from "@/components/ui/button"
 import { Pencil, Trash2 } from "lucide-react"

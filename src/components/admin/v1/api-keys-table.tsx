@@ -1,6 +1,6 @@
 "use client"
 
-import { disableApiKey } from "@/app/action/admin"
+import { disableApiKey } from "@/app/action/admin-users"
 import { useI18n } from "@/components/i18n-provider"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"

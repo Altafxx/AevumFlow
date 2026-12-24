@@ -4,7 +4,7 @@ import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { RotateCcw, Trash2 } from "lucide-react"
 import { toast } from "sonner"
-import { permanentlyDeleteAdminVideo, restoreAdminVideo } from "@/app/action/admin"
+import { permanentlyDeleteAdminVideo, restoreAdminVideo } from "@/app/action/admin-content"
 import { useI18n } from "@/components/i18n-provider"
 import { Button } from "@/components/ui/button"
 import {

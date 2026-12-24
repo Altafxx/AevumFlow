@@ -1,4 +1,4 @@
-import { fetchAdminDirectory, fetchVideoQueue } from "@/app/action/admin"
+import { fetchAdminDirectory, fetchVideoQueue } from "@/app/action/admin-reads"
 import { AdminPanelV1 } from "@/components/admin/v1"
 import type { AdminTab } from "@/lib/routes"
 import { getSiteSettings } from "@/lib/site-settings"
