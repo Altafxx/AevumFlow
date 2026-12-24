@@ -1,5 +1,11 @@
 name: aevumflow
 
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
     video:
       image: ghcr.io/altafxx/aevumflow/video-engine:latest
@@ -12,7 +18,8 @@ services:
         - TRUSTED_PROXIES=${TRUSTED_PROXIES:-}
         - REAL_IP_HEADER=${REAL_IP_HEADER:-X-Forwarded-For}
       depends_on:
-        - app
+        app:
+          condition: service_healthy
       deploy:
         resources:
           limits:
@@ -28,6 +35,7 @@ services:
       ports:
         - 3000:80
       restart: unless-stopped
+      logging: *default-logging
       networks:
         - aevumflow
   
@@ -87,6 +95,14 @@ services:
         - ./scripts/docker-start.sh:/docker-start.sh:ro
       extra_hosts:
         - "host.docker.internal:host-gateway"
+      healthcheck:
+        test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then((r) => process.exit(r.status < 500 ? 0 : 1)).catch(() => process.exit(1))"]
+        interval: 15s
+        timeout: 5s
+        retries: 5
+        start_period: 30s
+      restart: unless-stopped
+      logging: *default-logging
       networks:
         - aevumflow
       depends_on:
@@ -116,12 +132,14 @@ services:
         - ./data/sqlite:/data/sqlite
         - ./scripts/docker-worker-start.sh:/docker-worker-start.sh:ro
       restart: unless-stopped
+      logging: *default-logging
       # Above FFMPEG_ENCODE_TIMEOUT_SECONDS default (3600s) so an in-flight encode can finish or time out before SIGKILL.
       stop_grace_period: 3900s
       networks:
         - aevumflow
       depends_on:
-        - app
+        app:
+          condition: service_healthy
 
     worker-thumbnail:
       image: ghcr.io/altafxx/aevumflow/worker-thumbnail:latest
@@ -151,13 +169,14 @@ services:
         - ./data/sqlite:/data/sqlite
         - ./scripts/docker-worker-start.sh:/docker-worker-start.sh:ro
       restart: unless-stopped
+      logging: *default-logging
       # Above FFMPEG_THUMBNAIL_TIMEOUT_SECONDS default (300s) so an in-flight thumbnail can finish or time out before SIGKILL.
       stop_grace_period: 330s
       networks:
         - aevumflow
       depends_on:
         app:
-          condition: service_started
+          condition: service_healthy
         valkey:
           condition: service_started
           required: false
@@ -178,6 +197,7 @@ services:
         timeout: 5s
         retries: 3
       restart: unless-stopped
+      logging: *default-logging
       networks:
         - aevumflow
 
@@ -198,6 +218,8 @@ services:
         interval: 30s
         timeout: 20s
         retries: 3
+      restart: unless-stopped
+      logging: *default-logging
       networks:
         - aevumflow
   

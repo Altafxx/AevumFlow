@@ -197,3 +197,8 @@ A GIF or muted preview is created for new uploads. An older video that does not 
 Workspace Owners and Admins can open **Workspace statistics** (`/statistics/workspace`) from the account menu to see every video, folder, and member in the current workspace, regardless of video scope (without API keys).
 
 **Site-wide statistics** (`/admin/statistics`) is for staff and covers the whole site, including an Accounts tab, a Workspaces tab, and the ability for the super admin to disable an API key. A Personal / Workspace / Admin switch links the pages each user can open. Storage totals include trashed videos, shown as a separate red segment.
+
+## Backup & restore
+
+Persistent data lives in `.env`, `data/sqlite/data.db`, `data/vod`, `data/json`, `data/previews`, and `data/minio`. Stop `app`, `worker-encode`, and `worker-thumbnail` (or use `sqlite3 data/sqlite/data.db ".backup ..."` for an online DB snapshot), archive those paths together, and restore them with `docker compose down` before bringing the stack back up. See the **Backup & Restore** section in the Developer Guide (`/docs/developer`) for exact commands.
+

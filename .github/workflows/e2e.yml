@@ -1,8 +1,12 @@
 name: E2E (Playwright)
 
 on:
+  pull_request:
+    branches: [main]
   push:
     tags: ["v*"]
+  schedule:
+    - cron: "0 3 * * *"
   workflow_dispatch:
 
 concurrency:

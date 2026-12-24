@@ -60,3 +60,50 @@ env -u DATABASE_URL docker compose up -d --build
 - ffmpeg runs are killed after `FFMPEG_ENCODE_TIMEOUT_SECONDS` (default 3600) or `FFMPEG_THUMBNAIL_TIMEOUT_SECONDS` (default 300). The worker services in `docker-compose.yml` pass these through; recreate them after changing the values.
 - Explore, Home, and folder pages query one page at a time (`src/lib/pagination.ts`, `?page=`). `/api/videos` returns one page of Explore videos per `?page=`, with only the card fields. Playback tokens from API keys name their key, and `src/app/api/auth/video-access/route.ts` re-checks it on every request (`activePlaybackKey`). Sign-up, resend, reset, and setup SMTP test requests are limited per IP through `takeActionSlot` (`src/lib/action-rate-limit.ts`, configurable via `RATE_LIMIT_REGISTER`, `RATE_LIMIT_RESEND_VERIFICATION`, `RATE_LIMIT_PASSWORD_RESET`, and `RATE_LIMIT_SETUP_SMTP_TEST`). Each video caches its local storage bytes in `Video.storageBytes` when encoding and thumbnailing finish. The hourly encode-worker pass also deletes `PlaybackDedupe` rows past the 30-minute view window and sessions that expired or were revoked more than 30 days ago (`src/lib/row-retention.ts`).
 - Uploads go through `/api/upload`, which checks the session, role and declared size before reading the body. The multipart body is streamed with busboy into `data/vod/.incoming` (`src/lib/upload-stream.ts`) and renamed into place, so large uploads are not held in memory. nginx only allows the large body size on that path. Its security headers come from `src/lib/next-config/security-headers.ts` (Next) and `docker/nginx.conf` (HLS locations and nginx's own 413/502-504 error pages). Next also sends a `Content-Security-Policy-Report-Only` header, which reports violations without blocking them. `unsafe-eval` is allowed only in development.
+
+## Backup & Restore
+
+All persistent state lives under `data/` plus your `.env` file:
+
+| Path | Contents |
+| --- | --- |
+| `data/sqlite/data.db` | SQLite database (users, workspaces, videos, folders, jobs, settings) |
+| `data/vod/` | Encoded HLS renditions and in-flight uploads (`<workspace-uuid>/<video-uuid>`) |
+| `data/json/` | Kaltura VOD JSON manifests for nginx |
+| `data/previews/` | Hover GIF previews |
+| `data/minio/` | Private MinIO bucket storing video thumbnails |
+| `.env` | `NEXTAUTH_SECRET`, MinIO credentials, SMTP settings, and runtime flags |
+
+### Taking a consistent backup
+
+1. **Quiesce writes** (recommended for a clean snapshot) by stopping the app and workers:
+   ```bash
+   env -u DATABASE_URL docker compose stop app worker-encode worker-thumbnail
+   ```
+   If you need an online SQLite snapshot without stopping `app`, use SQLite's backup API instead of copying the raw file while WAL writes are active:
+   ```bash
+   sqlite3 data/sqlite/data.db ".backup 'backup-data.db'"
+   ```
+2. **Archive the data directories and `.env`**:
+   ```bash
+   tar -czf aevumflow-backup-$(date +%Y%m%d-%H%M%S).tar.gz \
+     .env data/sqlite data/vod data/json data/previews data/minio
+   ```
+3. **Restart the services** if you stopped them:
+   ```bash
+   env -u DATABASE_URL docker compose start app worker-encode worker-thumbnail
+   ```
+
+### Restoring from a backup
+
+1. Stop the full stack:
+   ```bash
+   env -u DATABASE_URL docker compose down
+   ```
+2. Extract the archive into the project root (restoring `.env`, `data/sqlite`, `data/vod`, `data/json`, `data/previews`, and `data/minio`). Remove any leftover `data/sqlite/data.db-wal` or `data/sqlite/data.db-shm` files that did not come from the backup.
+3. Start the stack again:
+   ```bash
+   env -u DATABASE_URL docker compose up -d
+   ```
+   The `app` startup script runs `prisma migrate deploy` automatically if the restored database is behind the current schema.
+
