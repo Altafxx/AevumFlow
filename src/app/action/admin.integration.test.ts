@@ -378,4 +378,59 @@ describe("video and folder management", () => {
         })
         expect(await db.video.findUniqueOrThrow({ where: { id: folderOnly.id } })).toMatchObject({ folderID: null, visibility: VideoVisibility.PRIVATE })
     })
+
+    it("lets staff ban and unban lower-ranked users, revoking active sessions and blocking personal API keys", async () => {
+        const { superAdmin, admin: staffAdmin, user } = await staff()
+        const { createApiKeyForUser, viewerForApiKey } = await import("@/lib/api-key")
+        const createdKey = await createApiKeyForUser(user.id, "Personal key")
+        if ("error" in createdKey) throw new Error(createdKey.error)
+
+        await db.userSession.create({
+            data: { userId: user.id, expiresAt: new Date(Date.now() + 60_000) },
+        })
+
+        // Non-staff cannot ban
+        signIn(user)
+        expect(await admin.banUser(staffAdmin.id)).toEqual({ error: "Permission denied" })
+
+        // Admin cannot ban self or super admin
+        signIn(staffAdmin)
+        expect(await admin.banUser(staffAdmin.id)).toEqual({ error: "You cannot ban your own account" })
+        expect(await admin.banUser(superAdmin.id)).toEqual({ error: "You can only ban accounts below your role" })
+
+        // Admin bans a regular user
+        expect(await admin.banUser(user.id, "  Spam uploads  ")).toEqual({ ok: true })
+        const bannedRow = await db.user.findUniqueOrThrow({ where: { id: user.id } })
+        expect(bannedRow.bannedAt).not.toBeNull()
+        expect(bannedRow.banReason).toBe("Spam uploads")
+
+        // Active sessions are revoked and personal API keys stop working
+        expect(await db.userSession.count({ where: { userId: user.id, revokedAt: null } })).toBe(0)
+        expect(await viewerForApiKey(createdKey.secret)).toBeNull()
+
+        // Already banned
+        expect(await admin.banUser(user.id)).toEqual({ error: "That account is already banned" })
+
+        // Unban restores personal API key access
+        expect(await admin.unbanUser(user.id)).toEqual({ ok: true })
+        const unbannedRow = await db.user.findUniqueOrThrow({ where: { id: user.id } })
+        expect(unbannedRow.bannedAt).toBeNull()
+        expect(unbannedRow.banExpiresAt).toBeNull()
+        expect(unbannedRow.banReason).toBeNull()
+        expect(await viewerForApiKey(createdKey.secret)).toMatchObject({ kind: "user", userId: user.id })
+
+        // Temporary ban sets banExpiresAt and automatically lifts once expired
+        expect(await admin.banUser(user.id, "Cooldown", "24h")).toEqual({ ok: true })
+        const tempBanned = await db.user.findUniqueOrThrow({ where: { id: user.id } })
+        expect(tempBanned.banExpiresAt).not.toBeNull()
+        expect(await viewerForApiKey(createdKey.secret)).toBeNull()
+
+        // Simulate expiry in the past: personal API key works again and user can be re-banned
+        await db.user.update({
+            where: { id: user.id },
+            data: { banExpiresAt: new Date(Date.now() - 1000) },
+        })
+        expect(await viewerForApiKey(createdKey.secret)).toMatchObject({ kind: "user", userId: user.id })
+        expect(await admin.banUser(user.id, "Repeat offense", "7d")).toEqual({ ok: true })
+    })
 })

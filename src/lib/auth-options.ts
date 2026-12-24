@@ -9,6 +9,7 @@ import { mailDeliveryAvailable } from "@/lib/smtp"
 import { verifyTotpCode } from "@/lib/totp"
 import { sendLoginTwoFactorEmail, verifyLoginTwoFactorEmail } from "@/lib/two-factor"
 import { createUserSession, validateAndTouchUserSession } from "@/lib/user-sessions"
+import { isUserBanned } from "@/lib/user-ban"
 import { compare } from "bcrypt"
 
 export const authOptions: NextAuthOptions = {
@@ -52,6 +53,10 @@ export const authOptions: NextAuthOptions = {
 
         if (!isCorrectPassword) {
           throw new Error('Invalid credentials');
+        }
+
+        if (isUserBanned(user)) {
+          throw new Error('ACCOUNT_BANNED');
         }
 
         const settings = await getSiteSettings()
@@ -106,6 +111,15 @@ export const authOptions: NextAuthOptions = {
     maxAge: 30 * 24 * 60 * 60,
   },
   callbacks: {
+    async signIn({ user }) {
+      if (!user?.id) return true
+      const row = await db.user.findUnique({
+        where: { id: user.id },
+        select: { bannedAt: true, banExpiresAt: true },
+      })
+      if (isUserBanned(row)) return false
+      return true
+    },
     async jwt({ token, user }) {
       const now = Date.now()
       if (user && "id" in user && typeof user.id === "string") {
@@ -126,10 +140,11 @@ export const authOptions: NextAuthOptions = {
 
       const row = await db.user.findUnique({
         where: { id: token.sub },
-        select: { role: true, name: true, username: true, email: true, image: true },
+        select: { role: true, name: true, username: true, email: true, image: true, bannedAt: true, banExpiresAt: true },
       })
-      // next-auth clears the session cookie when this callback throws, so a deleted account is signed out.
+      // next-auth clears the session cookie when this callback throws, so a deleted or banned account is signed out.
       if (!row) throw new Error("SESSION_USER_NOT_FOUND")
+      if (isUserBanned(row)) throw new Error("SESSION_USER_BANNED")
       token.role = row.role
       token.name = row.name ?? null
       token.username = row.username

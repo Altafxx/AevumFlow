@@ -3,6 +3,7 @@ import {
     PERMISSIONS,
     Role,
     ROLES,
+    canBanUser,
     canChangeUserRole,
     formatRole,
     hasOwnStatistics,
@@ -85,5 +86,23 @@ describe("canChangeUserRole", () => {
         expect(canChangeUserRole(Role.ADMIN, Role.USER, Role.SUPER_ADMIN)).toBe(false)
         expect(canChangeUserRole(Role.SUPER_ADMIN, Role.ADMIN, Role.SUPER_ADMIN)).toBe(true)
         expect(canChangeUserRole(Role.SUPER_ADMIN, Role.USER, Role.VIEWER)).toBe(true)
+    })
+})
+
+describe("canBanUser", () => {
+    it("blocks non-staff and equal or higher roles", () => {
+        expect(canBanUser(Role.USER, Role.VIEWER)).toBe(false)
+        expect(canBanUser(Role.VIEWER, Role.VIEWER)).toBe(false)
+        expect(canBanUser(Role.ADMIN, Role.ADMIN)).toBe(false)
+        expect(canBanUser(Role.ADMIN, Role.SUPER_ADMIN)).toBe(false)
+        expect(canBanUser(Role.SUPER_ADMIN, Role.SUPER_ADMIN)).toBe(false)
+    })
+
+    it("lets staff ban accounts strictly below their own role", () => {
+        expect(canBanUser(Role.ADMIN, Role.USER)).toBe(true)
+        expect(canBanUser(Role.ADMIN, Role.VIEWER)).toBe(true)
+        expect(canBanUser(Role.SUPER_ADMIN, Role.ADMIN)).toBe(true)
+        expect(canBanUser(Role.SUPER_ADMIN, Role.USER)).toBe(true)
+        expect(canBanUser(Role.SUPER_ADMIN, Role.VIEWER)).toBe(true)
     })
 })

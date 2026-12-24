@@ -44,6 +44,9 @@ export type AdminUser = {
     videoCount: number
     folderCount: number
     emailVerified: boolean
+    bannedAt: string | null
+    banExpiresAt: string | null
+    banReason: string | null
     role: Role
 }
 

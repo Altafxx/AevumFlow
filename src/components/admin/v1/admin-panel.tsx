@@ -10,6 +10,7 @@ import { VideoVisibility } from "@/lib/video-visibility"
 import { FoldersTableV1 } from "./folders-table"
 import type { AdminDirectory } from "./types"
 import { isSuperAdminRole, type Role } from "@/lib/permission-map"
+import { BannedUsersTableV1 } from "./banned-users-table"
 import { UsersTableV1 } from "./users-table"
 import { VideosTableV1 } from "./videos-table"
 import { TrashTableV1 } from "./trash-table"
@@ -67,6 +68,12 @@ export function AdminPanelV1({
         ? "None yet."
         : `${folderParts.filter(([count]) => count > 0).map(([count, label]) => `${count} ${label}`).join(", ")}.`
     const unverified = directory.users.filter((user) => !user.emailVerified).length
+    const bannedUsers = directory.users.filter((user) => Boolean(user.bannedAt))
+
+    const userDetailParts = [
+        unverified > 0 ? `${unverified} unverified` : "All verified",
+        bannedUsers.length > 0 ? `${bannedUsers.length} banned` : null,
+    ].filter(Boolean)
 
     const totals = [
         {
@@ -82,7 +89,7 @@ export function AdminPanelV1({
         {
             label: "Users",
             value: directory.users.length.toLocaleString(),
-            detail: unverified > 0 ? `${unverified} unverified.` : "All verified.",
+            detail: `${userDetailParts.join(", ")}.`,
         },
     ]
 
@@ -123,6 +130,10 @@ export function AdminPanelV1({
                             Users
                             <Badge variant="secondary">{directory.users.length}</Badge>
                         </TabsTrigger>
+                        <TabsTrigger value="banned" className="gap-2">
+                            Banned
+                            <Badge variant={bannedUsers.length > 0 ? "destructive" : "secondary"}>{bannedUsers.length}</Badge>
+                        </TabsTrigger>
                         <TabsTrigger value="queue" className="gap-2">
                             Queue
                             <QueueTabBadge />
@@ -157,10 +168,18 @@ export function AdminPanelV1({
                     <TabsContent value="users" className="mt-6">
                         <TableSection
                             description={canManage
-                                ? "You can edit any account. Making someone super admin turns you into an admin, because there is only one."
-                                : "You can change a guest or user to guest, user, or admin. Passwords are never shown."}
+                                ? "You can edit, ban, or unban any account below your role. Making someone super admin turns you into an admin, because there is only one."
+                                : "You can change roles or ban and unban accounts below your role. Passwords are never shown."}
                         >
                             <UsersTableV1 users={directory.users} actorRole={actorRole} />
+                        </TableSection>
+                    </TabsContent>
+
+                    <TabsContent value="banned" className="mt-6">
+                        <TableSection
+                            description="Accounts with an active permanent or temporary ban. Banned users are signed out and blocked from signing in or using personal API keys."
+                        >
+                            <BannedUsersTableV1 users={bannedUsers} actorRole={actorRole} />
                         </TableSection>
                     </TabsContent>
 

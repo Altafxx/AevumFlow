@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "crypto"
 import { db } from "@/lib/db-client"
+import { isUserBanned } from "@/lib/user-ban"
 import { isApiKeyExpired } from "@/lib/api-key-expiry"
 import { MAX_ACTIVE_API_KEYS as MAX_ACTIVE_KEYS, readApiKeyWrite, type ApiKeyWriteInput } from "@/lib/schemas/api-key"
 import { createLogger } from "@/lib/logger"
@@ -277,10 +278,11 @@ export async function viewerForApiKey(secret: string): Promise<ApiKeyViewer | nu
             revokedAt: true,
             expiresAt: true,
             lastUsedAt: true,
-            user: { select: { id: true, role: true } },
+            user: { select: { id: true, role: true, bannedAt: true, banExpiresAt: true } },
         },
     })
     if (!row || row.revokedAt || isApiKeyExpired(row.expiresAt)) return null
+    if (!row.workspaceId && isUserBanned(row.user)) return null
 
     const stale = !row.lastUsedAt || Date.now() - row.lastUsedAt.getTime() > USE_WRITE_INTERVAL_MS
     if (stale) {

@@ -1,11 +1,12 @@
 "use client"
 
 import { Users } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
 import { isSuperAdminRole, type Role } from "@/lib/permission-map"
-import { displayName } from "./format"
+import { displayName, formatCreatedAt } from "./format"
 import { ResourceTableV1 } from "./resource-table"
 import type { AdminUser } from "./types"
-import { UserProfileButton, UserRoleControl } from "./user-controls"
+import { UserBanButton, UserProfileButton, UserRoleControl } from "./user-controls"
 
 /** Renders the sortable Admin → Users table with role controls and super-admin profile editing. */
 export function UsersTableV1({ users, actorRole }: { users: AdminUser[]; actorRole: Role }) {
@@ -24,7 +25,22 @@ export function UsersTableV1({ users, actorRole }: { users: AdminUser[]; actorRo
                     id: "name",
                     header: "Name",
                     sortValue: (user) => user.name,
-                    cell: (user) => <span className="font-medium">{displayName(user.name)}</span>,
+                    cell: (user) => (
+                        <span className="inline-flex items-center gap-2 font-medium">
+                            <span>{displayName(user.name)}</span>
+                            {user.bannedAt ? (
+                                <Badge
+                                    variant="destructive"
+                                    title={[
+                                        user.banExpiresAt ? `Expires ${formatCreatedAt(user.banExpiresAt)}` : null,
+                                        user.banReason,
+                                    ].filter(Boolean).join(" — ") || undefined}
+                                >
+                                    {user.banExpiresAt ? "Temp banned" : "Banned"}
+                                </Badge>
+                            ) : null}
+                        </span>
+                    ),
                 },
                 {
                     id: "username",
@@ -71,13 +87,18 @@ export function UsersTableV1({ users, actorRole }: { users: AdminUser[]; actorRo
                         </span>
                     ),
                 },
-                ...(isSuperAdminRole(actorRole)
-                    ? [{
-                        id: "edit",
-                        header: "",
-                        cell: (user: AdminUser) => <UserProfileButton user={user} actorRole={actorRole} />,
-                    }]
-                    : []),
+                {
+                    id: "actions",
+                    header: "",
+                    cell: (user: AdminUser) => (
+                        <div className="flex items-center justify-end gap-1">
+                            {isSuperAdminRole(actorRole) ? (
+                                <UserProfileButton user={user} actorRole={actorRole} />
+                            ) : null}
+                            <UserBanButton user={user} actorRole={actorRole} />
+                        </div>
+                    ),
+                },
             ]}
         />
     )

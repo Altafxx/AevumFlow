@@ -87,6 +87,12 @@ export function canChangeUserRole(actorRole: Role, targetRole: Role, nextRole: R
     return ROLE_RANK[nextRole] <= ROLE_RANK[actorRole]
 }
 
+/** A staff account can ban or unban accounts strictly below their own role (never equal, higher, or `SUPER_ADMIN`). */
+export function canBanUser(actorRole: Role, targetRole: Role) {
+    if (!isStaffRole(actorRole)) return false
+    return ROLE_RANK[targetRole] < ROLE_RANK[actorRole]
+}
+
 /** Formats a site role for UI display, defaulting to `"Guest"` when unset. */
 export function formatRole(role: Role | null | undefined) {
     switch (role) {

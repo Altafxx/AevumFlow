@@ -277,6 +277,9 @@ model User {
   totpSecret     String?
   emailTwoFactorEnabled Boolean @default(false)
   isPrivate      Boolean   @default(false)
+  bannedAt       DateTime?
+  banExpiresAt   DateTime?
+  banReason      String?
   role           Role      @default(VIEWER)
   accounts       Account[]
   sessions       Session[]

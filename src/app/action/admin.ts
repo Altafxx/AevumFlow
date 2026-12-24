@@ -10,7 +10,7 @@ import { db } from "@/lib/db-client"
 import { createLogger } from "@/lib/logger"
 
 const log = createLogger("action:admin")
-import { isStaffRole, isSuperAdminRole, type Role } from "@/lib/permission-map"
+import { canBanUser, isStaffRole, isSuperAdminRole, type Role } from "@/lib/permission-map"
 import { deleteFolderAndReleaseVideos } from "@/lib/folder-release"
 import { purgeExpiredTrashedVideos, purgeVideoPermanently } from "@/lib/trash"
 import { changeUserRole, parseRole } from "@/lib/role-change"
@@ -19,6 +19,7 @@ import { emailSchema, fullNameFromParts, userProfileDetailsSchema } from "@/lib/
 import { zodError } from "@/lib/schemas/result"
 import { adminVideoSchema } from "@/lib/schemas/video"
 import { isPrismaError } from "@/lib/prisma-errors"
+import { isUserBanned, parseBanDuration } from "@/lib/user-ban"
 import { visibilityError, VideoVisibility } from "@/lib/video-visibility"
 
 function ownerLabel(owner: { name: string | null; email: string | null } | null) {
@@ -76,6 +77,9 @@ export async function fetchAdminDirectory(): Promise<{ directory: AdminDirectory
                 dateOfBirth: true,
                 email: true,
                 emailVerified: true,
+                bannedAt: true,
+                banExpiresAt: true,
+                banReason: true,
                 role: true,
                 _count: { select: { videos: true, folders: true } },
             },
@@ -112,20 +116,26 @@ export async function fetchAdminDirectory(): Promise<{ directory: AdminDirectory
             ownerName: ownerLabel(folder.owner),
             workspaceName: folder.workspace.name,
         })),
-        users: users.map((user) => ({
-            id: user.id,
-            name: user.name,
-            firstName: user.firstName,
-            middleName: user.middleName,
-            lastName: user.lastName,
-            username: user.username,
-            dateOfBirth: user.dateOfBirth ? user.dateOfBirth.toISOString().slice(0, 10) : null,
-            email: user.email,
-            videoCount: user._count.videos,
-            folderCount: user._count.folders,
-            emailVerified: user.emailVerified != null,
-            role: user.role,
-        })),
+        users: users.map((user) => {
+            const activeBan = isUserBanned(user)
+            return {
+                id: user.id,
+                name: user.name,
+                firstName: user.firstName,
+                middleName: user.middleName,
+                lastName: user.lastName,
+                username: user.username,
+                dateOfBirth: user.dateOfBirth ? user.dateOfBirth.toISOString().slice(0, 10) : null,
+                email: user.email,
+                videoCount: user._count.videos,
+                folderCount: user._count.folders,
+                emailVerified: user.emailVerified != null,
+                bannedAt: activeBan && user.bannedAt ? user.bannedAt.toISOString() : null,
+                banExpiresAt: activeBan && user.banExpiresAt ? user.banExpiresAt.toISOString() : null,
+                banReason: activeBan ? user.banReason : null,
+                role: user.role,
+            }
+        }),
         },
     }
 }
@@ -529,5 +539,79 @@ export async function disableApiKey(id: string) {
     revalidatePath(ROUTES.adminStatistics)
     revalidatePath(ROUTES.apiKeys)
     revalidatePath(ROUTES.workspace)
+    return { ok: true as const }
+}
+
+/**
+ * Bans a lower-ranked user account (permanently or for a temporary duration), immediately revoking all of their active sessions,
+ * and revalidates `/admin`. Staff cannot ban themselves or accounts with an equal or higher role.
+ */
+export async function banUser(userId: string, reason?: string, duration?: string) {
+    const actor = await getActor()
+    if (!actor.id || !isStaffRole(actor.role)) return { error: "Permission denied" }
+    if (actor.id === userId) return { error: "You cannot ban your own account" }
+
+    const trimmedReason = reason?.trim() ?? ""
+    if (trimmedReason.length > 200) {
+        return { error: "Ban reason must be 200 characters or fewer" }
+    }
+
+    const now = new Date()
+    const parsedDuration = parseBanDuration(duration, now)
+    if ("error" in parsedDuration) return parsedDuration
+
+    const target = await db.user.findUnique({
+        where: { id: userId },
+        select: { id: true, role: true, bannedAt: true, banExpiresAt: true },
+    })
+    if (!target) return { error: "That account was not found" }
+    if (!canBanUser(actor.role, target.role)) {
+        return { error: "You can only ban accounts below your role" }
+    }
+    if (isUserBanned(target, now)) return { error: "That account is already banned" }
+
+    await db.$transaction([
+        db.user.update({
+            where: { id: userId },
+            data: { bannedAt: now, banExpiresAt: parsedDuration.expiresAt, banReason: trimmedReason || null },
+        }),
+        db.userSession.updateMany({
+            where: { userId, revokedAt: null },
+            data: { revokedAt: now },
+        }),
+    ])
+
+    log.info("Admin banned user", {
+        event: "admin.user_banned",
+        actorId: actor.id,
+        targetUserId: userId,
+        duration: duration ?? "permanent",
+    })
+    revalidatePath(ROUTES.admin)
+    return { ok: true as const }
+}
+
+/** Lifts an active permanent or temporary ban on a lower-ranked user account and revalidates `/admin`. */
+export async function unbanUser(userId: string) {
+    const actor = await getActor()
+    if (!actor.id || !isStaffRole(actor.role)) return { error: "Permission denied" }
+
+    const target = await db.user.findUnique({
+        where: { id: userId },
+        select: { id: true, role: true, bannedAt: true, banExpiresAt: true },
+    })
+    if (!target) return { error: "That account was not found" }
+    if (!canBanUser(actor.role, target.role)) {
+        return { error: "You can only unban accounts below your role" }
+    }
+    if (!isUserBanned(target)) return { error: "That account is not banned" }
+
+    await db.user.update({
+        where: { id: userId },
+        data: { bannedAt: null, banExpiresAt: null, banReason: null },
+    })
+
+    log.info("Admin unbanned user", { event: "admin.user_unbanned", actorId: actor.id, targetUserId: userId })
+    revalidatePath(ROUTES.admin)
     return { ok: true as const }
 }

@@ -46,6 +46,11 @@ export function LoginForm({ mailEnabled }: { mailEnabled: boolean }) {
                 redirect: false,
             })
 
+            if (result?.error === "ACCOUNT_BANNED") {
+                toast.error("This account has been banned")
+                return
+            }
+
             if (result?.error === "EMAIL_NOT_VERIFIED") {
                 const entered = data.email.trim().toLowerCase()
                 setUnverifiedEmail(entered.includes("@") ? entered : null)
