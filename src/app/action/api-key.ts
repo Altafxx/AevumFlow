@@ -63,6 +63,7 @@ export async function updateApiKey(id: string, name: string, input: ApiKeyExpiry
     const result = await updateApiKeyForUser(userId, id, name, {
         disableExpiry: input?.disableExpiry === true,
         expiresAt: typeof input?.expiresAt === "string" ? input.expiresAt : null,
+        allowedOrigin: typeof input?.allowedOrigin === "string" ? input.allowedOrigin : null,
     })
     if ("error" in result) return result
     log.info("Personal API key updated", { event: "api_key.updated", scope: "personal", userId, apiKeyId: id })
@@ -131,6 +132,7 @@ export async function updateWorkspaceApiKey(id: string, name: string, input: Api
     const result = await updateApiKeyForWorkspace(manager.workspaceId, id, name, {
         disableExpiry: input?.disableExpiry === true,
         expiresAt: typeof input?.expiresAt === "string" ? input.expiresAt : null,
+        allowedOrigin: typeof input?.allowedOrigin === "string" ? input.allowedOrigin : null,
     })
     if ("error" in result) return result
     log.info("Workspace API key updated", {

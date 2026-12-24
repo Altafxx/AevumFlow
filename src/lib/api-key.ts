@@ -15,6 +15,7 @@ export type ApiKeyRecord = {
     id: string
     name: string
     prefix: string
+    allowedOrigin: string | null
     useCount: number
     createdAt: string
     lastUsedAt: string | null
@@ -42,6 +43,7 @@ const keyFields = {
     id: true,
     name: true,
     prefix: true,
+    allowedOrigin: true,
     useCount: true,
     createdAt: true,
     lastUsedAt: true,
@@ -52,6 +54,7 @@ function toRecord(row: {
     id: string
     name: string
     prefix: string
+    allowedOrigin: string | null
     useCount: number
     createdAt: Date
     lastUsedAt: Date | null
@@ -61,6 +64,7 @@ function toRecord(row: {
         id: row.id,
         name: row.name,
         prefix: row.prefix,
+        allowedOrigin: row.allowedOrigin,
         useCount: row.useCount,
         createdAt: row.createdAt.toISOString(),
         lastUsedAt: row.lastUsedAt ? row.lastUsedAt.toISOString() : null,
@@ -128,6 +132,7 @@ export async function createApiKeyForUser(userId: string, rawName: string, input
                     name,
                     prefix: secret.slice(0, 11),
                     keyHash: hashApiKey(secret),
+                    allowedOrigin: parsed.allowedOrigin,
                     expiresAt,
                 },
                 select: keyFields,
@@ -157,12 +162,13 @@ export async function updateApiKeyForUser(userId: string, id: string, rawName: s
     if ("error" in parsed) return parsed
     const result = await db.apiKey.updateMany({
         where: { id, userId, workspaceId: null, revokedAt: null },
-        data: { name: parsed.name, expiresAt: parsed.expiresAt },
+        data: { name: parsed.name, expiresAt: parsed.expiresAt, allowedOrigin: parsed.allowedOrigin },
     })
     if (result.count === 0) return { error: "API key not found" as const }
     return {
         name: parsed.name,
         expiresAt: parsed.expiresAt ? parsed.expiresAt.toISOString() : null,
+        allowedOrigin: parsed.allowedOrigin,
     }
 }
 
@@ -195,6 +201,7 @@ export async function createApiKeyForWorkspace(
                     name,
                     prefix: secret.slice(0, 11),
                     keyHash: hashApiKey(secret),
+                    allowedOrigin: parsed.allowedOrigin,
                     expiresAt,
                 },
                 select: keyFields,
@@ -224,18 +231,19 @@ export async function updateApiKeyForWorkspace(workspaceId: string, id: string, 
     if ("error" in parsed) return parsed
     const result = await db.apiKey.updateMany({
         where: { id, workspaceId, revokedAt: null },
-        data: { name: parsed.name, expiresAt: parsed.expiresAt },
+        data: { name: parsed.name, expiresAt: parsed.expiresAt, allowedOrigin: parsed.allowedOrigin },
     })
     if (result.count === 0) return { error: "API key not found" as const }
     return {
         name: parsed.name,
         expiresAt: parsed.expiresAt ? parsed.expiresAt.toISOString() : null,
+        allowedOrigin: parsed.allowedOrigin,
     }
 }
 
 export type ApiKeyViewer =
-    | { kind: "user"; userId: string; role: string; apiKeyId: string }
-    | { kind: "workspace"; workspaceId: string; apiKeyId: string }
+    | { kind: "user"; userId: string; role: string; apiKeyId: string; allowedOrigin: string | null }
+    | { kind: "workspace"; workspaceId: string; apiKeyId: string; allowedOrigin: string | null }
 
 export async function viewerForApiKey(secret: string): Promise<ApiKeyViewer | null> {
     if (!isApiKeyShape(secret)) return null
@@ -244,6 +252,7 @@ export async function viewerForApiKey(secret: string): Promise<ApiKeyViewer | nu
         select: {
             id: true,
             workspaceId: true,
+            allowedOrigin: true,
             revokedAt: true,
             expiresAt: true,
             lastUsedAt: true,
@@ -265,8 +274,8 @@ export async function viewerForApiKey(secret: string): Promise<ApiKeyViewer | nu
     }
 
     if (row.workspaceId) {
-        return { kind: "workspace", workspaceId: row.workspaceId, apiKeyId: row.id }
+        return { kind: "workspace", workspaceId: row.workspaceId, apiKeyId: row.id, allowedOrigin: row.allowedOrigin }
     }
 
-    return { kind: "user", userId: row.user.id, role: row.user.role, apiKeyId: row.id }
+    return { kind: "user", userId: row.user.id, role: row.user.role, apiKeyId: row.id, allowedOrigin: row.allowedOrigin }
 }

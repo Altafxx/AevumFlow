@@ -127,7 +127,7 @@ describe("API key server actions", () => {
         if (!("secret" in res)) return
 
         const activeViewer = await viewerForApiKey(res.secret)
-        expect(activeViewer).toEqual({ kind: "user", userId: user.id, role: Role.USER, apiKeyId: res.apiKey.id })
+        expect(activeViewer).toEqual({ kind: "user", userId: user.id, role: Role.USER, apiKeyId: res.apiKey.id, allowedOrigin: null })
 
         // Expire it
         await db.apiKey.update({
@@ -162,7 +162,7 @@ describe("API key server actions", () => {
 
         signIn(owner)
         const updated = await actions.updateApiKey(created.apiKey.id, "New name", { disableExpiry: true })
-        expect(updated).toEqual({ name: "New name", expiresAt: null })
+        expect(updated).toEqual({ name: "New name", expiresAt: null, allowedOrigin: null })
     })
 
     it("workspace API keys are isolated from personal keys and resolve as workspace viewers", async () => {
@@ -192,6 +192,7 @@ describe("API key server actions", () => {
             kind: "workspace",
             workspaceId: workspace.id,
             apiKeyId: wsKey.apiKey.id,
+            allowedOrigin: null,
         })
 
         // Member cannot manage workspace API keys

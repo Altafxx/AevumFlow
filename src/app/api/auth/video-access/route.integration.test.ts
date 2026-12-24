@@ -327,6 +327,26 @@ describe("GET/HEAD /api/auth/video-access", () => {
         expect((await GET(makeRequest(workspaceVideo.path, { "x-api-key": created.secret }))).status).toBe(403)
     })
 
+    it("enforces optional allowedOrigin on API keys", async () => {
+        const { owner, publicVideo } = await seedFixture()
+        const created = await createApiKeyForUser(owner.id, "Web embed", {
+            disableExpiry: true,
+            allowedOrigin: "https://player.example.com/some/path",
+        })
+        expect("secret" in created).toBe(true)
+        if (!("secret" in created)) return
+        expect(created.apiKey.allowedOrigin).toBe("https://player.example.com")
+
+        // Missing Origin/Referer -> 403
+        expect((await GET(makeRequest(publicVideo.path, { "x-api-key": created.secret }))).status).toBe(403)
+        // Wrong Origin -> 403
+        expect((await GET(makeRequest(publicVideo.path, { "x-api-key": created.secret, origin: "https://evil.example.com" }))).status).toBe(403)
+        // Matching Origin -> 200
+        expect((await GET(makeRequest(publicVideo.path, { "x-api-key": created.secret, origin: "https://player.example.com" }))).status).toBe(200)
+        // Matching Referer -> 200
+        expect((await GET(makeRequest(publicVideo.path, { "x-api-key": created.secret, referer: "https://player.example.com/watch/123" }))).status).toBe(200)
+    })
+
     it("rejects dot segments so the checked video is the one nginx serves", async () => {
         const { workspace, publicVideo } = await seedFixture()
         const publicKey = `${workspace.id}/pub-uuid-1`

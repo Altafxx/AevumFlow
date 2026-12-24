@@ -67,17 +67,17 @@ describe("readApiKeyWrite", () => {
     })
 
     it("defaults to 3 calendar months when no expiry is given", () => {
-        expect(readApiKeyWrite(" CI ", undefined, NOW)).toEqual({ name: "CI", expiresAt: new Date("2027-03-21T12:00:00.000Z") })
-        expect(readApiKeyWrite("CI", {}, NOW)).toEqual({ name: "CI", expiresAt: new Date("2027-03-21T12:00:00.000Z") })
+        expect(readApiKeyWrite(" CI ", undefined, NOW)).toEqual({ name: "CI", expiresAt: new Date("2027-03-21T12:00:00.000Z"), allowedOrigin: null })
+        expect(readApiKeyWrite("CI", {}, NOW)).toEqual({ name: "CI", expiresAt: new Date("2027-03-21T12:00:00.000Z"), allowedOrigin: null })
     })
 
     it("supports the legacy boolean form", () => {
-        expect(readApiKeyWrite("CI", true, NOW)).toEqual({ name: "CI", expiresAt: null })
-        expect(readApiKeyWrite("CI", false, NOW)).toEqual({ name: "CI", expiresAt: new Date("2027-03-21T12:00:00.000Z") })
+        expect(readApiKeyWrite("CI", true, NOW)).toEqual({ name: "CI", expiresAt: null, allowedOrigin: null })
+        expect(readApiKeyWrite("CI", false, NOW)).toEqual({ name: "CI", expiresAt: new Date("2027-03-21T12:00:00.000Z"), allowedOrigin: null })
     })
 
     it("stores null when expiry is turned off", () => {
-        expect(readApiKeyWrite("CI", { disableExpiry: true, expiresAt: "2020-01-01" }, NOW)).toEqual({ name: "CI", expiresAt: null })
+        expect(readApiKeyWrite("CI", { disableExpiry: true, expiresAt: "2020-01-01" }, NOW)).toEqual({ name: "CI", expiresAt: null, allowedOrigin: null })
     })
 
     it("asks for a date when expiry is on but the date is cleared", () => {
@@ -88,7 +88,18 @@ describe("readApiKeyWrite", () => {
         expect(readApiKeyWrite("CI", { expiresAt: "nope" }, NOW)).toEqual({ error: "Choose a valid expiry date" })
         expect(readApiKeyWrite("CI", { expiresAt: NOW.toISOString() }, NOW)).toEqual({ error: "Choose an expiry date in the future" })
         expect(readApiKeyWrite("CI", { expiresAt: "2036-12-21T12:00:01.000Z" }, NOW)).toEqual({ error: "Expiry must be within 10 years" })
-        expect(readApiKeyWrite("CI", { expiresAt: "2036-12-21T12:00:00.000Z" }, NOW)).toEqual({ name: "CI", expiresAt: new Date("2036-12-21T12:00:00.000Z") })
+        expect(readApiKeyWrite("CI", { expiresAt: "2036-12-21T12:00:00.000Z" }, NOW)).toEqual({ name: "CI", expiresAt: new Date("2036-12-21T12:00:00.000Z"), allowedOrigin: null })
+    })
+
+    it("normalizes optional allowedOrigin and rejects invalid origins", () => {
+        expect(readApiKeyWrite("CI", { disableExpiry: true, allowedOrigin: " https://app.example.com/watch " }, NOW)).toEqual({
+            name: "CI",
+            expiresAt: null,
+            allowedOrigin: "https://app.example.com",
+        })
+        expect(readApiKeyWrite("CI", { disableExpiry: true, allowedOrigin: "ftp://example.com" }, NOW)).toEqual({
+            error: "Enter a valid http(s) origin, like https://example.com",
+        })
     })
 })
 

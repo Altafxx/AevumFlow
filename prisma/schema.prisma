@@ -339,6 +339,7 @@ model ApiKey {
   name        String
   prefix      String
   keyHash     String     @unique
+  allowedOrigin String?
   useCount    Int        @default(0)
   lastUsedAt  DateTime?
   expiresAt   DateTime?

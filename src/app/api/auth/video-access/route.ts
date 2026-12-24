@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { getToken } from "next-auth/jwt"
 import { db } from "@/lib/db-client"
 import { viewerForApiKey } from "@/lib/api-key"
+import { requestOriginMatches } from "@/lib/schemas/api-key"
 import { createPlaybackToken, verifyPlaybackToken, videoFileKey } from "@/lib/playback-token"
 import { isMasterPlaylist, playbackViewerKey, recordPlayback } from "@/lib/playback-stats"
 import { getSiteSettings } from "@/lib/site-settings"
@@ -67,6 +68,10 @@ async function resolveViewer(request: NextRequest): Promise<ResolvedViewer> {
         const viewer = await viewerForApiKey(apiKey)
         if (!viewer) {
             return { error: NextResponse.json({ error: "Invalid API key" }, { status: 401 }) }
+        }
+        if (!requestOriginMatches(viewer.allowedOrigin, request.headers.get("origin"), request.headers.get("referer"))) {
+            log.warn("API key origin rejected", { event: "playback.origin_rejected", apiKeyId: viewer.apiKeyId })
+            return { error: NextResponse.json({ error: "Origin not allowed" }, { status: 403 }) }
         }
         if (viewer.kind === "workspace") {
             return { via: "workspace-api-key", apiKeyId: viewer.apiKeyId, workspaceId: viewer.workspaceId }

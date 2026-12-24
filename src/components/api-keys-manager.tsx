@@ -49,17 +49,19 @@ function EditApiKeyButton({
     onSaved,
 }: {
     apiKey: ApiKeyRecord
-    onSaved: (next: { name: string; expiresAt: string | null }) => void
+    onSaved: (next: { name: string; expiresAt: string | null; allowedOrigin: string | null }) => void
 }) {
     const today = useLocalToday()
     const [open, setOpen] = useState(false)
     const [name, setName] = useState(apiKey.name)
+    const [allowedOrigin, setAllowedOrigin] = useState(apiKey.allowedOrigin ?? "")
     const [disableExpiry, setDisableExpiry] = useState(apiKey.expiresAt == null)
     const [expiresOn, setExpiresOn] = useState("")
     const [saving, setSaving] = useState(false)
 
     const openDialog = () => {
         setName(apiKey.name)
+        setAllowedOrigin(apiKey.allowedOrigin ?? "")
         setDisableExpiry(apiKey.expiresAt == null)
         setExpiresOn(apiKey.expiresAt ? toDateInputValue(new Date(apiKey.expiresAt)) : defaultExpiryDate())
         setOpen(true)
@@ -67,7 +69,7 @@ function EditApiKeyButton({
 
     const save = async () => {
         const expiresAt = disableExpiry ? null : expiryInstantFromDateInput(expiresOn)
-        const parsed = readApiKeyWrite(name, { disableExpiry, expiresAt })
+        const parsed = readApiKeyWrite(name, { disableExpiry, expiresAt, allowedOrigin })
         if ("error" in parsed) {
             toast.error(parsed.error)
             return
@@ -77,12 +79,13 @@ function EditApiKeyButton({
             const result = await updateApiKey(apiKey.id, parsed.name, {
                 disableExpiry: parsed.expiresAt == null,
                 expiresAt: parsed.expiresAt ? parsed.expiresAt.toISOString() : null,
+                allowedOrigin: parsed.allowedOrigin,
             })
             if ("error" in result) {
                 toast.error(result.error)
                 return
             }
-            onSaved({ name: result.name, expiresAt: result.expiresAt })
+            onSaved({ name: result.name, expiresAt: result.expiresAt, allowedOrigin: result.allowedOrigin })
             setOpen(false)
             toast.success("API key updated")
         } catch {
@@ -133,6 +136,17 @@ function EditApiKeyButton({
                                 onChange={(event) => setExpiresOn(event.target.value)}
                             />
                         </div>
+                    </div>
+                    <div className="flex flex-col gap-2">
+                        <Label htmlFor={`origin-${apiKey.id}`}>Allowed origin (optional)</Label>
+                        <Input
+                            id={`origin-${apiKey.id}`}
+                            type="url"
+                            value={allowedOrigin}
+                            placeholder="https://example.com"
+                            onChange={(event) => setAllowedOrigin(event.target.value)}
+                        />
+                        <p className="text-xs text-muted-foreground">Leave blank to allow any origin or native player.</p>
                     </div>
                     <div className="flex items-start justify-between gap-6">
                         <div className="flex flex-col gap-1">
@@ -220,6 +234,7 @@ export function ApiKeysManager({ initialKeys }: { initialKeys: ApiKeyRecord[] })
     const defaultExpiry = useDefaultExpiryDate()
     const [keys, setKeys] = useState(initialKeys)
     const [name, setName] = useState("")
+    const [allowedOrigin, setAllowedOrigin] = useState("")
     const [disableExpiry, setDisableExpiry] = useState(false)
     const [expiresOn, setExpiresOn] = useState<string | null>(null)
     const activeExpiresOn = expiresOn ?? defaultExpiry
@@ -230,7 +245,7 @@ export function ApiKeysManager({ initialKeys }: { initialKeys: ApiKeyRecord[] })
 
     const create = async () => {
         const expiresAt = disableExpiry ? null : expiryInstantFromDateInput(activeExpiresOn)
-        const parsed = readApiKeyWrite(name, { disableExpiry, expiresAt })
+        const parsed = readApiKeyWrite(name, { disableExpiry, expiresAt, allowedOrigin })
         if ("error" in parsed) {
             toast.error(parsed.error)
             return
@@ -240,6 +255,7 @@ export function ApiKeysManager({ initialKeys }: { initialKeys: ApiKeyRecord[] })
             const result = await createApiKey(parsed.name, {
                 disableExpiry: parsed.expiresAt == null,
                 expiresAt: parsed.expiresAt ? parsed.expiresAt.toISOString() : null,
+                allowedOrigin: parsed.allowedOrigin,
             })
             if ("error" in result) {
                 toast.error(result.error)
@@ -249,6 +265,7 @@ export function ApiKeysManager({ initialKeys }: { initialKeys: ApiKeyRecord[] })
             setSecret(result.secret)
             setCreated(result.apiKey)
             setName("")
+            setAllowedOrigin("")
             setDisableExpiry(false)
             setExpiresOn(null)
             setCopied(false)
@@ -350,6 +367,19 @@ export function ApiKeysManager({ initialKeys }: { initialKeys: ApiKeyRecord[] })
                 <p className="-mt-2 text-sm text-muted-foreground">
                     The key stops working at the end of this day.
                 </p>
+                <div className="flex flex-col gap-2">
+                    <Label htmlFor="api-key-origin">Allowed origin (optional)</Label>
+                    <Input
+                        id="api-key-origin"
+                        type="url"
+                        value={allowedOrigin}
+                        placeholder="https://example.com"
+                        onChange={(event) => setAllowedOrigin(event.target.value)}
+                    />
+                    <p className="text-sm text-muted-foreground">
+                        Restrict browser playback to one site origin. Leave blank to allow any origin or native players like VLC.
+                    </p>
+                </div>
                 <div className="flex items-start justify-between gap-6">
                     <div className="space-y-1">
                         <Label htmlFor="disable-api-key-expiry">Disable expiry</Label>
@@ -400,6 +430,7 @@ export function ApiKeysManager({ initialKeys }: { initialKeys: ApiKeyRecord[] })
                                 </p>
                                 <p className="mt-0.5 flex flex-wrap gap-x-4 gap-y-0.5 text-sm text-muted-foreground" suppressHydrationWarning>
                                     <span className={expired ? "font-medium text-destructive" : undefined}>{expiryLabel(key)}</span>
+                                    {key.allowedOrigin ? <span className="font-mono text-xs">{key.allowedOrigin}</span> : null}
                                     <span>{key.useCount === 0 ? "Never used" : `Used ${key.useCount.toLocaleString()} ${key.useCount === 1 ? "time" : "times"}`}</span>
                                     {key.lastUsedAt ? <span>Last used {relativeTimeLabel(key.lastUsedAt).toLowerCase()}</span> : null}
                                 </p>

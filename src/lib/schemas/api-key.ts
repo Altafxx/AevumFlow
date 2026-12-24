@@ -29,24 +29,68 @@ export function apiKeyExpirySchema(now = new Date()) {
 export type ApiKeyWriteInput = {
     disableExpiry?: boolean
     expiresAt?: string | null
+    allowedOrigin?: string | null
 }
 
-export function readApiKeyWrite(name: string, input?: ApiKeyWriteInput | boolean, now = new Date()): { name: string; expiresAt: Date | null } | { error: string } {
+export function normalizeAllowedOrigin(raw: string | null | undefined): { value: string | null } | { error: string } {
+    if (raw == null) return { value: null }
+    const trimmed = raw.trim()
+    if (!trimmed) return { value: null }
+    try {
+        const parsed = new URL(trimmed)
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+            return { error: "Enter a valid http(s) origin, like https://example.com" }
+        }
+        return { value: parsed.origin }
+    } catch {
+        return { error: "Enter a valid http(s) origin, like https://example.com" }
+    }
+}
+
+export function requestOriginMatches(
+    allowedOrigin: string | null | undefined,
+    originHeader: string | null | undefined,
+    refererHeader: string | null | undefined,
+): boolean {
+    if (!allowedOrigin) return true
+    const candidates = [originHeader, refererHeader]
+    for (const candidate of candidates) {
+        if (!candidate) continue
+        try {
+            if (new URL(candidate).origin === allowedOrigin) return true
+        } catch {
+            // ignore malformed header
+        }
+    }
+    return false
+}
+
+export function readApiKeyWrite(
+    name: string,
+    input?: ApiKeyWriteInput | boolean,
+    now = new Date(),
+): { name: string; expiresAt: Date | null; allowedOrigin: string | null } | { error: string } {
     const parsedName = apiKeyNameSchema.safeParse(name)
     if (!parsedName.success) return { error: zodError(parsedName.error) }
 
     if (typeof input === "boolean") {
         return input
-            ? { name: parsedName.data, expiresAt: null }
-            : { name: parsedName.data, expiresAt: defaultApiKeyExpiry(now) }
+            ? { name: parsedName.data, expiresAt: null, allowedOrigin: null }
+            : { name: parsedName.data, expiresAt: defaultApiKeyExpiry(now), allowedOrigin: null }
     }
-    if (input?.disableExpiry) return { name: parsedName.data, expiresAt: null }
+
+    const parsedOrigin = normalizeAllowedOrigin(input?.allowedOrigin)
+    if ("error" in parsedOrigin) return parsedOrigin
+
+    if (input?.disableExpiry) return { name: parsedName.data, expiresAt: null, allowedOrigin: parsedOrigin.value }
     if (!input || !("expiresAt" in input) || input.expiresAt == null) {
-        if (!input || !("expiresAt" in input)) return { name: parsedName.data, expiresAt: defaultApiKeyExpiry(now) }
+        if (!input || !("expiresAt" in input)) {
+            return { name: parsedName.data, expiresAt: defaultApiKeyExpiry(now), allowedOrigin: parsedOrigin.value }
+        }
         return { error: "Choose an expiry date" }
     }
 
     const parsedExpiry = apiKeyExpirySchema(now).safeParse(input.expiresAt)
     if (!parsedExpiry.success) return { error: zodError(parsedExpiry.error) }
-    return { name: parsedName.data, expiresAt: parsedExpiry.data }
+    return { name: parsedName.data, expiresAt: parsedExpiry.data, allowedOrigin: parsedOrigin.value }
 }
