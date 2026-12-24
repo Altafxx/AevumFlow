@@ -2,6 +2,7 @@ import { createHash, randomInt, timingSafeEqual } from "crypto"
 import bcrypt from "bcrypt"
 import QRCode from "qrcode"
 import { db } from "@/lib/db-client"
+import { renderEmail } from "@/lib/email-template"
 import { mailDeliveryAvailable, sendMail } from "@/lib/smtp"
 import { buildOtpAuthUri, generateTotpSecret, verifyTotpCode } from "@/lib/totp"
 
@@ -148,8 +149,15 @@ export async function sendLoginTwoFactorEmail(userId: string): Promise<{ ok: tru
         await sendMail({
             to: user.email,
             subject: "Your AevumFlow sign-in code",
-            text: `Your AevumFlow 2FA sign-in code is: ${code}\n\nThis code expires in 10 minutes. If you did not try to sign in, you can ignore this email.`,
-            html: `<p>Your AevumFlow 2FA sign-in code is:</p><p style="font-size:24px;font-weight:bold;letter-spacing:4px;">${code}</p><p>This code expires in 10 minutes. If you did not try to sign in, you can ignore this email.</p>`,
+            ...renderEmail({
+                preheader: `${code} is your AevumFlow sign-in code.`,
+                heading: "Your sign-in code",
+                paragraphs: [["Enter this code on the sign-in page to finish signing in."]],
+                code,
+                expires: "Expires in 10 minutes",
+                note: "If you didn't try to sign in, someone may know your password. Change it in Account settings.",
+                reason: "You're getting this because two-step sign-in is on for your AevumFlow account.",
+            }),
         })
         return { ok: true }
     } catch (error) {

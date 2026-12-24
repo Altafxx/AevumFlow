@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "crypto"
 import { db } from "@/lib/db-client"
 import { createLogger } from "@/lib/logger"
+import { appBaseUrl, renderEmail } from "@/lib/email-template"
 
 const log = createLogger("email-verification")
 import { sendMail, smtpConfigurationError } from "@/lib/smtp"
@@ -23,36 +24,16 @@ function isRawToken(raw: string) {
     return /^[a-f0-9]{64}$/.test(raw)
 }
 
-function appBaseUrl() {
-    return (process.env.NEXTAUTH_URL?.trim() || "http://localhost:3000").replace(/\/+$/, "")
-}
-
-function escapeHtml(value: string) {
-    return value
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-}
-
 function verificationMessage(email: string, rawToken: string) {
-    const link = `${appBaseUrl()}/verify-email?token=${rawToken}`
-    const text = [
-        "Confirm your email address to finish creating your AevumFlow account.",
-        "",
-        link,
-        "",
-        "This link expires in 24 hours. If you did not create an account, you can ignore this email.",
-    ].join("\n")
-
-    const safeLink = escapeHtml(link)
-    const html = [
-        "<p>Confirm your email address to finish creating your AevumFlow account.</p>",
-        `<p><a href="${safeLink}">Verify email</a></p>`,
-        `<p>Or copy this link into your browser:<br>${safeLink}</p>`,
-        "<p>This link expires in 24 hours. If you did not create an account, you can ignore this email.</p>",
-    ].join("")
-
+    const { text, html } = renderEmail({
+        preheader: "Confirm your email to finish creating your AevumFlow account.",
+        heading: "Confirm your email",
+        paragraphs: [["You're one step away from your AevumFlow account. Confirm that ", { strong: email }, " is your address."]],
+        action: { label: "Confirm email", url: `${appBaseUrl()}/verify-email?token=${rawToken}` },
+        expires: "Expires in 24 hours",
+        note: "If you didn't create an AevumFlow account, ignore this email. Nothing is activated without this link.",
+        reason: "You're getting this because someone signed up for AevumFlow with this address.",
+    })
     return { email, text, html }
 }
 

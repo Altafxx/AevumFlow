@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "crypto"
 import { hash } from "bcrypt"
 import { db } from "@/lib/db-client"
 import { createLogger } from "@/lib/logger"
+import { appBaseUrl, renderEmail } from "@/lib/email-template"
 
 const log = createLogger("password-reset")
 import { normalizeEmail } from "@/lib/email-verification"
@@ -25,35 +26,16 @@ function isRawToken(raw: string) {
     return /^[a-f0-9]{64}$/.test(raw)
 }
 
-function appBaseUrl() {
-    return (process.env.NEXTAUTH_URL?.trim() || "http://localhost:3000").replace(/\/+$/, "")
-}
-
-function escapeHtml(value: string) {
-    return value
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-}
-
 function resetMessage(rawToken: string) {
-    const link = `${appBaseUrl()}/reset-password?token=${rawToken}`
-    const text = [
-        "Use this link to choose a new AevumFlow password.",
-        "",
-        link,
-        "",
-        "This link expires in 1 hour. If you did not ask for it, you can ignore this email.",
-    ].join("\n")
-    const safeLink = escapeHtml(link)
-    const html = [
-        "<p>Use this link to choose a new AevumFlow password.</p>",
-        `<p><a href="${safeLink}">Reset password</a></p>`,
-        `<p>Or copy this link into your browser:<br>${safeLink}</p>`,
-        "<p>This link expires in 1 hour. If you did not ask for it, you can ignore this email.</p>",
-    ].join("")
-    return { text, html }
+    return renderEmail({
+        preheader: "Use this link to choose a new AevumFlow password.",
+        heading: "Choose a new password",
+        paragraphs: [["Someone asked to reset the password for your AevumFlow account. Use the button below to choose a new one."]],
+        action: { label: "Choose new password", url: `${appBaseUrl()}/reset-password?token=${rawToken}` },
+        expires: "Expires in 1 hour",
+        note: "If you didn't ask for this, ignore this email. Your password stays the same.",
+        reason: "You're getting this because a password reset was requested for this address.",
+    })
 }
 
 /** Returns whether password reset emails can be sent (SMTP enabled and configured). */

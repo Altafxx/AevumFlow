@@ -9,6 +9,7 @@ import { createLogger } from "@/lib/logger"
 const log = createLogger("action:workspace")
 import { getActor } from "@/lib/access"
 import { normalizeEmail } from "@/lib/email-verification"
+import { appBaseUrl, renderEmail } from "@/lib/email-template"
 import { mailDeliveryAvailable, sendMail } from "@/lib/smtp"
 import {
     canCreateInWorkspace,
@@ -25,6 +26,7 @@ import {
     assignableWorkspaceRoles,
     canChangeWorkspaceRole,
     canRemoveWorkspaceMember,
+    formatWorkspaceRole,
     isWorkspaceRole,
     workspaceRoleHas,
     WorkspaceRole,
@@ -51,18 +53,6 @@ function hashToken(raw: string) {
 
 function isRawToken(raw: string) {
     return /^[a-f0-9]{64}$/.test(raw)
-}
-
-function appBaseUrl() {
-    return (process.env.NEXTAUTH_URL?.trim() || "http://localhost:3000").replace(/\/+$/, "")
-}
-
-function escapeHtml(value: string) {
-    return value
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
 }
 
 function inviteLink(rawToken: string) {
@@ -364,25 +354,24 @@ export async function createWorkspaceInvite(input: { role: string; email?: strin
     const link = inviteLink(rawToken)
     let emailed = false
     if (email && await mailDeliveryAvailable()) {
-        const safeName = escapeHtml(workspace.name)
-        const safeLink = escapeHtml(link)
         try {
+            const inviter = await db.user.findUnique({ where: { id: actor.id }, select: { name: true, username: true } })
+            const inviterName = inviter?.name?.trim() || (inviter?.username ? `@${inviter.username}` : "Someone")
             await sendMail({
                 to: email,
                 subject: `You're invited to ${workspace.name} on AevumFlow`,
-                text: [
-                    `You've been invited to join ${workspace.name} on AevumFlow.`,
-                    "",
-                    link,
-                    "",
-                    "This invite expires in 7 days and only works for this email address.",
-                ].join("\n"),
-                html: [
-                    `<p>You've been invited to join <strong>${safeName}</strong> on AevumFlow.</p>`,
-                    `<p><a href="${safeLink}">Accept invite</a></p>`,
-                    `<p>Or copy this link into your browser:<br>${safeLink}</p>`,
-                    "<p>This invite expires in 7 days and only works for this email address.</p>",
-                ].join(""),
+                ...renderEmail({
+                    preheader: `${inviterName} invited you to join ${workspace.name} as ${formatWorkspaceRole(role)}.`,
+                    heading: `Join ${workspace.name} on AevumFlow`,
+                    paragraphs: [
+                        [inviterName, " invited you to join ", { strong: workspace.name }, " as ", { strong: formatWorkspaceRole(role) }, "."],
+                        ["A workspace holds shared videos and folders. Accept the invite to see what's been shared with you."],
+                    ],
+                    action: { label: "Accept invite", url: link },
+                    expires: "Expires in 7 days",
+                    note: "This invite only works for this email address. If you weren't expecting it, ignore this email.",
+                    reason: "You're getting this because a workspace admin on AevumFlow invited this address.",
+                }),
             })
             emailed = true
         } catch (error) {

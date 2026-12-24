@@ -1,5 +1,6 @@
 import { db } from "@/lib/db-client"
 import { emailSchema } from "@/lib/schemas/account"
+import { renderEmail } from "@/lib/email-template"
 import nodemailer from "nodemailer"
 import type SMTPTransport from "nodemailer/lib/smtp-transport"
 
@@ -281,6 +282,25 @@ export async function deliverMail(settings: SmtpSettings, message: MailMessage) 
         })
     } finally {
         transport.close()
+    }
+}
+
+/** Builds the SMTP test email, naming the server it went through; `source` says where the test was sent from. */
+export function smtpTestMessage(settings: SmtpSettings, to: string, source: "admin" | "setup"): MailMessage {
+    return {
+        to,
+        subject: "AevumFlow SMTP test",
+        ...renderEmail({
+            preheader: "AevumFlow can send email with these SMTP settings.",
+            heading: "Email delivery works",
+            paragraphs: [
+                ["AevumFlow sent this test through ", { strong: `${settings.host}:${settings.port}` }, "."],
+                ["Password resets, sign-in codes, and workspace invites will go out the same way."],
+            ],
+            reason: source === "setup"
+                ? "You're getting this because a test email was sent during AevumFlow setup."
+                : "You're getting this because an admin sent a test email from AevumFlow's email settings.",
+        }),
     }
 }
 

@@ -20,7 +20,7 @@ import {
     WORKER_CONCURRENCY_MAX,
     WORKER_CONCURRENCY_MIN,
 } from "@/lib/site-settings"
-import { composeSmtpSettings, deliverMail, isSmtpEnabled, mailErrorMessage } from "@/lib/smtp"
+import { composeSmtpSettings, deliverMail, isSmtpEnabled, mailErrorMessage, smtpTestMessage } from "@/lib/smtp"
 
 /** Returns the configured maximum video upload size in megabytes from site settings. */
 export async function fetchMaxUploadSizeMb(): Promise<number> {
@@ -213,12 +213,7 @@ export async function sendSmtpTest(input: {
     if (!parsed.ok) return parsed
 
     try {
-        await deliverMail(parsed.settings, {
-            to,
-            subject: "AevumFlow SMTP test",
-            text: "This message confirms that AevumFlow can send mail with the current SMTP settings.",
-            html: "<p>This message confirms that AevumFlow can send mail with the current SMTP settings.</p>",
-        })
+        await deliverMail(parsed.settings, smtpTestMessage(parsed.settings, to, "admin"))
     } catch (error) {
         log.error("SMTP test failed", { detail: mailErrorMessage(error, parsed.settings.pass) })
         return { error: mailErrorMessage(error, parsed.settings.pass) }

@@ -6,6 +6,7 @@ import { createLogger } from "@/lib/logger"
 
 const log = createLogger("account-change")
 import { getActor } from "@/lib/access"
+import { renderEmail } from "@/lib/email-template"
 import { normalizeEmail } from "@/lib/email-verification"
 import { accountNameSchema, fullNameFromParts, passwordChangeSchema, usernameSchema, userProfileDetailsSchema } from "@/lib/schemas/account"
 import { zodError } from "@/lib/schemas/result"
@@ -39,28 +40,18 @@ function codesMatch(salt: string, expectedHash: string, code: string) {
     return timingSafeEqual(actual, expected)
 }
 
-function escapeHtml(value: string) {
-    return value
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-}
+type CodeCopy = { heading: string; intro: string; note: string; reason: string }
 
-function codeMessage(intro: string, code: string) {
-    const text = [
-        intro,
-        "",
+function codeMessage(copy: CodeCopy, code: string) {
+    return renderEmail({
+        preheader: `${code} is your AevumFlow confirmation code.`,
+        heading: copy.heading,
+        paragraphs: [[copy.intro]],
         code,
-        "",
-        "This code expires in 10 minutes. If you did not request it, you can ignore this email.",
-    ].join("\n")
-    const html = [
-        `<p>${escapeHtml(intro)}</p>`,
-        `<p style="font-size:24px;font-weight:700;letter-spacing:0.3em">${escapeHtml(code)}</p>`,
-        "<p>This code expires in 10 minutes. If you did not request it, you can ignore this email.</p>",
-    ].join("")
-    return { text, html }
+        expires: "Expires in 10 minutes",
+        note: copy.note,
+        reason: copy.reason,
+    })
 }
 
 async function mailReady() {
@@ -326,7 +317,7 @@ async function issueCode(input: {
     target?: string | null
     to: string
     subject: string
-    intro: string
+    copy: CodeCopy
 }): Promise<{ error: string } | { ok: true }> {
     const recent = await recentChallenge(input.userId, input.purpose)
     if (recent) {
@@ -349,7 +340,7 @@ async function issueCode(input: {
         },
     })
 
-    const message = codeMessage(input.intro, code)
+    const message = codeMessage(input.copy, code)
     try {
         await sendMail({
             to: input.to,
@@ -445,7 +436,12 @@ export async function sendCurrentEmailCode(): Promise<Result> {
         purpose: EMAIL_CURRENT,
         to: user.email,
         subject: "Confirm your AevumFlow email",
-        intro: "Enter this code to confirm your current email address before it can be changed.",
+        copy: {
+            heading: "Confirm it's you",
+            intro: "Enter this code in Account settings to unlock changing your email address.",
+            note: "If you didn't ask to change your email, ignore this email. Nothing changes without this code.",
+            reason: "You're getting this because an email change was started on your AevumFlow account.",
+        },
     })
     if ("error" in sent) return fail(user.id, sent.error)
 
@@ -511,7 +507,12 @@ export async function sendNewEmailCode(email: string): Promise<Result> {
         target: nextEmail,
         to: nextEmail,
         subject: "Confirm your new AevumFlow email",
-        intro: "Enter this code to confirm this address for your AevumFlow account.",
+        copy: {
+            heading: "Confirm your new email",
+            intro: "Enter this code in Account settings to start using this address for your AevumFlow account.",
+            note: "If you didn't ask for this, ignore this email. This address won't be added to any account.",
+            reason: "You're getting this because this address was entered as the new email for an AevumFlow account.",
+        },
     })
     if ("error" in sent) return fail(user.id, sent.error)
 
@@ -599,7 +600,12 @@ export async function sendPasswordCode(): Promise<Result> {
         purpose: PASSWORD,
         to: user.email,
         subject: "Reset your AevumFlow password",
-        intro: "Enter this code to reset your AevumFlow password.",
+        copy: {
+            heading: "Confirm your password change",
+            intro: "Enter this code in Account settings to set a new password.",
+            note: "If you didn't ask for this, ignore this email and your password stays the same. You can sign out other sessions in Account settings.",
+            reason: "You're getting this because a password change was started on your AevumFlow account.",
+        },
     })
     if ("error" in sent) return fail(user.id, sent.error)
 

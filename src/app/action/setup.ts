@@ -11,7 +11,7 @@ import { isHomeHoverPreview, type HomeHoverPreview } from "@/lib/hover-preview"
 import { hasSuperAdmin } from "@/lib/setup"
 import { isValidWorkerConcurrency, WORKER_CONCURRENCY_MAX, WORKER_CONCURRENCY_MIN } from "@/lib/worker-concurrency"
 import { personalWorkspaceName } from "@/lib/workspace"
-import { composeSmtpSettings, deliverMail, mailErrorMessage } from "@/lib/smtp"
+import { composeSmtpSettings, deliverMail, mailErrorMessage, smtpTestMessage } from "@/lib/smtp"
 import { hash } from "bcrypt"
 
 type SmtpInput = {
@@ -58,12 +58,7 @@ export async function testSetupSmtp(input: SmtpInput & { to: string }) {
     if (!parsed.ok) return parsed
 
     try {
-        await deliverMail(parsed.settings, {
-            to,
-            subject: "AevumFlow SMTP test",
-            text: "This message confirms that AevumFlow can send mail with the current SMTP settings.",
-            html: "<p>This message confirms that AevumFlow can send mail with the current SMTP settings.</p>",
-        })
+        await deliverMail(parsed.settings, smtpTestMessage(parsed.settings, to, "setup"))
     } catch (error) {
         log.error("Setup SMTP test failed", { detail: mailErrorMessage(error, parsed.settings.pass) })
         return { error: mailErrorMessage(error, parsed.settings.pass) }
