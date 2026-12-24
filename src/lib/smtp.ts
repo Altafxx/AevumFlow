@@ -1,6 +1,8 @@
 import { db } from "@/lib/db-client"
 import { emailSchema } from "@/lib/schemas/account"
 import { renderEmail } from "@/lib/email-template"
+import { getServerTranslations } from "@/lib/i18n/server"
+import { translateEnglish, type Translate } from "@/lib/i18n/translator"
 import nodemailer from "nodemailer"
 import type SMTPTransport from "nodemailer/lib/smtp-transport"
 
@@ -65,10 +67,10 @@ export function splitMailbox(value: string) {
     return { name: name.trim(), address: wrapped[2].trim() }
 }
 
-function senderName(value: string): { ok: true; name: string } | { ok: false; error: string } {
+function senderName(value: string, t: Translate): { ok: true; name: string } | { ok: false; error: string } {
     const name = value.replace(/\s+/g, " ").trim()
-    if (name.length > 80) return { ok: false, error: "Email name must be 80 characters or fewer." }
-    if (/[\r\n<>"]/.test(name)) return { ok: false, error: "Email name cannot include quotes or angle brackets." }
+    if (name.length > 80) return { ok: false, error: t("server.smtp.nameTooLong") }
+    if (/[\r\n<>"]/.test(name)) return { ok: false, error: t("server.smtp.nameInvalidChars") }
     return { ok: true, name }
 }
 
@@ -77,7 +79,7 @@ export function formatMailbox(name: string, address: string) {
     return name ? `${name} <${address}>` : address
 }
 
-/** Validates and normalizes raw SMTP fields (host, port 1–65535, From address, and optional display name). */
+/** Validates and normalizes raw SMTP fields (host, port 1–65535, From address, and optional display name); errors are worded by `t` (English by default). */
 export function parseSmtpSettings(input: {
     host: string
     port: number
@@ -87,21 +89,21 @@ export function parseSmtpSettings(input: {
     fromName: string
     from: string
     rejectUnauthorized: boolean
-}): { ok: true; settings: SmtpSettings } | { ok: false; error: string } {
+}, t: Translate = translateEnglish): { ok: true; settings: SmtpSettings } | { ok: false; error: string } {
     const host = input.host.trim()
     const user = input.user.trim()
     const mailbox = splitMailbox(input.from.trim() || user)
     const address = emailSchema.safeParse(mailbox.address)
-    const name = senderName(input.fromName.trim() || mailbox.name)
+    const name = senderName(input.fromName.trim() || mailbox.name, t)
 
     if (!host || !address.success) {
-        return { ok: false, error: "Set the SMTP host and a valid From address." }
+        return { ok: false, error: t("server.smtp.hostAndFrom") }
     }
 
     if (!name.ok) return name
 
     if (!Number.isInteger(input.port) || input.port < 1 || input.port > 65535) {
-        return { ok: false, error: "SMTP port must be a number from 1 to 65535." }
+        return { ok: false, error: t("server.smtp.portRange") }
     }
 
     return {
@@ -121,12 +123,12 @@ export function parseSmtpSettings(input: {
 }
 
 /** Reads fallback SMTP configuration from `SMTP_*` environment variables and validates it. */
-function readEnvSmtpConfig(): { ok: true; settings: SmtpSettings } | { ok: false; error: string } {
+function readEnvSmtpConfig(t: Translate): { ok: true; settings: SmtpSettings } | { ok: false; error: string } {
     const host = process.env.SMTP_HOST?.trim() ?? ""
     const mailbox = splitMailbox(process.env.SMTP_FROM?.trim() || process.env.SMTP_USER?.trim() || "")
     const envName = process.env.SMTP_FROM_NAME
     if (!host || !mailbox.address) {
-        return { ok: false, error: "Email verification is not configured. Set SMTP_HOST and SMTP_FROM." }
+        return { ok: false, error: t("server.smtp.envNotConfigured") }
     }
 
     const port = Number(process.env.SMTP_PORT?.trim() || "587")
@@ -143,11 +145,11 @@ function readEnvSmtpConfig(): { ok: true; settings: SmtpSettings } | { ok: false
         fromName: envName !== undefined ? envName : mailbox.name,
         from: mailbox.address,
         rejectUnauthorized: readFlag("SMTP_TLS_REJECT_UNAUTHORIZED") !== "false",
-    })
+    }, t)
 }
 
 /** Loads saved SMTP settings from `siteSettings` (id 1), falling back to environment variables if no DB host is set. */
-async function loadSmtpConfig(): Promise<{ ok: true; settings: SmtpSettings } | { ok: false; error: string }> {
+async function loadSmtpConfig(t: Translate = translateEnglish): Promise<{ ok: true; settings: SmtpSettings } | { ok: false; error: string }> {
     const row = await db.siteSettings.findUnique({ where: { id: 1 } })
     if (row?.smtpHost?.trim()) {
         const mailbox = splitMailbox(row.smtpFrom ?? "")
@@ -160,10 +162,10 @@ async function loadSmtpConfig(): Promise<{ ok: true; settings: SmtpSettings } | 
             fromName: row.smtpFromName ?? mailbox.name,
             from: mailbox.address,
             rejectUnauthorized: row.smtpTlsRejectUnauthorized,
-        })
+        }, t)
     }
 
-    return readEnvSmtpConfig()
+    return readEnvSmtpConfig(t)
 }
 
 /** Returns whether SMTP delivery is enabled in `siteSettings` (defaults to true when no row exists). */
@@ -175,12 +177,12 @@ export async function isSmtpEnabled() {
     return row?.smtpEnabled ?? true
 }
 
-/** Resolves the active SMTP configuration, returning an error if SMTP is disabled or misconfigured. */
-export async function resolveSmtpConfig(): Promise<{ ok: true; settings: SmtpSettings } | { ok: false; error: string }> {
+/** Resolves the active SMTP configuration, returning an error (worded by `t`, English by default) if SMTP is disabled or misconfigured. */
+export async function resolveSmtpConfig(t: Translate = translateEnglish): Promise<{ ok: true; settings: SmtpSettings } | { ok: false; error: string }> {
     if (!await isSmtpEnabled()) {
-        return { ok: false, error: "Email delivery is turned off." }
+        return { ok: false, error: t("server.smtp.turnedOff") }
     }
-    return loadSmtpConfig()
+    return loadSmtpConfig(t)
 }
 
 /** Returns whether SMTP is both enabled and validly configured for sending mail. */
@@ -206,7 +208,7 @@ export async function getSmtpAdminView(): Promise<SmtpAdminView> {
     }
 }
 
-/** Validates submitted SMTP settings, preserving the previously saved password when the password field is left blank. */
+/** Validates submitted SMTP settings in the request locale, preserving the previously saved password when the password field is left blank. */
 export async function composeSmtpSettings(input: {
     host: string
     port: number
@@ -217,6 +219,7 @@ export async function composeSmtpSettings(input: {
     from: string
     rejectUnauthorized: boolean
 }) {
+    const { t } = await getServerTranslations()
     let pass = input.password
     if (!pass.trim()) {
         const current = await loadSmtpConfig()
@@ -232,12 +235,13 @@ export async function composeSmtpSettings(input: {
         fromName: input.fromName,
         from: input.from,
         rejectUnauthorized: input.rejectUnauthorized,
-    })
+    }, t)
 }
 
-/** Returns the current SMTP configuration error message, or null when mail delivery is ready. */
+/** Returns the current SMTP configuration error message in the request locale, or null when mail delivery is ready. */
 export async function smtpConfigurationError() {
-    const config = await resolveSmtpConfig()
+    const { t } = await getServerTranslations()
+    const config = await resolveSmtpConfig(t)
     return config.ok ? null : config.error
 }
 

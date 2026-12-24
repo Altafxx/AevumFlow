@@ -4,6 +4,7 @@ import Link from "next/link"
 import { useState } from "react"
 import { ROUTES } from "@/lib/routes"
 import { Video, X } from "lucide-react"
+import { useI18n } from "@/components/i18n-provider"
 import { Button } from "@/components/ui/button"
 import { TagText } from "@/components/tags-field"
 import { AccessBadgeV1, VideoStatusBadgeV1 } from "./badges"
@@ -16,6 +17,7 @@ const VISIBLE_TAGS = 2
 
 /** Renders a video's tags on one line as filter buttons, collapsing the rest into a `+N` count that lists them on hover. */
 function TagsCell({ tags, activeTag, onSelect }: { tags: string[]; activeTag: string | null; onSelect: (tag: string) => void }) {
+    const { t } = useI18n()
     if (tags.length === 0) return <span className="text-muted-foreground">—</span>
     const shown = tags.slice(0, VISIBLE_TAGS)
     const hidden = tags.slice(VISIBLE_TAGS)
@@ -27,7 +29,7 @@ function TagsCell({ tags, activeTag, onSelect }: { tags: string[]; activeTag: st
                     type="button"
                     onClick={() => onSelect(tag)}
                     aria-pressed={activeTag === tag}
-                    aria-label={`Show only videos tagged ${tag}`}
+                    aria-label={t("admin.videos.filterByTag", { tag })}
                     className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:font-medium"
                 >
                     <TagText name={tag} />
@@ -44,6 +46,7 @@ function TagsCell({ tags, activeTag, onSelect }: { tags: string[]; activeTag: st
 
 /** Renders the sortable Admin → Videos table with access/status badges, tag filtering, and optional super-admin edit/delete controls. */
 export function VideosTableV1({ videos, canManage }: { videos: AdminVideo[]; canManage: boolean }) {
+    const { t, locale } = useI18n()
     const [activeTag, setActiveTag] = useState<string | null>(null)
     const rows = activeTag ? videos.filter((video) => video.tags.includes(activeTag)) : videos
 
@@ -52,12 +55,12 @@ export function VideosTableV1({ videos, canManage }: { videos: AdminVideo[]; can
             {activeTag ? (
                 <div className="flex flex-wrap items-center gap-3 text-sm">
                     <p className="text-muted-foreground">
-                        {rows.length} {rows.length === 1 ? "video" : "videos"} tagged{" "}
+                        {t(rows.length === 1 ? "admin.videos.tagged.one" : "admin.videos.tagged.other", { count: rows.length })}{" "}
                         <TagText name={activeTag} className="font-medium text-foreground" />
                     </p>
                     <Button type="button" variant="ghost" size="sm" className="h-7 px-2" onClick={() => setActiveTag(null)}>
                         <X />
-                        Show all videos
+                        {t("admin.videos.showAll")}
                     </Button>
                 </div>
             ) : null}
@@ -66,14 +69,14 @@ export function VideosTableV1({ videos, canManage }: { videos: AdminVideo[]; can
                 getRowKey={(video) => video.id}
                 initialSorting={[{ id: "added", desc: true }]}
                 empty={{
-                    title: "No videos",
-                    description: "Uploaded videos will show up here.",
+                    title: t("admin.videos.emptyTitle"),
+                    description: t("admin.videos.emptyDescription"),
                     icon: Video,
                 }}
                 columns={[
                     {
                         id: "title",
-                        header: "Title",
+                        header: t("admin.col.title"),
                         sortValue: (video) => video.title,
                         cell: (video) => (
                             <Button variant="link" size="sm" className="h-auto max-w-64 px-0" asChild>
@@ -85,7 +88,7 @@ export function VideosTableV1({ videos, canManage }: { videos: AdminVideo[]; can
                     },
                     {
                         id: "file",
-                        header: "File",
+                        header: t("admin.col.file"),
                         sortValue: (video) => video.filename,
                         cell: (video) => (
                             <span className="block max-w-48 truncate text-muted-foreground">
@@ -95,19 +98,19 @@ export function VideosTableV1({ videos, canManage }: { videos: AdminVideo[]; can
                     },
                     {
                         id: "folder",
-                        header: "Folder",
+                        header: t("admin.col.folder"),
                         sortValue: (video) => video.folderName,
                         cell: (video) => displayName(video.folderName),
                     },
                     {
                         id: "owner",
-                        header: "Owner",
+                        header: t("admin.col.owner"),
                         sortValue: (video) => video.ownerName,
                         cell: (video) => displayName(video.ownerName),
                     },
                     {
                         id: "tags",
-                        header: "Tags",
+                        header: t("admin.col.tags"),
                         sortValue: (video) => video.tags.length || null,
                         cell: (video) => (
                             <TagsCell
@@ -119,13 +122,13 @@ export function VideosTableV1({ videos, canManage }: { videos: AdminVideo[]; can
                     },
                     {
                         id: "access",
-                        header: "Access",
+                        header: t("admin.col.access"),
                         sortValue: (video) => video.visibility,
                         cell: (video) => <AccessBadgeV1 visibility={video.visibility} />,
                     },
                     {
                         id: "status",
-                        header: "Status",
+                        header: t("admin.col.status"),
                         sortValue: (video) => video.isProcessing ? "Processing" : video.isReady ? "Ready" : "Not ready",
                         cell: (video) => (
                             <VideoStatusBadgeV1
@@ -136,10 +139,10 @@ export function VideosTableV1({ videos, canManage }: { videos: AdminVideo[]; can
                     },
                     {
                         id: "added",
-                        header: "Added",
+                        header: t("admin.col.added"),
                         className: "whitespace-nowrap",
                         sortValue: (video) => video.createdAt,
-                        cell: (video) => formatCreatedAt(video.createdAt),
+                        cell: (video) => formatCreatedAt(video.createdAt, locale),
                     },
                     ...(canManage
                         ? [{

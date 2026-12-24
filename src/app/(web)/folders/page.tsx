@@ -18,13 +18,13 @@ import {
     setFolderMemberRole,
     updateFolderVisibility,
 } from "@/app/action/folder";
-import { FolderMemberRole, formatFolderMemberRole } from "@/lib/folder-roles";
+import { FolderMemberRole } from "@/lib/folder-roles";
 import {
     DEFAULT_FOLDER_VISIBILITY,
     FOLDER_VISIBILITY_OPTIONS,
     FolderVisibility,
-    formatFolderVisibility,
 } from "@/lib/folder-visibility";
+import { useI18n } from "@/components/i18n-provider";
 import { toast } from "sonner";
 
 type FolderRow = Awaited<ReturnType<typeof fetchFoldersWithStats>>["folders"][number];
@@ -43,10 +43,6 @@ function personLabel(person: { name: string | null; username?: string | null; em
     return person.name || person.email || person.id
 }
 
-function count(value: number, noun: string) {
-    return `${value} ${value === 1 ? noun : `${noun}s`}`
-}
-
 function PrivacyChoice({
     name,
     value,
@@ -58,8 +54,9 @@ function PrivacyChoice({
     onChange: (next: FolderVisibility) => void
     disabled?: boolean
 }) {
+    const { t } = useI18n()
     return (
-        <div role="radiogroup" aria-label="Who can access this folder" className="space-y-2">
+        <div role="radiogroup" aria-label={t("media.folders.privacyGroup")} className="space-y-2">
             {FOLDER_VISIBILITY_OPTIONS.map((option) => {
                 const Icon = PRIVACY_ICONS[option.value]
                 const checked = option.value === value
@@ -79,8 +76,8 @@ function PrivacyChoice({
                         />
                         <Icon size={16} aria-hidden className={`mt-0.5 shrink-0 ${checked ? "text-primary" : "text-muted-foreground"}`} />
                         <span className="min-w-0">
-                            <span className="block text-sm font-medium">{option.label}</span>
-                            <span className="block text-sm text-muted-foreground">{option.description}</span>
+                            <span className="block text-sm font-medium">{t(`folderVisibility.${option.value}.label`)}</span>
+                            <span className="block text-sm text-muted-foreground">{t(`folderVisibility.${option.value}.description`)}</span>
                         </span>
                     </label>
                 )
@@ -90,6 +87,7 @@ function PrivacyChoice({
 }
 
 function FolderAccessDialog({ folder, onChanged }: { folder: FolderRow; onChanged: () => void }) {
+    const { t } = useI18n()
     const [open, setOpen] = useState(false)
     const [visibility, setVisibility] = useState<FolderVisibility>(folder.visibility)
     const [list, setList] = useState<MemberList | null>(null)
@@ -125,7 +123,7 @@ function FolderAccessDialog({ folder, onChanged }: { folder: FolderRow; onChange
                 return
             }
             setVisibility(result.visibility)
-            toast.success(`Privacy set to ${formatFolderVisibility(result.visibility)}`)
+            toast.success(t("media.folders.privacySet", { privacy: t(`folderVisibility.${result.visibility}.label`) }))
             onChanged()
         } finally {
             setBusy(false)
@@ -142,7 +140,7 @@ function FolderAccessDialog({ folder, onChanged }: { folder: FolderRow; onChange
                 toast.error(result.error)
                 return
             }
-            toast.success(role === FolderMemberRole.ADMIN ? "Folder admin added" : "Member invited")
+            toast.success(role === FolderMemberRole.ADMIN ? t("media.folders.adminAdded") : t("media.folders.memberInvited"))
             setUsernameInput("")
             await load()
             onChanged()
@@ -159,7 +157,7 @@ function FolderAccessDialog({ folder, onChanged }: { folder: FolderRow; onChange
                 toast.error(result.error)
                 return
             }
-            toast.success(`Role set to ${formatFolderMemberRole(result.role)}`)
+            toast.success(t("media.folders.roleSet", { role: t(`media.folders.role.${result.role}`) }))
             await load()
             onChanged()
         } finally {
@@ -176,7 +174,7 @@ function FolderAccessDialog({ folder, onChanged }: { folder: FolderRow; onChange
                 toast.error(result.error)
                 return
             }
-            toast.success("Member removed")
+            toast.success(t("media.folders.memberRemoved"))
             setConfirmRemove(null)
             await load()
             onChanged()
@@ -190,19 +188,19 @@ function FolderAccessDialog({ folder, onChanged }: { folder: FolderRow; onChange
             <Button
                 variant="ghost"
                 size="sm"
-                aria-label={`Access to ${folder.name}`}
+                aria-label={t("media.folders.accessLabel", { folder: folder.name })}
                 onClick={() => changeOpen(true)}
             >
                 <Users className="h-4 w-4" aria-hidden />
-                <span className="hidden sm:inline">Access</span>
+                <span className="hidden sm:inline">{t("media.folders.access")}</span>
             </Button>
             <Dialog open={open} onOpenChange={changeOpen}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Who can access {folder.name}</DialogTitle>
+                        <DialogTitle>{t("media.folders.accessTitle", { folder: folder.name })}</DialogTitle>
                         <DialogDescription>
-                            People with access see the folder and its folder-only videos, and can upload into it.
-                            {list && !list.canManage ? " Only the folder's creator or a folder admin can change this." : ""}
+                            {t("media.folders.accessDescription")}
+                            {list && !list.canManage ? ` ${t("media.folders.accessReadOnly")}` : ""}
                         </DialogDescription>
                     </DialogHeader>
                     {!list ? (
@@ -220,7 +218,7 @@ function FolderAccessDialog({ folder, onChanged }: { folder: FolderRow; onChange
 
                             {visibility === FolderVisibility.INVITATION && (
                                 <div className="space-y-3">
-                                    <h3 className="text-sm font-medium">Invited members</h3>
+                                    <h3 className="text-sm font-medium">{t("media.folders.invitedMembers")}</h3>
                                     <ul className="divide-y rounded-lg border">
                                         {list.members.map((member) => {
                                             const canRemoveMember = list.canManage && !member.isCreator && (list.isCreator || member.role !== FolderMemberRole.ADMIN)
@@ -229,7 +227,7 @@ function FolderAccessDialog({ folder, onChanged }: { folder: FolderRow; onChange
                                                     <div className="min-w-0">
                                                         <p className="truncate text-sm font-medium">{personLabel(member)}</p>
                                                         <p className="text-xs text-muted-foreground">
-                                                            {member.isCreator ? "Creator" : formatFolderMemberRole(member.role)}
+                                                            {member.isCreator ? t("media.folders.creator") : t(`media.folders.role.${member.role}`)}
                                                         </p>
                                                     </div>
                                                     <div className="flex shrink-0 items-center gap-1.5">
@@ -239,12 +237,12 @@ function FolderAccessDialog({ folder, onChanged }: { folder: FolderRow; onChange
                                                                 onValueChange={(next) => void changeMemberRole(member.id, next as FolderMemberRole)}
                                                                 disabled={busy}
                                                             >
-                                                                <SelectTrigger className="h-8 w-24 text-xs" aria-label={`Role for ${personLabel(member)}`}>
+                                                                <SelectTrigger className="h-8 w-24 text-xs" aria-label={t("media.folders.roleFor", { person: personLabel(member) })}>
                                                                     <SelectValue />
                                                                 </SelectTrigger>
                                                                 <SelectContent>
-                                                                    <SelectItem value={FolderMemberRole.MEMBER}>Member</SelectItem>
-                                                                    <SelectItem value={FolderMemberRole.ADMIN}>Admin</SelectItem>
+                                                                    <SelectItem value={FolderMemberRole.MEMBER}>{t("media.folders.role.MEMBER")}</SelectItem>
+                                                                    <SelectItem value={FolderMemberRole.ADMIN}>{t("media.folders.role.ADMIN")}</SelectItem>
                                                                 </SelectContent>
                                                             </Select>
                                                         )}
@@ -252,7 +250,7 @@ function FolderAccessDialog({ folder, onChanged }: { folder: FolderRow; onChange
                                                             <Button
                                                                 variant="ghost"
                                                                 size="icon"
-                                                                aria-label={`Remove ${personLabel(member)}`}
+                                                                aria-label={t("media.folders.removePerson", { person: personLabel(member) })}
                                                                 onClick={() => setConfirmRemove(member)}
                                                             >
                                                                 <Trash2 className="h-4 w-4 text-destructive" />
@@ -267,8 +265,8 @@ function FolderAccessDialog({ folder, onChanged }: { folder: FolderRow; onChange
                                         <div className="space-y-2">
                                             <div className="flex gap-2">
                                                 <Select value={picked} onValueChange={setPicked} disabled={list.candidates.length === 0 || busy}>
-                                                    <SelectTrigger aria-label="Workspace member to invite">
-                                                        <SelectValue placeholder={list.candidates.length === 0 ? "Everyone in the workspace is invited" : "Choose a workspace member"} />
+                                                    <SelectTrigger aria-label={t("media.folders.inviteMemberLabel")}>
+                                                        <SelectValue placeholder={list.candidates.length === 0 ? t("media.folders.everyoneInvited") : t("media.folders.chooseMember")} />
                                                     </SelectTrigger>
                                                     <SelectContent>
                                                         {list.candidates.map((person) => (
@@ -277,20 +275,20 @@ function FolderAccessDialog({ folder, onChanged }: { folder: FolderRow; onChange
                                                     </SelectContent>
                                                 </Select>
                                                 <Button type="button" onClick={() => void add()} disabled={!picked || busy}>
-                                                    Invite
+                                                    {t("media.folders.invite")}
                                                 </Button>
                                             </div>
                                             <div className="flex gap-2">
                                                 <Input
-                                                    aria-label="Username to invite"
-                                                    placeholder="Or enter @username"
+                                                    aria-label={t("media.folders.inviteUsernameLabel")}
+                                                    placeholder={t("media.folders.usernamePlaceholder")}
                                                     value={usernameInput}
                                                     onChange={(e) => setUsernameInput(e.target.value)}
                                                     onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), void add(usernameInput))}
                                                     disabled={busy}
                                                 />
                                                 <Button type="button" variant="outline" onClick={() => void add(usernameInput)} disabled={!usernameInput.trim() || busy}>
-                                                    Invite
+                                                    {t("media.folders.invite")}
                                                 </Button>
                                             </div>
                                         </div>
@@ -299,7 +297,7 @@ function FolderAccessDialog({ folder, onChanged }: { folder: FolderRow; onChange
                             )}
                             {visibility === FolderVisibility.WORKSPACE && (list.isCreator || list.members.some((m) => !m.isCreator && m.role === FolderMemberRole.ADMIN)) && (
                                 <div className="space-y-3">
-                                    <h3 className="text-sm font-medium">Folder admins</h3>
+                                    <h3 className="text-sm font-medium">{t("media.folders.folderAdmins")}</h3>
                                     <ul className="divide-y rounded-lg border">
                                         {list.members
                                             .filter((member) => member.isCreator || member.role === FolderMemberRole.ADMIN)
@@ -308,14 +306,14 @@ function FolderAccessDialog({ folder, onChanged }: { folder: FolderRow; onChange
                                                     <div className="min-w-0">
                                                         <p className="truncate text-sm font-medium">{personLabel(member)}</p>
                                                         <p className="text-xs text-muted-foreground">
-                                                            {member.isCreator ? "Creator" : "Admin"}
+                                                            {member.isCreator ? t("media.folders.creator") : t("media.folders.role.ADMIN")}
                                                         </p>
                                                     </div>
                                                     {list.isCreator && !member.isCreator && (
                                                         <Button
                                                             variant="ghost"
                                                             size="icon"
-                                                            aria-label={`Remove ${personLabel(member)}`}
+                                                            aria-label={t("media.folders.removePerson", { person: personLabel(member) })}
                                                             onClick={() => setConfirmRemove(member)}
                                                         >
                                                             <Trash2 className="h-4 w-4 text-destructive" />
@@ -328,8 +326,8 @@ function FolderAccessDialog({ folder, onChanged }: { folder: FolderRow; onChange
                                         <div className="space-y-2">
                                             <div className="flex gap-2">
                                                 <Select value={picked} onValueChange={setPicked} disabled={list.candidates.length === 0 || busy}>
-                                                    <SelectTrigger aria-label="Workspace member to make folder admin">
-                                                        <SelectValue placeholder={list.candidates.length === 0 ? "No other workspace members" : "Choose a workspace member"} />
+                                                    <SelectTrigger aria-label={t("media.folders.adminMemberLabel")}>
+                                                        <SelectValue placeholder={list.candidates.length === 0 ? t("media.folders.noOtherMembers") : t("media.folders.chooseMember")} />
                                                     </SelectTrigger>
                                                     <SelectContent>
                                                         {list.candidates.map((person) => (
@@ -338,20 +336,20 @@ function FolderAccessDialog({ folder, onChanged }: { folder: FolderRow; onChange
                                                     </SelectContent>
                                                 </Select>
                                                 <Button type="button" onClick={() => void add(undefined, FolderMemberRole.ADMIN)} disabled={!picked || busy}>
-                                                    Add admin
+                                                    {t("media.folders.addAdmin")}
                                                 </Button>
                                             </div>
                                             <div className="flex gap-2">
                                                 <Input
-                                                    aria-label="Username to make folder admin"
-                                                    placeholder="Or enter @username"
+                                                    aria-label={t("media.folders.adminUsernameLabel")}
+                                                    placeholder={t("media.folders.usernamePlaceholder")}
                                                     value={usernameInput}
                                                     onChange={(e) => setUsernameInput(e.target.value)}
                                                     onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), void add(usernameInput, FolderMemberRole.ADMIN))}
                                                     disabled={busy}
                                                 />
                                                 <Button type="button" variant="outline" onClick={() => void add(usernameInput, FolderMemberRole.ADMIN)} disabled={!usernameInput.trim() || busy}>
-                                                    Add admin
+                                                    {t("media.folders.addAdmin")}
                                                 </Button>
                                             </div>
                                         </div>
@@ -365,15 +363,15 @@ function FolderAccessDialog({ folder, onChanged }: { folder: FolderRow; onChange
             <Dialog open={confirmRemove != null} onOpenChange={(next) => !next && setConfirmRemove(null)}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Remove this member?</DialogTitle>
+                        <DialogTitle>{t("media.folders.removeTitle")}</DialogTitle>
                         <DialogDescription>
-                            {confirmRemove ? personLabel(confirmRemove) : ""} will no longer see {folder.name} or its folder-only videos.
+                            {t("media.folders.removeBody", { person: confirmRemove ? personLabel(confirmRemove) : "", folder: folder.name })}
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter>
-                        <Button variant="outline" onClick={() => setConfirmRemove(null)} disabled={busy}>Cancel</Button>
+                        <Button variant="outline" onClick={() => setConfirmRemove(null)} disabled={busy}>{t("common.cancel")}</Button>
                         <Button variant="destructive" onClick={() => void remove()} disabled={busy}>
-                            {busy ? "Removing…" : "Remove member"}
+                            {busy ? t("media.folders.removing") : t("media.folders.removeMember")}
                         </Button>
                     </DialogFooter>
                 </DialogContent>
@@ -384,6 +382,7 @@ function FolderAccessDialog({ folder, onChanged }: { folder: FolderRow; onChange
 
 /** Workspace folders management page for listing, creating, sharing, and deleting folders in the current workspace. */
 export default function Folders() {
+    const { t } = useI18n();
     const [folders, setFolders] = useState<FolderRow[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -403,11 +402,11 @@ export default function Folders() {
             setWorkspaceName(folderData.workspace?.name ?? null);
         } catch (error) {
             console.error('Error fetching folders:', error);
-            toast.error("Could not load folders");
+            toast.error(t("media.folders.loadFailed"));
         } finally {
             setIsLoading(false);
         }
-    }, []);
+    }, [t]);
 
     useEffect(() => {
         const getFolders = async () => {
@@ -431,7 +430,7 @@ export default function Folders() {
             setNewFolderVisibility(DEFAULT_FOLDER_VISIBILITY);
             await reload();
         } catch {
-            toast.error("Could not create the folder");
+            toast.error(t("upload.folderDialog.failed"));
         } finally {
             setCreating(false)
         }
@@ -460,21 +459,21 @@ export default function Folders() {
 
             <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
                 <div className="min-w-0">
-                    <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Folders</h1>
+                    <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{t("menu.folders")}</h1>
                     <p className="mt-2 max-w-[60ch] text-muted-foreground">
-                        {workspaceName ? `Folders in ${workspaceName}. ` : ""}Each folder decides who in the workspace can open the videos inside it.
+                        {workspaceName ? `${t("media.folders.subtitleWorkspace", { workspace: workspaceName })} ` : ""}{t("media.folders.subtitle")}
                     </p>
                 </div>
                 {canCreate && folders.length > 0 ? (
                     <Button type="button" onClick={() => setIsDialogOpen(true)}>
                         <Plus className="h-4 w-4" aria-hidden />
-                        New folder
+                        {t("upload.newFolder")}
                     </Button>
                 ) : null}
             </header>
 
             {isLoading ? (
-                <ul aria-label="Loading folders" className="mt-8 divide-y border-y">
+                <ul aria-label={t("media.folders.loading")} className="mt-8 divide-y border-y">
                     {[0, 1, 2].map((index) => (
                         <li key={index} className="flex items-center gap-4 py-4">
                             <span className="h-10 w-10 animate-pulse rounded-lg bg-muted" />
@@ -496,16 +495,16 @@ export default function Folders() {
                             <Plus size={20} />
                         </span>
                         <span>
-                            <span className="block text-lg font-semibold">Create your first folder</span>
+                            <span className="block text-lg font-semibold">{t("media.folders.createFirst.title")}</span>
                             <span className="mt-1 block max-w-[60ch] text-sm text-muted-foreground">
-                                Group videos for a project or team, and choose whether the whole workspace, invited people, or only you can open them.
+                                {t("media.folders.createFirst.body")}
                             </span>
                         </span>
                     </button>
                 ) : (
                     <div className="mt-8 rounded-2xl border px-6 py-12 sm:px-10">
-                        <p className="text-lg font-semibold">No folders you can open yet</p>
-                        <p className="mt-1 text-sm text-muted-foreground">Folders shared with you in this workspace show up here.</p>
+                        <p className="text-lg font-semibold">{t("media.folders.empty.title")}</p>
+                        <p className="mt-1 text-sm text-muted-foreground">{t("media.folders.empty.body")}</p>
                     </div>
                 )
             ) : (
@@ -534,16 +533,16 @@ export default function Folders() {
                                     )}
                                     <p className="mt-0.5 flex flex-wrap gap-x-4 gap-y-0.5 text-sm text-muted-foreground">
                                         {folder.locked ? (
-                                            <span>You&apos;re not in this folder</span>
+                                            <span>{t("media.folders.notInFolder")}</span>
                                         ) : (
                                             <>
                                                 <span className="inline-flex items-center gap-1.5">
                                                     <PrivacyIcon size={13} aria-hidden />
-                                                    {formatFolderVisibility(folder.visibility)}
+                                                    {t(`folderVisibility.${folder.visibility}.label`)}
                                                 </span>
-                                                <span>{count(folder.videoCount, "video")}</span>
+                                                <span>{t(folder.videoCount === 1 ? "common.videoCount.one" : "common.videoCount.other", { count: folder.videoCount })}</span>
                                                 {folder.visibility === FolderVisibility.INVITATION ? (
-                                                    <span>{count(folder.memberCount, "member")}</span>
+                                                    <span>{t(folder.memberCount === 1 ? "media.folders.memberCount.one" : "media.folders.memberCount.other", { count: folder.memberCount })}</span>
                                                 ) : null}
                                             </>
                                         )}
@@ -555,7 +554,7 @@ export default function Folders() {
                                         <Button
                                             variant="ghost"
                                             size="icon"
-                                            aria-label={`Delete ${folder.name}`}
+                                            aria-label={t("media.folders.deleteLabel", { folder: folder.name })}
                                             onClick={() => setConfirmDelete(folder)}
                                         >
                                             <Trash2 className="h-4 w-4 text-destructive" />
@@ -571,9 +570,9 @@ export default function Folders() {
             <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>New folder</DialogTitle>
+                        <DialogTitle>{t("upload.newFolder")}</DialogTitle>
                         <DialogDescription>
-                            Name the folder and choose who in this workspace can access it.
+                            {t("media.folders.createDescription")}
                         </DialogDescription>
                     </DialogHeader>
                     <form
@@ -584,7 +583,7 @@ export default function Folders() {
                         }}
                     >
                         <div className="space-y-2">
-                            <Label htmlFor="folder-name">Name</Label>
+                            <Label htmlFor="folder-name">{t("upload.folderDialog.name")}</Label>
                             <Input
                                 id="folder-name"
                                 value={newFolderName}
@@ -593,7 +592,7 @@ export default function Folders() {
                             />
                         </div>
                         <div className="space-y-2">
-                            <p className="text-sm font-medium">Who can access it</p>
+                            <p className="text-sm font-medium">{t("media.folders.whoCanAccess")}</p>
                             <PrivacyChoice
                                 name="folder-create-privacy"
                                 value={newFolderVisibility}
@@ -602,7 +601,7 @@ export default function Folders() {
                         </div>
                         <DialogFooter>
                             <Button type="submit" disabled={creating || !newFolderName.trim()}>
-                                {creating ? "Creating…" : "Create folder"}
+                                {creating ? t("upload.folderDialog.creating") : t("upload.folderDialog.create")}
                             </Button>
                         </DialogFooter>
                     </form>
@@ -612,15 +611,15 @@ export default function Folders() {
             <Dialog open={confirmDelete != null} onOpenChange={(next) => !next && setConfirmDelete(null)}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Delete this folder?</DialogTitle>
+                        <DialogTitle>{t("media.folders.deleteTitle")}</DialogTitle>
                         <DialogDescription>
-                            {confirmDelete?.name} will be removed. Its videos move outside the folder, and videos shared only with this folder become private.
+                            {t("media.folders.deleteBody", { folder: confirmDelete?.name ?? "" })}
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter>
-                        <Button variant="outline" onClick={() => setConfirmDelete(null)} disabled={deleting}>Cancel</Button>
+                        <Button variant="outline" onClick={() => setConfirmDelete(null)} disabled={deleting}>{t("common.cancel")}</Button>
                         <Button variant="destructive" onClick={() => void removeFolder()} disabled={deleting}>
-                            {deleting ? "Deleting…" : "Delete folder"}
+                            {deleting ? t("media.deleting") : t("media.folders.deleteConfirm")}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

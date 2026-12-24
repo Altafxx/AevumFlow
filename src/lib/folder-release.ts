@@ -6,18 +6,23 @@ import { createLogger } from "@/lib/logger"
 const log = createLogger("folder-release")
 import { previewGifFile, videoStorageKey } from "@/lib/video-preview-files"
 import { VideoVisibility } from "@/lib/video-visibility"
+import { translateEnglish, type Translate } from "@/lib/i18n/translator"
 
 /**
  * Deleting a folder takes its videos out of it and leaves their files where they are. Storage is
  * keyed by workspace and video, so playback paths do not change. Videos uploaded under the older
  * `<workspace>/<folder>/<video>` layout keep that path, which is why folder directories stay.
+ * Error messages are worded by `t` (English by default).
  */
-export async function deleteFolderAndReleaseVideos(folderId: number): Promise<{ error: string } | { ok: true; folderPublicId: string; videoPublicIds: string[] }> {
+export async function deleteFolderAndReleaseVideos(
+    folderId: number,
+    t: Translate = translateEnglish,
+): Promise<{ error: string } | { ok: true; folderPublicId: string; videoPublicIds: string[] }> {
     const folder = await db.folder.findUnique({
         where: { id: folderId },
         include: { Video: { select: { id: true, publicId: true } } },
     })
-    if (!folder) return { error: "Folder not found" as const }
+    if (!folder) return { error: t("server.common.folderNotFound") }
 
     const videoIds = folder.Video.map((video) => video.id)
     try {
@@ -32,7 +37,7 @@ export async function deleteFolderAndReleaseVideos(folderId: number): Promise<{ 
         })
     } catch (error) {
         log.error("Could not delete folder", { folderId, err: error })
-        return { error: "Could not delete the folder" as const }
+        return { error: t("server.folder.releaseFailed") }
     }
 
     return { ok: true as const, folderPublicId: folder.publicId, videoPublicIds: folder.Video.map((video) => video.publicId) }

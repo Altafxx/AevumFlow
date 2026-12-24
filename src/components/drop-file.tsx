@@ -2,9 +2,11 @@
 import React, { useCallback } from 'react'
 import { useDropzone } from 'react-dropzone'
 import { Card, CardContent, CardFooter, CardHeader } from './ui/card'
+import { useI18n } from '@/components/i18n-provider'
 
 /** Renders a basic drag-and-drop file selection card powered by `react-dropzone`. */
 export default function Filezone() {
+    const { t } = useI18n()
     const onDrop = useCallback((acceptedFiles: File[]) => {
         if (acceptedFiles.length > 0) {
             console.log(acceptedFiles);
@@ -19,8 +21,8 @@ export default function Filezone() {
                 <input {...getInputProps()} />
                 {
                     isDragActive ?
-                        <p>Drop the files here ...</p> :
-                        <p>Drag &apos;n&apos; drop some files here, or click to select files</p>
+                        <p>{t("media.dropFile.active")}</p> :
+                        <p>{t("media.dropFile.idle")}</p>
                 }
             </CardContent>
             <CardFooter />

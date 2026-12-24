@@ -22,6 +22,7 @@ import { ownerVideoSchema } from "@/lib/schemas/video"
 import { zodError } from "@/lib/schemas/result"
 import { formatTagsInput } from "@/lib/video-tags"
 import { TagsField } from "@/components/tags-field"
+import { useI18n } from "@/components/i18n-provider"
 
 /** Renders edit and trash-delete icon buttons with dialogs on the video watch page, backed by `updateVideoDetails` and `deleteVideo`. */
 export function VideoManage({
@@ -40,6 +41,7 @@ export function VideoManage({
     canDelete: boolean
 }) {
     const router = useRouter()
+    const { t } = useI18n()
     const [editOpen, setEditOpen] = useState(false)
     const [nextTitle, setNextTitle] = useState(title)
     const [nextDescription, setNextDescription] = useState(description)
@@ -98,12 +100,12 @@ export function VideoManage({
     return (
         <div className="flex shrink-0 items-center gap-1">
             {canUpdate && (
-                <Button type="button" variant="ghost" size="icon" aria-label="Edit video details" onClick={openEdit}>
+                <Button type="button" variant="ghost" size="icon" aria-label={t("media.manage.edit")} onClick={openEdit}>
                     <Pencil className="h-4 w-4" />
                 </Button>
             )}
             {canDelete && (
-                <Button type="button" variant="ghost" size="icon" aria-label="Delete video" onClick={() => setConfirmDelete(true)}>
+                <Button type="button" variant="ghost" size="icon" aria-label={t("media.manage.delete")} onClick={() => setConfirmDelete(true)}>
                     <Trash2 className="h-4 w-4 text-destructive" />
                 </Button>
             )}
@@ -111,8 +113,8 @@ export function VideoManage({
             <Dialog open={editOpen} onOpenChange={setEditOpen}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Edit video details</DialogTitle>
-                        <DialogDescription>Change the title and description people see on this page.</DialogDescription>
+                        <DialogTitle>{t("media.manage.edit")}</DialogTitle>
+                        <DialogDescription>{t("media.manage.editDescription")}</DialogDescription>
                     </DialogHeader>
                     <form
                         className="flex flex-col gap-4"
@@ -122,7 +124,7 @@ export function VideoManage({
                         }}
                     >
                         <div className="flex flex-col gap-2">
-                            <Label htmlFor="video-title">Title</Label>
+                            <Label htmlFor="video-title">{t("upload.titleLabel")}</Label>
                             <Input
                                 id="video-title"
                                 value={nextTitle}
@@ -130,7 +132,7 @@ export function VideoManage({
                             />
                         </div>
                         <div className="flex flex-col gap-2">
-                            <Label htmlFor="video-description">Description</Label>
+                            <Label htmlFor="video-description">{t("upload.descriptionLabel")}</Label>
                             <Textarea
                                 id="video-description"
                                 rows={5}
@@ -146,10 +148,10 @@ export function VideoManage({
                         />
                         <DialogFooter>
                             <Button type="button" variant="outline" onClick={() => setEditOpen(false)} disabled={isSaving}>
-                                Cancel
+                                {t("common.cancel")}
                             </Button>
                             <Button type="submit" disabled={isSaving || !nextTitle.trim()}>
-                                {isSaving ? "Saving…" : "Save changes"}
+                                {isSaving ? t("common.saving") : t("media.saveChanges")}
                             </Button>
                         </DialogFooter>
                     </form>
@@ -159,17 +161,17 @@ export function VideoManage({
             <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Move to trash?</DialogTitle>
+                        <DialogTitle>{t("media.manage.trashTitle")}</DialogTitle>
                         <DialogDescription>
-                            {title} will be hidden from everyone and permanently deleted after 30 days. It still counts toward storage while in trash.
+                            {t("media.manage.trashBody", { title })}
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setConfirmDelete(false)} disabled={isDeleting}>
-                            Cancel
+                            {t("common.cancel")}
                         </Button>
                         <Button variant="destructive" onClick={remove} disabled={isDeleting}>
-                            {isDeleting ? "Deleting…" : "Delete video"}
+                            {isDeleting ? t("media.deleting") : t("media.manage.delete")}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

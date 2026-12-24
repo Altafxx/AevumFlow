@@ -3,11 +3,14 @@ import { redirect } from "next/navigation"
 import { fetchTrashedVideos } from "@/app/action/video"
 import { TrashList } from "@/components/trash-list"
 import { ROUTES } from "@/lib/routes"
+import { getServerTranslations } from "@/lib/i18n/server"
 
 export const dynamic = "force-dynamic"
 
-export const metadata: Metadata = {
-    title: "Trash",
+/** Builds the Trash page metadata with a title in the visitor's locale. */
+export async function generateMetadata(): Promise<Metadata> {
+    const { t } = await getServerTranslations()
+    return { title: t("menu.trash") }
 }
 
 /** Workspace trash page where signed-in users restore or permanently delete trashed videos; redirects unauthenticated visitors to `/login`. */

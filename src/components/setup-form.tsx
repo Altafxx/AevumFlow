@@ -2,6 +2,7 @@
 import { ROUTES } from "@/lib/routes"
 
 import { createInitialAdmin, testSetupSmtp } from "@/app/action/setup"
+import { useI18n } from "@/components/i18n-provider"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -24,16 +25,16 @@ import { toast } from "sonner"
 
 const STEPS = [
     {
-        title: "Admin Credentials",
-        description: "This account is created already verified, so you can sign in before mail is working.",
+        title: "auth.setup.steps.credentials.title",
+        description: "auth.setup.steps.credentials.description",
     },
     {
-        title: "Communications",
-        description: "Mail is optional. Values already set in the server environment are filled in here, and the password is not shown. Skip this step to leave email verification off. You can turn verification on later from admin settings.",
+        title: "auth.setup.steps.communications.title",
+        description: "auth.setup.steps.communications.description",
     },
     {
-        title: "Personalize Experience",
-        description: "Choose what an Explore thumbnail does on hover. A GIF or muted preview is created for new uploads. A video that does not have one yet keeps the zoom.",
+        title: "auth.setup.steps.personalize.title",
+        description: "auth.setup.steps.personalize.description",
     },
 ] as const
 
@@ -58,6 +59,7 @@ export function SetupForm({
     encodeWorkerConcurrency: number
     thumbnailWorkerConcurrency: number
 }) {
+    const { t } = useI18n()
     const router = useRouter()
     const [step, setStep] = useState(0)
     const [email, setEmail] = useState("")
@@ -96,17 +98,17 @@ export function SetupForm({
 
     const credentialsError = () => {
         const normalizedEmail = email.trim().toLowerCase()
-        if (!normalizedEmail || !normalizedEmail.includes("@")) return "Enter a valid email"
-        if (password.length < 8) return "Password must be at least 8 characters"
-        if (password !== confirmPassword) return "Passwords do not match"
+        if (!normalizedEmail || !normalizedEmail.includes("@")) return t("auth.setup.invalidEmail")
+        if (password.length < 8) return t("auth.setup.passwordShort")
+        if (password !== confirmPassword) return t("auth.setup.passwordMismatch")
         return null
     }
 
     const communicationsError = () => {
-        if (!smtpHost.trim() || !smtpFrom.trim()) return "Set the SMTP host and the From address."
+        if (!smtpHost.trim() || !smtpFrom.trim()) return t("auth.setup.smtpRequired")
         const port = Number(smtpPort)
         if (!Number.isInteger(port) || port < 1 || port > 65535) {
-            return "SMTP port must be a number from 1 to 65535."
+            return t("auth.setup.smtpPort")
         }
         return null
     }
@@ -125,9 +127,9 @@ export function SetupForm({
                 toast.error(result.error)
                 return
             }
-            toast.success(`Test email sent to ${recipient.trim()}`)
+            toast.success(t("auth.setup.testSent", { email: recipient.trim() }))
         } catch {
-            toast.error("Could not send the test email")
+            toast.error(t("auth.setup.testFailed"))
         } finally {
             setIsTesting(false)
         }
@@ -172,10 +174,10 @@ export function SetupForm({
                 return
             }
 
-            toast.success("Setup complete")
+            toast.success(t("auth.setup.complete"))
             router.push(ROUTES.adminLogin)
         } catch (error) {
-            toast.error(error instanceof Error ? error.message : "Could not finish setup")
+            toast.error(error instanceof Error ? error.message : t("auth.setup.finishFailed"))
         } finally {
             setIsSubmitting(false)
         }
@@ -213,10 +215,10 @@ export function SetupForm({
         <div className="flex w-full max-w-2xl flex-col gap-4">
             <div className="space-y-3">
                 <div className="flex items-center justify-between gap-4 text-sm">
-                    <p className="font-medium">{current.title}</p>
-                    <p className="text-muted-foreground">Step {step + 1} of {STEPS.length}</p>
+                    <p className="font-medium">{t(current.title)}</p>
+                    <p className="text-muted-foreground">{t("auth.setup.stepOf", { step: step + 1, total: STEPS.length })}</p>
                 </div>
-                <Progress value={((step + 1) / STEPS.length) * 100} aria-label="Setup progress" />
+                <Progress value={((step + 1) / STEPS.length) * 100} aria-label={t("auth.setup.progress")} />
                 <ol className="grid grid-cols-3 gap-2 text-xs">
                     {STEPS.map((item, index) => (
                         <li
@@ -224,7 +226,7 @@ export function SetupForm({
                             className={index === step ? "font-medium text-foreground" : "text-muted-foreground"}
                             aria-current={index === step ? "step" : undefined}
                         >
-                            {index + 1}. {item.title}
+                            {index + 1}. {t(item.title)}
                         </li>
                     ))}
                 </ol>
@@ -232,15 +234,15 @@ export function SetupForm({
 
             <Card>
                 <CardHeader>
-                    <CardTitle>{current.title}</CardTitle>
-                    <CardDescription>{current.description}</CardDescription>
+                    <CardTitle>{t(current.title)}</CardTitle>
+                    <CardDescription>{t(current.description)}</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <form onSubmit={onSubmit} className="flex flex-col gap-6">
                         {step === 0 && (
                             <>
                                 <div className="flex flex-col gap-2">
-                                    <Label htmlFor="email">Email</Label>
+                                    <Label htmlFor="email">{t("auth.email")}</Label>
                                     <Input
                                         id="email"
                                         type="email"
@@ -252,7 +254,7 @@ export function SetupForm({
                                 </div>
                                 <div className="grid gap-4 sm:grid-cols-2">
                                     <div className="flex flex-col gap-2">
-                                        <Label htmlFor="password">Password</Label>
+                                        <Label htmlFor="password">{t("auth.password")}</Label>
                                         <Input
                                             id="password"
                                             type="password"
@@ -264,7 +266,7 @@ export function SetupForm({
                                         />
                                     </div>
                                     <div className="flex flex-col gap-2">
-                                        <Label htmlFor="confirm-password">Confirm password</Label>
+                                        <Label htmlFor="confirm-password">{t("auth.confirmPassword")}</Label>
                                         <Input
                                             id="confirm-password"
                                             type="password"
@@ -283,7 +285,7 @@ export function SetupForm({
                             <>
                                 <div className="grid gap-4 sm:grid-cols-2">
                                     <div className="space-y-2 sm:col-span-2">
-                                        <Label htmlFor="smtp-host">Host</Label>
+                                        <Label htmlFor="smtp-host">{t("auth.setup.host")}</Label>
                                         <Input
                                             id="smtp-host"
                                             value={smtpHost}
@@ -294,7 +296,7 @@ export function SetupForm({
                                         />
                                     </div>
                                     <div className="space-y-2">
-                                        <Label htmlFor="smtp-port">Port</Label>
+                                        <Label htmlFor="smtp-port">{t("auth.setup.port")}</Label>
                                         <Input
                                             id="smtp-port"
                                             inputMode="numeric"
@@ -305,11 +307,11 @@ export function SetupForm({
                                         />
                                     </div>
                                     <div className="flex items-center justify-between gap-4 sm:pt-6">
-                                        <Label htmlFor="smtp-secure">Implicit TLS</Label>
+                                        <Label htmlFor="smtp-secure">{t("auth.setup.implicitTls")}</Label>
                                         <Switch id="smtp-secure" checked={smtpSecure} onCheckedChange={setSmtpSecure} />
                                     </div>
                                     <div className="space-y-2">
-                                        <Label htmlFor="smtp-user">Username</Label>
+                                        <Label htmlFor="smtp-user">{t("auth.setup.username")}</Label>
                                         <Input
                                             id="smtp-user"
                                             value={smtpUser}
@@ -318,18 +320,18 @@ export function SetupForm({
                                         />
                                     </div>
                                     <div className="space-y-2">
-                                        <Label htmlFor="smtp-password">Password</Label>
+                                        <Label htmlFor="smtp-password">{t("auth.password")}</Label>
                                         <Input
                                             id="smtp-password"
                                             type="password"
                                             value={smtpPassword}
                                             onChange={(event) => setSmtpPassword(event.target.value)}
-                                            placeholder={smtp.passwordSet ? "Already set on the server. Leave blank to keep it." : "SMTP password"}
+                                            placeholder={smtp.passwordSet ? t("auth.setup.smtpPasswordSet") : t("auth.setup.smtpPassword")}
                                             autoComplete="new-password"
                                         />
                                     </div>
                                     <div className="space-y-2">
-                                        <Label htmlFor="smtp-from-name">Email name</Label>
+                                        <Label htmlFor="smtp-from-name">{t("auth.setup.emailName")}</Label>
                                         <Input
                                             id="smtp-from-name"
                                             value={smtpFromName}
@@ -339,7 +341,7 @@ export function SetupForm({
                                         />
                                     </div>
                                     <div className="space-y-2">
-                                        <Label htmlFor="smtp-from">From</Label>
+                                        <Label htmlFor="smtp-from">{t("auth.setup.from")}</Label>
                                         <Input
                                             id="smtp-from"
                                             type="email"
@@ -352,9 +354,9 @@ export function SetupForm({
                                     </div>
                                     <div className="flex items-center justify-between gap-4 sm:col-span-2">
                                         <div className="space-y-1">
-                                            <Label htmlFor="smtp-tls">Reject invalid certificates</Label>
+                                            <Label htmlFor="smtp-tls">{t("auth.setup.rejectInvalid")}</Label>
                                             <p className="text-sm text-muted-foreground">
-                                                Turn this off only for a server with a private certificate.
+                                                {t("auth.setup.rejectInvalidHint")}
                                             </p>
                                         </div>
                                         <Switch
@@ -370,12 +372,12 @@ export function SetupForm({
                                         type="email"
                                         value={recipient}
                                         onChange={(event) => setRecipient(event.target.value)}
-                                        placeholder="Test recipient"
+                                        placeholder={t("auth.setup.testRecipient")}
                                         autoComplete="off"
-                                        aria-label="Test recipient"
+                                        aria-label={t("auth.setup.testRecipient")}
                                     />
                                     <Button type="button" variant="outline" onClick={onTest} disabled={isTesting || isSubmitting}>
-                                        {isTesting ? "Sending..." : "Send test email"}
+                                        {isTesting ? t("auth.sendingDots") : t("auth.setup.sendTest")}
                                     </Button>
                                 </div>
                             </>
@@ -383,7 +385,7 @@ export function SetupForm({
 
                         {step === 2 && (
                             <div className="space-y-2">
-                                <Label htmlFor="home-hover">Hover style</Label>
+                                <Label htmlFor="home-hover">{t("auth.setup.hoverStyle")}</Label>
                                 <Select
                                     value={hoverPreview}
                                     onValueChange={(value) => {
@@ -396,12 +398,12 @@ export function SetupForm({
                                     <SelectContent>
                                         {HOME_HOVER_OPTIONS.map((option) => (
                                             <SelectItem key={option.value} value={option.value}>
-                                                {option.label}
+                                                {t(`auth.setup.hover.${option.value}.label`)}
                                             </SelectItem>
                                         ))}
                                     </SelectContent>
                                 </Select>
-                                <p className="text-sm text-muted-foreground">{selectedHover?.description}</p>
+                                <p className="text-sm text-muted-foreground">{selectedHover ? t(`auth.setup.hover.${selectedHover.value}.description`) : null}</p>
 
                                 <div className="border-t pt-4 mt-2">
                                     <button
@@ -410,7 +412,7 @@ export function SetupForm({
                                         className="flex w-full items-center justify-between text-sm font-medium text-foreground hover:text-foreground/80"
                                         aria-expanded={showAdvanced}
                                     >
-                                        <span>Advanced Settings</span>
+                                        <span>{t("auth.setup.advanced")}</span>
                                         <ChevronDown
                                             className={`h-4 w-4 transition-transform ${showAdvanced ? "rotate-180" : ""}`}
                                         />
@@ -420,9 +422,9 @@ export function SetupForm({
                                             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
                                                 <div className="space-y-2">
                                                     <div className="flex items-center justify-between gap-2">
-                                                        <Label htmlFor="setup-encode-workers">Encoder workers</Label>
+                                                        <Label htmlFor="setup-encode-workers">{t("auth.setup.encodeWorkers")}</Label>
                                                         <span className="text-xs text-muted-foreground tabular-nums">
-                                                            {encodeWorkers} {encodeWorkers === 1 ? "worker" : "workers"}
+                                                            {t(encodeWorkers === 1 ? "auth.setup.workers.one" : "auth.setup.workers.other", { count: encodeWorkers })}
                                                         </span>
                                                     </div>
                                                     <div className="flex items-center gap-3">
@@ -436,7 +438,7 @@ export function SetupForm({
                                                             className="w-full accent-primary cursor-pointer"
                                                         />
                                                         <Input
-                                                            aria-label="Custom encoder workers"
+                                                            aria-label={t("auth.setup.customEncodeWorkers")}
                                                             type="number"
                                                             min={WORKER_CONCURRENCY_MIN}
                                                             max={WORKER_CONCURRENCY_MAX}
@@ -452,9 +454,9 @@ export function SetupForm({
 
                                                 <div className="space-y-2">
                                                     <div className="flex items-center justify-between gap-2">
-                                                        <Label htmlFor="setup-thumbnail-workers">Thumbnail / GIF workers</Label>
+                                                        <Label htmlFor="setup-thumbnail-workers">{t("auth.setup.thumbnailWorkers")}</Label>
                                                         <span className="text-xs text-muted-foreground tabular-nums">
-                                                            {thumbnailWorkers} {thumbnailWorkers === 1 ? "worker" : "workers"}
+                                                            {t(thumbnailWorkers === 1 ? "auth.setup.workers.one" : "auth.setup.workers.other", { count: thumbnailWorkers })}
                                                         </span>
                                                     </div>
                                                     <div className="flex items-center gap-3">
@@ -468,7 +470,7 @@ export function SetupForm({
                                                             className="w-full accent-primary cursor-pointer"
                                                         />
                                                         <Input
-                                                            aria-label="Custom thumbnail workers"
+                                                            aria-label={t("auth.setup.customThumbnailWorkers")}
                                                             type="number"
                                                             min={WORKER_CONCURRENCY_MIN}
                                                             max={WORKER_CONCURRENCY_MAX}
@@ -483,7 +485,7 @@ export function SetupForm({
                                                 </div>
                                             </div>
                                             <p className="text-sm text-muted-foreground">
-                                                Values set via ENCODE_WORKER_CONCURRENCY or THUMBNAIL_WORKER_CONCURRENCY in .env are pre-filled here. You can adjust these live later in Admin → Settings.
+                                                {t("auth.setup.workersHint")}
                                             </p>
                                         </div>
                                     )}
@@ -499,7 +501,7 @@ export function SetupForm({
                                     onClick={() => setStep((value) => value - 1)}
                                     disabled={isSubmitting || isTesting}
                                 >
-                                    Back
+                                    {t("common.back")}
                                 </Button>
                             ) : (
                                 <span />
@@ -515,11 +517,11 @@ export function SetupForm({
                                         }}
                                         disabled={isSubmitting || isTesting}
                                     >
-                                        Skip
+                                        {t("auth.setup.skip")}
                                     </Button>
                                 )}
                                 <Button type="submit" disabled={isSubmitting || isTesting}>
-                                    {step < 2 ? "Continue" : isSubmitting ? "Finishing setup" : "Finish setup"}
+                                    {step < 2 ? t("auth.setup.continue") : isSubmitting ? t("auth.setup.finishing") : t("auth.setup.finish")}
                                 </Button>
                             </div>
                         </div>

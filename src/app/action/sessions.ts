@@ -1,6 +1,7 @@
 "use server"
 
 import { authOptions } from "@/lib/auth-options"
+import { getServerTranslations } from "@/lib/i18n/server"
 import { ROUTES } from "@/lib/routes"
 import {
     listActiveUserSessions,
@@ -24,12 +25,13 @@ export async function fetchMySessions(): Promise<UserSessionItem[]> {
 
 /** Revokes a single tracked session owned by the signed-in user and revalidates `/settings`. */
 export async function revokeSession(sessionId: string) {
+    const { t } = await getServerTranslations()
     const session = await getServerSession(authOptions)
-    if (!session?.user?.id) return { error: "Sign in to manage sessions" }
-    if (!sessionId.trim()) return { error: "Session not found" }
+    if (!session?.user?.id) return { error: t("server.sessions.signIn") }
+    if (!sessionId.trim()) return { error: t("server.sessions.notFound") }
 
     const revoked = await revokeUserSessionById(session.user.id, sessionId)
-    if (!revoked) return { error: "Session not found" }
+    if (!revoked) return { error: t("server.sessions.notFound") }
 
     log.info("Session revoked", { event: "session.revoked", userId: session.user.id, sessionId })
     revalidatePath(ROUTES.settings)
@@ -38,8 +40,9 @@ export async function revokeSession(sessionId: string) {
 
 /** Revokes all active sessions for the signed-in user except the current one and revalidates `/settings`. */
 export async function revokeOtherSessions() {
+    const { t } = await getServerTranslations()
     const session = await getServerSession(authOptions)
-    if (!session?.user?.id) return { error: "Sign in to manage sessions" }
+    if (!session?.user?.id) return { error: t("server.sessions.signIn") }
 
     const count = await revokeOtherUserSessions(session.user.id, session.sessionId ?? null)
     log.info("Other sessions revoked", { event: "session.revoked_others", userId: session.user.id, count })

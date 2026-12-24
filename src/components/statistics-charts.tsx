@@ -8,6 +8,7 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } f
 import { formatBytes } from "@/components/admin/v1/format"
 import { storageShares, weeklyUploads } from "@/lib/statistics-series"
 import { cn } from "@/lib/utils"
+import { useI18n } from "@/components/i18n-provider"
 
 const PLAYBACK_AMBER = "#F5A524"
 const TRASH_COLOR = "#EF4444"
@@ -36,15 +37,18 @@ function ChartPlaceholder({ className }: { className?: string }) {
     return <div aria-hidden className={cn("rounded-lg bg-muted/40", className)} />
 }
 
-const uploadsConfig = {
-    uploads: { label: "Uploads", color: "hsl(var(--primary))" },
-} satisfies ChartConfig
-
-const weekLabel = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", timeZone: "UTC" })
-
 /** Renders a 12-week bar chart of video uploads for personal, workspace, and admin statistics pages. */
 export function UploadsChart({ createdAt }: { createdAt: string[] }) {
+    const { t, locale } = useI18n()
     const now = usePageLoadedAt()
+    const uploadsConfig = useMemo(
+        () => ({ uploads: { label: t("workspace.charts.uploads"), color: "hsl(var(--primary))" } }) satisfies ChartConfig,
+        [t],
+    )
+    const weekLabel = useMemo(
+        () => new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", timeZone: "UTC" }),
+        [locale],
+    )
     const mounted = now != null
     const weeks = useMemo(
         () => (now != null ? weeklyUploads(createdAt, now, 12) : []),
@@ -55,17 +59,17 @@ export function UploadsChart({ createdAt }: { createdAt: string[] }) {
 
     return (
         <ChartFrame
-            title="Uploads"
+            title={t("workspace.charts.uploads")}
             summary={!mounted
-                ? "Videos uploaded each week."
+                ? t("workspace.charts.uploadsIdle")
                 : total === 0
-                    ? "No uploads in the last 12 weeks."
-                    : `${total.toLocaleString()} ${total === 1 ? "video" : "videos"} uploaded in the last 12 weeks.`}
+                    ? t("workspace.charts.noUploads")
+                    : t(total === 1 ? "workspace.charts.uploadsCount.one" : "workspace.charts.uploadsCount.other", { count: total.toLocaleString(locale) })}
         >
             {mounted && total === 0 ? (
                 <div className="flex h-56 items-center justify-center rounded-lg border border-dashed text-sm text-muted-foreground">
                     <Link href={ROUTES.upload} className="underline-offset-4 hover:text-foreground hover:underline">
-                        Upload a video
+                        {t("workspace.charts.uploadVideo")}
                     </Link>
                 </div>
             ) : mounted ? (
@@ -76,7 +80,7 @@ export function UploadsChart({ createdAt }: { createdAt: string[] }) {
                         <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={44} />
                         <ChartTooltip
                             cursor={{ fill: "hsl(var(--muted))", opacity: 0.5 }}
-                            content={<ChartTooltipContent labelFormatter={(label) => `Week of ${label}`} />}
+                            content={<ChartTooltipContent labelFormatter={(label) => t("workspace.charts.weekOf", { date: String(label) })} />}
                         />
                         <Bar dataKey="uploads" fill="var(--color-uploads)" radius={[4, 4, 0, 0]} maxBarSize={36} />
                     </BarChart>
@@ -90,6 +94,7 @@ export function UploadsChart({ createdAt }: { createdAt: string[] }) {
 
 /** Renders a ranked horizontal bar list of the top 6 most-watched videos by all-time view count. */
 export function MostWatchedChart({ videos }: { videos: { id: number; publicId: string; title: string; viewCount: number }[] }) {
+    const { t, locale } = useI18n()
     const ranked = useMemo(
         () => videos
             .filter((video) => video.viewCount > 0)
@@ -101,12 +106,12 @@ export function MostWatchedChart({ videos }: { videos: { id: number; publicId: s
 
     return (
         <ChartFrame
-            title="Most watched"
-            summary={ranked.length === 0 ? "No views yet. Views appear once someone starts a video." : `Top ${ranked.length} by views, all time.`}
+            title={t("workspace.charts.mostWatched")}
+            summary={ranked.length === 0 ? t("workspace.charts.noViews") : t("workspace.charts.top", { count: ranked.length })}
         >
             {ranked.length === 0 ? (
                 <div className="flex h-56 items-center justify-center rounded-lg border border-dashed text-sm text-muted-foreground">
-                    Nothing watched yet
+                    {t("workspace.charts.nothingWatched")}
                 </div>
             ) : (
                 <ol className="flex flex-col gap-3.5">
@@ -120,7 +125,7 @@ export function MostWatchedChart({ videos }: { videos: { id: number; publicId: s
                                     {video.title}
                                 </Link>
                                 <span className="shrink-0 tabular-nums text-muted-foreground">
-                                    {video.viewCount.toLocaleString()} {video.viewCount === 1 ? "view" : "views"}
+                                    {t(video.viewCount === 1 ? "workspace.charts.viewCount.one" : "workspace.charts.viewCount.other", { count: video.viewCount.toLocaleString(locale) })}
                                 </span>
                             </div>
                             <div className="mt-1.5 h-1.5 rounded-full bg-muted">
@@ -151,6 +156,7 @@ export function StorageMeter({
     /** Bytes occupied by trashed videos, shown in a distinct colour. */
     trashedBytes?: number
 }) {
+    const { t } = useI18n()
     const activeShares = storageShares(entries, 5)
     const activeTotal = activeShares.reduce((sum, share) => sum + share.bytes, 0)
     const trash = Math.max(0, trashedBytes)
@@ -158,11 +164,12 @@ export function StorageMeter({
     const shares = [
         ...activeShares.map((share) => ({
             ...share,
+            label: share.isOther ? t("workspace.charts.everythingElse") : share.label,
             share: total > 0 ? share.bytes / total : 0,
             isTrash: false,
         })),
         ...(trash > 0
-            ? [{ label: "Trash", bytes: trash, share: trash / total, isOther: false, isTrash: true }]
+            ? [{ label: t("workspace.charts.trash"), bytes: trash, share: trash / total, isOther: false, isTrash: true }]
             : []),
     ]
 
@@ -173,10 +180,10 @@ export function StorageMeter({
     }
 
     const summary = total === 0
-        ? "Nothing stored yet."
+        ? t("workspace.charts.nothingStored")
         : trash > 0
-            ? `${formatBytes(total)} in total, split by ${groupLabel} (${formatBytes(trash)} in trash).`
-            : `${formatBytes(total)} in total, split by ${groupLabel}.`
+            ? t("workspace.charts.storageSummaryTrash", { total: formatBytes(total), group: groupLabel, trash: formatBytes(trash) })
+            : t("workspace.charts.storageSummary", { total: formatBytes(total), group: groupLabel })
 
     return (
         <ChartFrame

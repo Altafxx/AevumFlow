@@ -1,7 +1,8 @@
 "use client"
 
 import { Ban } from "lucide-react"
-import { formatRole, type Role } from "@/lib/permission-map"
+import { useI18n } from "@/components/i18n-provider"
+import type { Role } from "@/lib/permission-map"
 import { BanStatusBadgeV1 } from "./badges"
 import { displayName, formatCreatedAt } from "./format"
 import { ResourceTableV1 } from "./resource-table"
@@ -10,26 +11,27 @@ import { UserBanButton } from "./user-controls"
 
 /** Renders the sortable Admin → Banned table listing actively banned accounts with ban type, expiry, reason, and unban action. */
 export function BannedUsersTableV1({ users, actorRole }: { users: AdminUser[]; actorRole: Role }) {
+    const { t, locale } = useI18n()
     return (
         <ResourceTableV1
             rows={users}
             getRowKey={(user) => user.id}
             initialSorting={[{ id: "bannedAt", desc: true }]}
             empty={{
-                title: "No banned users",
-                description: "Accounts that are permanently or temporarily banned will show up here.",
+                title: t("admin.banned.emptyTitle"),
+                description: t("admin.banned.emptyDescription"),
                 icon: Ban,
             }}
             columns={[
                 {
                     id: "name",
-                    header: "Name",
+                    header: t("admin.col.name"),
                     sortValue: (user) => user.name,
                     cell: (user) => <span className="font-medium">{displayName(user.name)}</span>,
                 },
                 {
                     id: "username",
-                    header: "Username",
+                    header: t("admin.col.username"),
                     sortValue: (user) => user.username,
                     cell: (user) => (
                         <span className="block max-w-44 truncate text-muted-foreground">@{user.username}</span>
@@ -37,7 +39,7 @@ export function BannedUsersTableV1({ users, actorRole }: { users: AdminUser[]; a
                 },
                 {
                     id: "email",
-                    header: "Email",
+                    header: t("admin.col.email"),
                     sortValue: (user) => user.email,
                     cell: (user) => (
                         <span className="block max-w-56 truncate">{displayName(user.email)}</span>
@@ -45,13 +47,13 @@ export function BannedUsersTableV1({ users, actorRole }: { users: AdminUser[]; a
                 },
                 {
                     id: "role",
-                    header: "Role",
+                    header: t("admin.col.role"),
                     sortValue: (user) => ({ VIEWER: 0, USER: 1, ADMIN: 2, SUPER_ADMIN: 3 }[user.role]),
-                    cell: (user) => <span className="text-sm">{formatRole(user.role)}</span>,
+                    cell: (user) => <span className="text-sm">{t(`admin.role.${user.role}`)}</span>,
                 },
                 {
                     id: "type",
-                    header: "Type",
+                    header: t("admin.col.type"),
                     sortValue: (user) => (user.banExpiresAt ? "Temporary" : "Permanent"),
                     cell: (user) => (
                         <BanStatusBadgeV1
@@ -63,27 +65,27 @@ export function BannedUsersTableV1({ users, actorRole }: { users: AdminUser[]; a
                 },
                 {
                     id: "bannedAt",
-                    header: "Banned",
+                    header: t("admin.col.banned"),
                     sortValue: (user) => user.bannedAt ?? "",
                     cell: (user) => (
                         <span className="whitespace-nowrap text-sm text-muted-foreground">
-                            {user.bannedAt ? formatCreatedAt(user.bannedAt) : "—"}
+                            {user.bannedAt ? formatCreatedAt(user.bannedAt, locale) : "—"}
                         </span>
                     ),
                 },
                 {
                     id: "expires",
-                    header: "Expires",
+                    header: t("admin.col.expires"),
                     sortValue: (user) => user.banExpiresAt ?? "9999",
                     cell: (user) => (
                         <span className="whitespace-nowrap text-sm text-muted-foreground">
-                            {user.banExpiresAt ? formatCreatedAt(user.banExpiresAt) : "Never"}
+                            {user.banExpiresAt ? formatCreatedAt(user.banExpiresAt, locale) : t("admin.never")}
                         </span>
                     ),
                 },
                 {
                     id: "reason",
-                    header: "Reason",
+                    header: t("admin.col.reason"),
                     sortValue: (user) => user.banReason ?? "",
                     cell: (user) => (
                         <span className="block max-w-56 truncate text-sm text-muted-foreground" title={user.banReason ?? undefined}>

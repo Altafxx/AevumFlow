@@ -2,12 +2,15 @@ import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 import { fetchWorkspaceSettings } from "@/app/action/workspace"
 import { WorkspaceManager } from "@/components/workspace-manager"
+import { getServerTranslations } from "@/lib/i18n/server"
 import { ROUTES } from "@/lib/routes"
 
 export const dynamic = "force-dynamic"
 
-export const metadata: Metadata = {
-    title: "Workspace",
+/** Builds the localized page metadata for workspace settings. */
+export async function generateMetadata(): Promise<Metadata> {
+    const { t } = await getServerTranslations()
+    return { title: t("workspace.meta.title") }
 }
 
 /** Workspace settings page for managing members, invites, and workspace API keys; redirects unauthenticated visitors to `/login`. */

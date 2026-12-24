@@ -19,7 +19,7 @@ test("the BM switch translates explore and sign-in, and EN switches back", async
     await expect(page.getByRole("heading", { level: 1, name: "Explore" })).toBeVisible()
 })
 
-test("home, upload, and settings render in BM for a signed-in user", async ({ page, probeUser }) => {
+test("signed-in pages render in BM: home, upload, settings, workspace, statistics, folders, trash", async ({ page, probeUser }) => {
     const user = probeUser("USER", "bm")
     await signIn(page, user)
 
@@ -40,4 +40,18 @@ test("home, upload, and settings render in BM for a signed-in user", async ({ pa
     await expect(page.getByRole("button", { name: "Simpan profil" })).toBeVisible()
     await expect(page.getByText("Sesi aktif")).toBeVisible()
     await expect(page.getByText("Semasa", { exact: true })).toBeVisible()
+
+    await page.goto("/workspace")
+    await expect(page.getByRole("heading", { level: 1, name: "Tetapan ruang kerja" })).toBeVisible()
+    await expect(page).toHaveTitle(/Ruang kerja|Tetapan ruang kerja/)
+
+    await page.goto("/statistics")
+    await expect(page.getByRole("heading", { level: 1, name: "Statistik" })).toBeVisible()
+    await expect(page.getByRole("link", { name: "Peribadi" })).toBeVisible()
+
+    await page.goto("/folders")
+    await expect(page.locator("h1")).not.toHaveText("Folders")
+
+    await page.goto("/trash")
+    await expect(page).toHaveTitle(/Sampah/)
 })

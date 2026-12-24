@@ -7,6 +7,7 @@ import { TableSection } from "./resource-table"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ListOrdered } from "lucide-react"
+import { useI18n } from "@/components/i18n-provider"
 import Link from "next/link"
 import { ROUTES } from "@/lib/routes"
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
@@ -82,16 +83,18 @@ export function QueueTabBadge() {
 }
 
 function QueueState({ state }: { state: VideoQueueJob["state"] }) {
+    const { t } = useI18n()
     return (
         <span className="inline-flex items-center gap-2 whitespace-nowrap">
             <span aria-hidden className={`size-2 rounded-full ${state === "running" ? "bg-[#F5A524]" : "bg-muted-foreground/50"}`} />
-            {state === "running" ? "Encoding" : "Waiting"}
+            {state === "running" ? t("admin.queue.encoding") : t("admin.queue.waiting")}
         </span>
     )
 }
 
 /** What the workers are doing right now, refreshed with the queue. */
 export function NowEncoding() {
+    const { t } = useI18n()
     const jobs = useContext(QueueContext)
     const running = jobs.filter((job) => job.state === "running")
     const waiting = jobs.filter((job) => job.state === "waiting")
@@ -99,11 +102,11 @@ export function NowEncoding() {
 
     if (jobs.length === 0) {
         return (
-            <section aria-label="Now encoding" className="flex items-center gap-3 rounded-xl border px-5 py-4 text-sm">
+            <section aria-label={t("admin.queue.nowEncoding")} className="flex items-center gap-3 rounded-xl border px-5 py-4 text-sm">
                 <span aria-hidden className="size-2 shrink-0 rounded-full bg-emerald-500" />
                 <p>
-                    <span className="font-medium">Workers are idle.</span>{" "}
-                    <span className="text-muted-foreground">New uploads start encoding here as soon as they finish uploading.</span>
+                    <span className="font-medium">{t("admin.queue.idle")}</span>{" "}
+                    <span className="text-muted-foreground">{t("admin.queue.idleHint")}</span>
                 </p>
             </section>
         )
@@ -112,9 +115,9 @@ export function NowEncoding() {
     return (
         <section aria-labelledby="now-encoding" className="rounded-xl border p-5 sm:p-6">
             <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-                <h2 id="now-encoding" className="font-semibold">Now encoding</h2>
+                <h2 id="now-encoding" className="font-semibold">{t("admin.queue.nowEncoding")}</h2>
                 <p className="text-sm text-muted-foreground" aria-live="polite">
-                    {running.length} running{waiting.length > 0 ? `, ${waiting.length} waiting` : ""}
+                    {t("admin.queue.running", { count: running.length })}{waiting.length > 0 ? t("admin.queue.waitingSuffix", { count: waiting.length }) : ""}
                 </p>
             </div>
 
@@ -130,7 +133,7 @@ export function NowEncoding() {
                                     {job.title}
                                 </Link>
                                 <span className="shrink-0 tabular-nums text-muted-foreground">
-                                    {job.resolution ?? "Preparing"}
+                                    {job.resolution ?? t("admin.queue.preparing")}
                                 </span>
                             </div>
                             <div className="relative mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
@@ -143,7 +146,7 @@ export function NowEncoding() {
 
             {next.length > 0 ? (
                 <p className="mt-4 text-sm text-muted-foreground">
-                    Up next:{" "}
+                    {t("admin.queue.upNext")}{" "}
                     {next.map((job, index) => (
                         <span key={job.id}>
                             {index > 0 ? ", " : ""}
@@ -152,7 +155,7 @@ export function NowEncoding() {
                             </Link>
                         </span>
                     ))}
-                    {waiting.length > next.length ? ` and ${waiting.length - next.length} more` : ""}.
+                    {waiting.length > next.length ? t("admin.queue.andMore", { count: waiting.length - next.length }) : ""}.
                 </p>
             ) : null}
         </section>
@@ -161,23 +164,22 @@ export function NowEncoding() {
 
 /** Renders the Admin → Queue table showing currently encoding and waiting video jobs from `QueueLive`. */
 export function QueuePanel() {
+    const { t, locale } = useI18n()
     const jobs = useContext(QueueContext)
     const running = jobs.filter((job) => job.state === "running").length
     const waiting = jobs.filter((job) => job.state === "waiting").length
-    const processing = running === 1 ? "Processing 1 video." : `Processing ${running} videos.`
+    const processing = t(running === 1 ? "admin.queue.processing.one" : "admin.queue.processing.other", { count: running })
     const summary = jobs.length === 0
-        ? "Nothing is processing right now."
+        ? t("admin.queue.nothing")
         : running > 0 && waiting > 0
-            ? `${processing} ${waiting} waiting.`
+            ? t("admin.queue.summaryBoth", { processing, count: waiting })
             : running > 0
                 ? processing
-                : waiting === 1
-                    ? "1 video is waiting."
-                    : `${waiting} videos are waiting.`
+                : t(waiting === 1 ? "admin.queue.waitingOnly.one" : "admin.queue.waitingOnly.other", { count: waiting })
 
     return (
         <TableSection
-            description={`The encode and thumbnail workers take the oldest videos first, as many at once as Settings allows. ${summary}`}
+            description={t("admin.queue.description", { summary })}
         >
                 {jobs.length === 0 ? (
                     <Empty>
@@ -185,9 +187,9 @@ export function QueuePanel() {
                             <EmptyMedia variant="icon">
                                 <ListOrdered />
                             </EmptyMedia>
-                            <EmptyTitle>Queue is empty</EmptyTitle>
+                            <EmptyTitle>{t("admin.queue.emptyTitle")}</EmptyTitle>
                             <EmptyDescription>
-                                Uploads that are still processing show up here.
+                                {t("admin.queue.emptyDescription")}
                             </EmptyDescription>
                         </EmptyHeader>
                     </Empty>
@@ -196,12 +198,12 @@ export function QueuePanel() {
                         <TableHeader>
                             <TableRow>
                                 <TableHead className="w-12">#</TableHead>
-                                <TableHead>Status</TableHead>
-                                <TableHead>Resolution</TableHead>
-                                <TableHead>Title</TableHead>
-                                <TableHead>File</TableHead>
-                                <TableHead>Owner</TableHead>
-                                <TableHead>Added</TableHead>
+                                <TableHead>{t("admin.col.status")}</TableHead>
+                                <TableHead>{t("admin.col.resolution")}</TableHead>
+                                <TableHead>{t("admin.col.title")}</TableHead>
+                                <TableHead>{t("admin.col.file")}</TableHead>
+                                <TableHead>{t("admin.col.owner")}</TableHead>
+                                <TableHead>{t("admin.col.added")}</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -225,7 +227,7 @@ export function QueuePanel() {
                                         </span>
                                     </TableCell>
                                     <TableCell>{displayName(job.ownerName)}</TableCell>
-                                    <TableCell className="whitespace-nowrap">{formatCreatedAt(job.createdAt)}</TableCell>
+                                    <TableCell className="whitespace-nowrap">{formatCreatedAt(job.createdAt, locale)}</TableCell>
                                 </TableRow>
                             ))}
                         </TableBody>

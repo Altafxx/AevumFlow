@@ -7,7 +7,8 @@ import { FolderClosed, Lock, Upload, UserPlus, Users, X, type LucideIcon } from 
 import { AccessBadgeV1, VideoStatusBadgeV1 } from "@/components/admin/v1/badges"
 import { TagText } from "@/components/tags-field"
 import { Button } from "@/components/ui/button"
-import { FolderVisibility, formatFolderVisibility } from "@/lib/folder-visibility"
+import { useI18n } from "@/components/i18n-provider"
+import { FolderVisibility } from "@/lib/folder-visibility"
 import { ROUTES } from "@/lib/routes"
 import { cn } from "@/lib/utils"
 import type { VideoVisibility } from "@/lib/video-visibility"
@@ -47,8 +48,6 @@ const FOLDER_ICONS: Record<FolderVisibility, LucideIcon> = {
 
 type FolderFilter = "all" | "loose" | number
 
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
-
 /** A shelf tile that filters the video list to one folder; locked folders render inert with a lock. */
 function FolderTile({
     label,
@@ -65,6 +64,7 @@ function FolderTile({
     locked?: boolean
     onSelect?: () => void
 }) {
+    const { t } = useI18n()
     const body = (
         <>
             <span className="flex items-center gap-2">
@@ -77,7 +77,7 @@ function FolderTile({
 
     if (locked) {
         return (
-            <div className="w-44 shrink-0 cursor-not-allowed rounded-lg border border-dashed px-3.5 py-3 text-sm opacity-60" title="You don't have access to this folder">
+            <div className="w-44 shrink-0 cursor-not-allowed rounded-lg border border-dashed px-3.5 py-3 text-sm opacity-60" title={t("media.content.noAccessTitle")}>
                 {body}
             </div>
         )
@@ -108,6 +108,7 @@ function VideoRow({
     activeTag: string | null
     onTag: (tag: string) => void
 }) {
+    const { t } = useI18n()
     return (
         <li className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:gap-5">
             <Link
@@ -132,11 +133,11 @@ function VideoRow({
                     {video.title}
                 </Link>
                 <p className="mt-1 truncate text-sm text-muted-foreground">
-                    {video.ownerName ?? "Unknown uploader"},{" "}
+                    {video.ownerName ?? t("media.unknownUploader")},{" "}
                     <time dateTime={video.createdAt}>{video.createdLabel}</time>
                     {video.folderName ? (
                         <>
-                            {" in "}
+                            {` ${t("media.content.in")} `}
                             <span className="text-foreground/80">{video.folderName}</span>
                         </>
                     ) : null}
@@ -149,7 +150,7 @@ function VideoRow({
                                 type="button"
                                 onClick={() => onTag(tag)}
                                 aria-pressed={activeTag === tag}
-                                aria-label={`Show only videos tagged ${tag}`}
+                                aria-label={t("media.content.tagFilter", { tag })}
                                 className="rounded-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:font-medium aria-pressed:text-foreground"
                             >
                                 <TagText name={tag} />
@@ -175,6 +176,7 @@ export function WorkspaceContentSection({
     videos: WorkspaceVideoItem[]
     folders: WorkspaceFolderItem[]
 }) {
+    const { t } = useI18n()
     const [folder, setFolder] = useState<FolderFilter>("all")
     const [tag, setTag] = useState<string | null>(null)
 
@@ -188,28 +190,29 @@ export function WorkspaceContentSection({
     })
     const activeFolder = typeof folder === "number" ? folders.find((item) => item.id === folder) ?? null : null
     const filtered = folder !== "all" || tag !== null
+    const videoCount = (count: number) => t(count === 1 ? "common.videoCount.one" : "common.videoCount.other", { count })
 
     return (
         <div className="flex flex-col gap-10">
             <section aria-labelledby="folders-heading">
                 <div className="mb-3 flex items-baseline justify-between gap-4">
-                    <h2 id="folders-heading" className="text-sm font-semibold">Folders</h2>
+                    <h2 id="folders-heading" className="text-sm font-semibold">{t("menu.folders")}</h2>
                     <Link href={ROUTES.folders} className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
-                        Manage folders
+                        {t("media.content.manageFolders")}
                     </Link>
                 </div>
                 <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-2">
                     <FolderTile
-                        label="All videos"
-                        detail={plural(videos.length, "video", "videos")}
+                        label={t("media.content.allVideos")}
+                        detail={videoCount(videos.length)}
                         icon={FolderClosed}
                         selected={folder === "all"}
                         onSelect={() => setFolder("all")}
                     />
                     {looseCount > 0 && folders.length > 0 ? (
                         <FolderTile
-                            label="Not in a folder"
-                            detail={plural(looseCount, "video", "videos")}
+                            label={t("home.notInFolder")}
+                            detail={videoCount(looseCount)}
                             icon={FolderClosed}
                             selected={folder === "loose"}
                             onSelect={() => setFolder("loose")}
@@ -220,8 +223,8 @@ export function WorkspaceContentSection({
                             key={item.id}
                             label={item.name}
                             detail={item.locked
-                                ? "No access"
-                                : `${plural(visibleInFolder(item.id), "video", "videos")}, ${formatFolderVisibility(item.visibility).toLowerCase()}`}
+                                ? t("media.content.noAccess")
+                                : `${videoCount(visibleInFolder(item.id))}, ${t(`folderVisibility.${item.visibility}.label`).toLowerCase()}`}
                             icon={item.locked ? Lock : FOLDER_ICONS[item.visibility]}
                             selected={folder === item.id}
                             locked={item.locked}
@@ -234,19 +237,19 @@ export function WorkspaceContentSection({
             <section aria-labelledby="videos-heading">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
                     <h2 id="videos-heading" className="text-sm font-semibold">
-                        {activeFolder ? activeFolder.name : folder === "loose" ? "Not in a folder" : "All videos"}{" "}
+                        {activeFolder ? activeFolder.name : folder === "loose" ? t("home.notInFolder") : t("media.content.allVideos")}{" "}
                         <span className="ml-2 font-normal tabular-nums text-muted-foreground">{shown.length}</span>
                     </h2>
                     <div className="flex items-center gap-2">
                         {tag ? (
-                            <Button type="button" variant="ghost" size="sm" className="h-7 px-2" onClick={() => setTag(null)} aria-label={`Clear #${tag} filter`}>
+                            <Button type="button" variant="ghost" size="sm" className="h-7 px-2" onClick={() => setTag(null)} aria-label={t("explore.clearTag", { tag })}>
                                 <TagText name={tag} className="font-medium" />
                                 <X />
                             </Button>
                         ) : null}
                         {activeFolder ? (
                             <Button variant="ghost" size="sm" className="h-7 px-2" asChild>
-                                <Link href={ROUTES.folder(activeFolder.publicId)}>Open folder</Link>
+                                <Link href={ROUTES.folder(activeFolder.publicId)}>{t("home.openFolder")}</Link>
                             </Button>
                         ) : null}
                     </div>
@@ -265,8 +268,8 @@ export function WorkspaceContentSection({
                     </ul>
                 ) : filtered ? (
                     <div className="py-12">
-                        <p className="font-medium">No videos match</p>
-                        <p className="mt-1 text-sm text-muted-foreground">Nothing here fits the current filter.</p>
+                        <p className="font-medium">{t("media.content.noMatch.title")}</p>
+                        <p className="mt-1 text-sm text-muted-foreground">{t("media.content.noMatch.body")}</p>
                         <Button
                             type="button"
                             variant="outline"
@@ -277,19 +280,19 @@ export function WorkspaceContentSection({
                                 setTag(null)
                             }}
                         >
-                            Show all videos
+                            {t("media.content.showAll")}
                         </Button>
                     </div>
                 ) : (
                     <div className="py-12">
-                        <p className="font-medium">No videos yet</p>
+                        <p className="font-medium">{t("media.content.empty.title")}</p>
                         <p className="mt-1 max-w-[60ch] text-sm text-muted-foreground">
-                            Videos uploaded to this workspace that you can watch show up here.
+                            {t("media.content.empty.body")}
                         </p>
                         <Button size="sm" className="mt-4" asChild>
                             <Link href={ROUTES.upload}>
                                 <Upload />
-                                Upload a video
+                                {t("media.content.uploadVideo")}
                             </Link>
                         </Button>
                     </div>

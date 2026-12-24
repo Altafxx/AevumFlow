@@ -1,5 +1,6 @@
 "use client"
 
+import { useI18n } from "@/components/i18n-provider"
 import { Button } from "@/components/ui/button"
 import { UserAvatar } from "@/components/user-avatar"
 import { ROUTES } from "@/lib/routes"
@@ -19,6 +20,7 @@ export function SignOutForm({
     email?: string | null
     image?: string | null
 }) {
+    const { t } = useI18n()
     const [isLoading, setIsLoading] = useState(false)
 
     const handleSignOut = async () => {
@@ -28,9 +30,9 @@ export function SignOutForm({
 
     return (
         <div>
-            <h1 className="text-3xl font-bold tracking-tight">Sign out?</h1>
+            <h1 className="text-3xl font-bold tracking-tight">{t("auth.signout.title")}</h1>
             <p className="mt-2 text-muted-foreground">
-                You&apos;ll need your password to sign in again on this device.
+                {t("auth.signout.body")}
             </p>
 
             <div className="mt-8 flex items-center gap-3">
@@ -56,10 +58,10 @@ export function SignOutForm({
                     disabled={isLoading}
                     onClick={() => void handleSignOut()}
                 >
-                    {isLoading ? "Signing out…" : "Sign out"}
+                    {isLoading ? t("auth.signout.signingOut") : t("auth.signout.submit")}
                 </Button>
                 <Button asChild size="lg" variant="outline">
-                    <Link href={ROUTES.home}>Stay signed in</Link>
+                    <Link href={ROUTES.home}>{t("auth.signout.stay")}</Link>
                 </Button>
             </div>
         </div>

@@ -1,11 +1,15 @@
 import { fetchUsageStatistics } from "@/app/action/admin"
 import { StatisticsPanelV1 } from "@/components/admin/v1/statistics-panel"
 import { availableStatisticsScopes } from "@/lib/statistics-scopes"
+import { getServerTranslations } from "@/lib/i18n/server"
+import type { Metadata } from "next"
 
 export const dynamic = "force-dynamic"
 
-export const metadata = {
-    title: "Statistics",
+/** Builds the localized page metadata for staff-wide statistics. */
+export async function generateMetadata(): Promise<Metadata> {
+    const { t } = await getServerTranslations()
+    return { title: t("workspace.stats.meta.title") }
 }
 
 /** Staff-wide statistics page at `/admin/statistics` showing usage across all users and workspaces. */

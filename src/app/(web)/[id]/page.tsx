@@ -19,6 +19,7 @@ import { getSiteSettings } from "@/lib/site-settings";
 import { headers } from "next/headers";
 import { VideoVisibility } from "@/lib/video-visibility"
 import { Permission } from "@/lib/permission-map"
+import { getServerTranslations } from "@/lib/i18n/server"
 
 export const dynamic = "force-dynamic"
 
@@ -87,7 +88,8 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
 
     const createdAt = new Date(video.createdAt)
     const owner = video.owner ?? { name: null, username: null, image: null }
-    const ownerName = owner.name?.trim() || (owner.username ? `@${owner.username}` : "Unknown uploader")
+    const { t, locale } = await getServerTranslations()
+    const ownerName = owner.name?.trim() || (owner.username ? `@${owner.username}` : t("media.unknownUploader"))
 
     return (
         <main className="relative isolate mx-auto w-full max-w-6xl pb-24 pt-6 sm:pt-10">
@@ -108,16 +110,16 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
                         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1B1F3A] to-transparent px-5 pb-5 pt-24 text-white sm:px-8 sm:pb-7">
                             {video.isProcessing ? (
                                 <>
-                                    <p className="font-semibold">Processing</p>
-                                    <p className="mt-1 text-sm text-white/70">This video is being encoded. It plays here as soon as it&apos;s ready.</p>
+                                    <p className="font-semibold">{t("video.processing")}</p>
+                                    <p className="mt-1 text-sm text-white/70">{t("media.watch.processingBody")}</p>
                                     <div className="relative mt-4 h-1.5 overflow-hidden rounded-full bg-white/20">
                                         <div className="encoding-sweep absolute inset-y-0 left-0 rounded-full bg-[#F5A524]" />
                                     </div>
                                 </>
                             ) : (
                                 <>
-                                    <p className="font-semibold">This video can&apos;t play yet</p>
-                                    <p className="mt-1 text-sm text-white/70">Its stream isn&apos;t available. Try again later, or ask the uploader to re-upload it.</p>
+                                    <p className="font-semibold">{t("media.watch.cantPlay")}</p>
+                                    <p className="mt-1 text-sm text-white/70">{t("media.watch.cantPlayBody")}</p>
                                 </>
                             )}
                         </div>
@@ -151,9 +153,11 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
                                 <span className="font-medium text-foreground">{ownerName}</span>
                             </span>
                         )}
-                        <span className="tabular-nums">{video.viewCount.toLocaleString()} {video.viewCount === 1 ? "view" : "views"}</span>
-                        <time dateTime={createdAt.toISOString()} title={createdAt.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })}>
-                            {relativeTimeLabel(createdAt)}
+                        <span className="tabular-nums">
+                            {t(video.viewCount === 1 ? "media.watch.views.one" : "media.watch.views.other", { count: video.viewCount.toLocaleString(locale) })}
+                        </span>
+                        <time dateTime={createdAt.toISOString()} title={createdAt.toLocaleDateString(locale, { year: "numeric", month: "long", day: "numeric" })}>
+                            {relativeTimeLabel(createdAt, undefined, locale)}
                         </time>
                         {folderName && video.folder ? (
                             <Link href={ROUTES.folder(video.folder.publicId)} className="inline-flex items-center gap-1.5 underline-offset-4 hover:text-foreground hover:underline">
@@ -167,10 +171,10 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
                         {video.description ? (
                             <p className="max-w-[70ch] whitespace-pre-wrap leading-relaxed">{video.description}</p>
                         ) : (
-                            <p className="text-muted-foreground">No description.</p>
+                            <p className="text-muted-foreground">{t("media.watch.noDescription")}</p>
                         )}
                         {video.tags.length > 0 ? (
-                            <ul className="mt-4 flex flex-wrap gap-2" aria-label="Video tags">
+                            <ul className="mt-4 flex flex-wrap gap-2" aria-label={t("media.watch.tagsLabel")}>
                                 {video.tags.map((entry) => (
                                     <li key={entry.tag.name}>
                                         <Link
@@ -186,9 +190,9 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
                     </div>
                 </article>
 
-                <aside className="min-w-0 space-y-8 lg:border-l lg:pl-10" aria-label="Video details">
+                <aside className="min-w-0 space-y-8 lg:border-l lg:pl-10" aria-label={t("media.watch.detailsLabel")}>
                     <section aria-labelledby="who-can-watch">
-                        <h2 id="who-can-watch" className="mb-3 text-sm font-semibold">Who can watch</h2>
+                        <h2 id="who-can-watch" className="mb-3 text-sm font-semibold">{t("visibility.whoCanWatch")}</h2>
                         <VideoPermissions
                             videoId={video.id}
                             visibility={video.visibility}
@@ -200,7 +204,7 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
 
                     {sortedVersions.length > 0 ? (
                         <section aria-labelledby="resolutions">
-                            <h2 id="resolutions" className="mb-3 text-sm font-semibold">Resolutions</h2>
+                            <h2 id="resolutions" className="mb-3 text-sm font-semibold">{t("media.watch.resolutions")}</h2>
                             <ul className="flex flex-wrap gap-1.5">
                                 {sortedVersions.map((version) => (
                                     <li key={version.id} className="rounded-md border px-2 py-0.5 text-sm tabular-nums text-muted-foreground">
@@ -217,7 +221,7 @@ export default async function VideoByID({ params }: { params: Promise<{ id: stri
                         </section>
                     ) : null}
 
-                    <p className="text-sm text-muted-foreground">In {video.workspace.name}</p>
+                    <p className="text-sm text-muted-foreground">{t("media.watch.inWorkspace", { workspace: video.workspace.name })}</p>
                 </aside>
             </div>
         </main>

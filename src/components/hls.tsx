@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import Hls from 'hls.js';
 import Plyr from 'plyr';
 import 'plyr/dist/plyr.css';
+import { useI18n } from '@/components/i18n-provider';
 
 const defaultHlsConfig = {
     enableWorker: true,
@@ -50,6 +51,7 @@ export default function VideoPlayer({ src, availableResolutions = [] }: {
     src: string;
     availableResolutions?: number[];
 }) {
+    const { t } = useI18n();
     const videoRef = useRef<HTMLVideoElement>(null);
     const localhost = process.env.LOCALHOST;
 
@@ -86,6 +88,24 @@ export default function VideoPlayer({ src, availableResolutions = [] }: {
                     'fullscreen'
                 ],
                 settings: ['quality'],
+                i18n: {
+                    play: t('media.player.play'),
+                    pause: t('media.player.pause'),
+                    seek: t('media.player.seek'),
+                    seekLabel: t('media.player.seekLabel'),
+                    played: t('media.player.played'),
+                    buffered: t('media.player.buffered'),
+                    currentTime: t('media.player.currentTime'),
+                    duration: t('media.player.duration'),
+                    volume: t('media.player.volume'),
+                    mute: t('media.player.mute'),
+                    unmute: t('media.player.unmute'),
+                    enterFullscreen: t('media.player.enterFullscreen'),
+                    exitFullscreen: t('media.player.exitFullscreen'),
+                    settings: t('media.player.settings'),
+                    menuBack: t('media.player.menuBack'),
+                    quality: t('media.player.quality'),
+                },
                 quality: {
                     default: options[0],
                     options,
@@ -163,7 +183,7 @@ export default function VideoPlayer({ src, availableResolutions = [] }: {
             hls?.destroy();
             video.src = '';
         };
-    }, [src, localhost, availableResolutions]);
+    }, [src, localhost, availableResolutions, t]);
 
     return (
         <div id="player" className='rounded-md overflow-clip'>

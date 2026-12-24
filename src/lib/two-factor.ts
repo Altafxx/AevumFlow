@@ -2,6 +2,7 @@ import { createHash, randomInt, timingSafeEqual } from "crypto"
 import bcrypt from "bcrypt"
 import QRCode from "qrcode"
 import { db } from "@/lib/db-client"
+import { getServerTranslations } from "@/lib/i18n/server"
 import { renderEmail } from "@/lib/email-template"
 import { mailDeliveryAvailable, sendMail } from "@/lib/smtp"
 import { buildOtpAuthUri, generateTotpSecret, verifyTotpCode } from "@/lib/totp"
@@ -25,11 +26,12 @@ export async function beginTotpSetup(userId: string): Promise<
     | { ok: true; secret: string; otpauthUri: string; qrDataUrl: string }
     | { error: string }
 > {
+    const { t } = await getServerTranslations()
     const user = await db.user.findUnique({
         where: { id: userId },
         select: { id: true, email: true, username: true },
     })
-    if (!user) return { error: "Account not found" }
+    if (!user) return { error: t("server.common.accountNotFound") }
 
     const secret = generateTotpSecret()
     const accountName = user.email || `@${user.username}`
@@ -46,15 +48,16 @@ export async function beginTotpSetup(userId: string): Promise<
 
 /** Verifies a 6-digit code against the user's pending TOTP secret and activates TOTP (`totpEnabled: true`). */
 export async function confirmTotpSetup(userId: string, code: string): Promise<{ ok: true } | { error: string }> {
+    const { t } = await getServerTranslations()
     const user = await db.user.findUnique({
         where: { id: userId },
         select: { id: true, totpSecret: true },
     })
     if (!user || !user.totpSecret) {
-        return { error: "Start authenticator setup first" }
+        return { error: t("server.twoFactor.startSetupFirst") }
     }
     if (!verifyTotpCode(user.totpSecret, code)) {
-        return { error: "Invalid 6-digit code. Check your authenticator app and try again." }
+        return { error: t("server.twoFactor.invalidTotp") }
     }
 
     await db.user.update({
@@ -66,14 +69,15 @@ export async function confirmTotpSetup(userId: string, code: string): Promise<{ 
 
 /** Disables TOTP and clears the stored secret after verifying the user's current password (if one is set). */
 export async function disableTotp(userId: string, currentPassword: string): Promise<{ ok: true } | { error: string }> {
+    const { t } = await getServerTranslations()
     const user = await db.user.findUnique({
         where: { id: userId },
         select: { id: true, hashedPassword: true },
     })
-    if (!user) return { error: "Account not found" }
+    if (!user) return { error: t("server.common.accountNotFound") }
     if (user.hashedPassword) {
         const valid = await bcrypt.compare(currentPassword, user.hashedPassword)
-        if (!valid) return { error: "Current password is incorrect" }
+        if (!valid) return { error: t("server.common.currentPasswordIncorrect") }
     }
 
     await db.user.update({
@@ -85,14 +89,15 @@ export async function disableTotp(userId: string, currentPassword: string): Prom
 
 /** Enables email-based 2FA for the user, requiring a saved email address and active SMTP delivery. */
 export async function enableEmailTwoFactor(userId: string): Promise<{ ok: true } | { error: string }> {
+    const { t } = await getServerTranslations()
     const user = await db.user.findUnique({
         where: { id: userId },
         select: { id: true, email: true, emailVerified: true },
     })
-    if (!user) return { error: "Account not found" }
-    if (!user.email) return { error: "Add an email address before enabling email 2FA" }
+    if (!user) return { error: t("server.common.accountNotFound") }
+    if (!user.email) return { error: t("server.twoFactor.addEmailFirst") }
     if (!(await mailDeliveryAvailable())) {
-        return { error: "Email delivery (SMTP) is currently turned off by the site administrator" }
+        return { error: t("server.twoFactor.smtpOffByAdmin") }
     }
 
     await db.user.update({
@@ -104,14 +109,15 @@ export async function enableEmailTwoFactor(userId: string): Promise<{ ok: true }
 
 /** Disables email-based 2FA and clears pending login challenges after verifying the user's current password (if one is set). */
 export async function disableEmailTwoFactor(userId: string, currentPassword: string): Promise<{ ok: true } | { error: string }> {
+    const { t } = await getServerTranslations()
     const user = await db.user.findUnique({
         where: { id: userId },
         select: { id: true, hashedPassword: true },
     })
-    if (!user) return { error: "Account not found" }
+    if (!user) return { error: t("server.common.accountNotFound") }
     if (user.hashedPassword) {
         const valid = await bcrypt.compare(currentPassword, user.hashedPassword)
-        if (!valid) return { error: "Current password is incorrect" }
+        if (!valid) return { error: t("server.common.currentPasswordIncorrect") }
     }
 
     await db.loginTwoFactorChallenge.deleteMany({ where: { userId: user.id } })
@@ -124,13 +130,14 @@ export async function disableEmailTwoFactor(userId: string, currentPassword: str
 
 /** Replaces any pending login 2FA challenge with a fresh 10-minute 6-digit code and emails it to the user. */
 export async function sendLoginTwoFactorEmail(userId: string): Promise<{ ok: true } | { error: string }> {
+    const { t } = await getServerTranslations()
     const user = await db.user.findUnique({
         where: { id: userId },
         select: { id: true, email: true, name: true },
     })
-    if (!user?.email) return { error: "No email address on this account" }
+    if (!user?.email) return { error: t("server.twoFactor.noEmail") }
     if (!(await mailDeliveryAvailable())) {
-        return { error: "Email delivery is unavailable right now" }
+        return { error: t("server.twoFactor.mailUnavailable") }
     }
 
     const code = generateSixDigitCode()
@@ -161,7 +168,7 @@ export async function sendLoginTwoFactorEmail(userId: string): Promise<{ ok: tru
         })
         return { ok: true }
     } catch (error) {
-        return { error: error instanceof Error ? error.message : "Could not send sign-in code" }
+        return { error: error instanceof Error ? error.message : t("server.twoFactor.sendFailed") }
     }
 }
 

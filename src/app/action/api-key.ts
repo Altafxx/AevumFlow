@@ -1,5 +1,6 @@
 "use server"
 import { ROUTES } from "@/lib/routes"
+import { getServerTranslations } from "@/lib/i18n/server"
 
 import { revalidatePath } from "next/cache"
 import { getActor } from "@/lib/access"
@@ -28,16 +29,18 @@ async function signedInUserId() {
 
 /** Lists the signed-in user's personal API keys. */
 export async function fetchApiKeys() {
+    const { t } = await getServerTranslations()
     const userId = await signedInUserId()
-    if (!userId) return { error: "Sign in to manage API keys" as const }
+    if (!userId) return { error: t("server.apiKey.signInManage") }
     const keys = await listApiKeysForUser(userId)
     return { keys }
 }
 
 /** Creates a personal API key for the signed-in user and revalidates API key and statistics pages. */
 export async function createApiKey(name: string, input?: ApiKeyExpiryInput | boolean) {
+    const { t } = await getServerTranslations()
     const userId = await signedInUserId()
-    if (!userId) return { error: "Sign in to create an API key" as const }
+    if (!userId) return { error: t("server.apiKey.signInCreate") }
     const result = await createApiKeyForUser(userId, name, input)
     if ("error" in result) return result
     log.info("Personal API key created", { event: "api_key.created", scope: "personal", userId, apiKeyId: result.apiKey.id })
@@ -49,8 +52,9 @@ export async function createApiKey(name: string, input?: ApiKeyExpiryInput | boo
 
 /** Revokes one of the signed-in user's personal API keys and revalidates API key and statistics pages. */
 export async function revokeApiKey(id: string) {
+    const { t } = await getServerTranslations()
     const userId = await signedInUserId()
-    if (!userId) return { error: "Sign in to revoke an API key" as const }
+    if (!userId) return { error: t("server.apiKey.signInRevoke") }
     const result = await revokeApiKeyForUser(userId, id)
     if ("error" in result) return result
     log.info("Personal API key revoked", { event: "api_key.revoked", scope: "personal", userId, apiKeyId: id })
@@ -62,8 +66,9 @@ export async function revokeApiKey(id: string) {
 
 /** Updates a personal API key's name, expiry, and optional allowed origin for the signed-in user, then revalidates API key and statistics pages. */
 export async function updateApiKey(id: string, name: string, input: ApiKeyExpiryInput) {
+    const { t } = await getServerTranslations()
     const userId = await signedInUserId()
-    if (!userId) return { error: "Sign in to change an API key" as const }
+    if (!userId) return { error: t("server.apiKey.signInChange") }
     const result = await updateApiKeyForUser(userId, id, name, {
         disableExpiry: input?.disableExpiry === true,
         expiresAt: typeof input?.expiresAt === "string" ? input.expiresAt : null,
@@ -79,13 +84,14 @@ export async function updateApiKey(id: string, name: string, input: ApiKeyExpiry
 
 /** Resolves the current workspace and verifies that the signed-in actor is its Owner or Admin. */
 async function workspaceKeyManager() {
+    const { t } = await getServerTranslations()
     const actor = await getActor()
-    if (!actor.id) return { error: "Sign in to manage workspace API keys" as const }
+    if (!actor.id) return { error: t("server.apiKey.signInManageWorkspace") }
     const context = await getWorkspaceContext(actor)
-    if (!context) return { error: "No active workspace" as const }
+    if (!context) return { error: t("server.apiKey.noActiveWorkspace") }
     const { role, id } = context.current
     if (role !== WorkspaceRole.OWNER && role !== WorkspaceRole.ADMIN) {
-        return { error: "Only workspace owners and admins can manage workspace API keys" as const }
+        return { error: t("server.apiKey.onlyOwnersAdmins") }
     }
     return { userId: actor.id, workspaceId: id }
 }

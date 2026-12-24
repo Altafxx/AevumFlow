@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { updateVideoPermissions } from "@/app/action/video";
-import { formatVideoVisibility, VIDEO_VISIBILITY_OPTIONS, VideoVisibility } from "@/lib/video-visibility";
+import { VideoVisibility } from "@/lib/video-visibility";
 import { AllowedUserIdsField, VISIBILITY_ICONS, VisibilityChoice } from "@/components/visibility-choice";
+import { useI18n } from "@/components/i18n-provider";
 import { toast } from "sonner";
 
 interface VideoPermissionsProps {
@@ -15,12 +16,9 @@ interface VideoPermissionsProps {
     isOwner: boolean;
 }
 
-function describe(visibility: VideoVisibility) {
-    return VIDEO_VISIBILITY_OPTIONS.find((option) => option.value === visibility)?.description ?? ""
-}
-
 /** Renders a video's visibility controls on the watch page, allowing the uploader to update scope and Private allowed user IDs via `updateVideoPermissions`. */
 export default function VideoPermissions({ videoId, visibility, inFolder, allowedUsers = [], isOwner }: VideoPermissionsProps) {
+    const { t } = useI18n();
     const [saved, setSaved] = useState<{ scope: VideoVisibility; users: string[] }>({ scope: visibility, users: allowedUsers });
     const [scope, setScope] = useState<VideoVisibility>(visibility);
     const [userList, setUserList] = useState<string[]>(allowedUsers);
@@ -32,8 +30,8 @@ export default function VideoPermissions({ videoId, visibility, inFolder, allowe
             <div className="flex items-start gap-3">
                 <Icon size={16} aria-hidden className="mt-0.5 shrink-0 text-muted-foreground" />
                 <div>
-                    <p className="text-sm font-medium">{formatVideoVisibility(visibility)}</p>
-                    <p className="text-sm text-muted-foreground">{describe(visibility)} Only the uploader can change this.</p>
+                    <p className="text-sm font-medium">{t(`visibility.${visibility}.label`)}</p>
+                    <p className="text-sm text-muted-foreground">{t(`visibility.${visibility}.description`)} {t("media.permissions.ownerOnly")}</p>
                 </div>
             </div>
         );
@@ -50,10 +48,10 @@ export default function VideoPermissions({ videoId, visibility, inFolder, allowe
                 toast.error(result.error);
             } else {
                 setSaved({ scope, users: nextUsers })
-                toast.success(`Now visible to: ${formatVideoVisibility(scope)}`);
+                toast.success(t("media.permissions.saved", { scope: t(`visibility.${scope}.label`) }));
             }
         } catch {
-            toast.error("Could not update who can watch");
+            toast.error(t("media.permissions.failed"));
         } finally {
             setIsLoading(false);
         }
@@ -75,7 +73,7 @@ export default function VideoPermissions({ videoId, visibility, inFolder, allowe
 
             {dirty ? (
                 <Button type="button" size="sm" onClick={() => void handleSave()} disabled={isLoading}>
-                    {isLoading ? "Saving…" : "Save changes"}
+                    {isLoading ? t("common.saving") : t("media.saveChanges")}
                 </Button>
             ) : null}
         </div>

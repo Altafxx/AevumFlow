@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { SettingsSection } from "@/components/settings-section"
+import { useI18n } from "@/components/i18n-provider"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 import { toast } from "sonner"
@@ -32,6 +33,7 @@ export function SmtpSettingsForm({
     passwordSet: boolean
     enabled: boolean
 }) {
+    const { t } = useI18n()
     const router = useRouter()
     const [smtpHost, setSmtpHost] = useState(host)
     const [smtpPort, setSmtpPort] = useState(String(port))
@@ -76,11 +78,11 @@ export function SmtpSettingsForm({
                 toast.error(result.error)
                 return
             }
-            toast.success(next ? "SMTP enabled" : "SMTP disabled")
+            toast.success(next ? t("admin.smtp.enabled") : t("admin.smtp.disabled"))
             router.refresh()
         } catch {
             setSmtpEnabledState(previous)
-            toast.error("Could not change SMTP")
+            toast.error(t("admin.smtp.toggleFailed"))
         } finally {
             setIsToggling(false)
         }
@@ -96,9 +98,9 @@ export function SmtpSettingsForm({
             }
             setSmtpPassword("")
             setHasPassword(true)
-            toast.success("SMTP settings saved")
+            toast.success(t("admin.smtp.saved"))
         } catch {
-            toast.error("Could not save the SMTP settings")
+            toast.error(t("admin.smtp.saveFailed"))
         } finally {
             setIsSaving(false)
         }
@@ -112,9 +114,9 @@ export function SmtpSettingsForm({
                 toast.error(result.error)
                 return
             }
-            toast.success(`Test email sent to ${recipient.trim()}`)
+            toast.success(t("admin.smtp.testSent", { email: recipient.trim() }))
         } catch {
-            toast.error("Could not send the test email")
+            toast.error(t("admin.smtp.testFailed"))
         } finally {
             setIsTesting(false)
         }
@@ -123,15 +125,15 @@ export function SmtpSettingsForm({
     return (
         <div>
             <SettingsSection
-                title="Email"
-                description="The mail server for sign-in links, codes, and verification. Email name is what recipients see, and From is the address. The password isn't shown after it's saved."
+                title={t("admin.smtp.title")}
+                description={t("admin.smtp.description")}
             >
             <div className="space-y-6">
             <div className="flex items-start justify-between gap-6">
                 <div className="space-y-1">
-                    <Label htmlFor="smtp-enabled">Enable SMTP</Label>
+                    <Label htmlFor="smtp-enabled">{t("admin.smtp.enable")}</Label>
                     <p className="text-sm text-muted-foreground">
-                        Turn this off to stop forgot password, verification emails, account-change codes, and test email. The saved server details stay in place.
+                        {t("admin.smtp.enableHint")}
                     </p>
                 </div>
                 <Switch
@@ -143,7 +145,7 @@ export function SmtpSettingsForm({
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2 sm:col-span-2">
-                    <Label htmlFor="smtp-host">Host</Label>
+                    <Label htmlFor="smtp-host">{t("admin.smtp.host")}</Label>
                     <Input
                         id="smtp-host"
                         value={smtpHost}
@@ -153,7 +155,7 @@ export function SmtpSettingsForm({
                     />
                 </div>
                 <div className="space-y-2">
-                    <Label htmlFor="smtp-port">Port</Label>
+                    <Label htmlFor="smtp-port">{t("admin.smtp.port")}</Label>
                     <Input
                         id="smtp-port"
                         inputMode="numeric"
@@ -163,11 +165,11 @@ export function SmtpSettingsForm({
                     />
                 </div>
                 <div className="flex items-center justify-between gap-4 pt-6">
-                    <Label htmlFor="smtp-secure">Implicit TLS</Label>
+                    <Label htmlFor="smtp-secure">{t("admin.smtp.implicitTls")}</Label>
                     <Switch id="smtp-secure" checked={smtpSecure} onCheckedChange={setSmtpSecure} />
                 </div>
                 <div className="space-y-2">
-                    <Label htmlFor="smtp-user">Username</Label>
+                    <Label htmlFor="smtp-user">{t("admin.smtp.username")}</Label>
                     <Input
                         id="smtp-user"
                         value={smtpUser}
@@ -176,18 +178,18 @@ export function SmtpSettingsForm({
                     />
                 </div>
                 <div className="space-y-2">
-                    <Label htmlFor="smtp-password">Password</Label>
+                    <Label htmlFor="smtp-password">{t("admin.smtp.password")}</Label>
                     <Input
                         id="smtp-password"
                         type="password"
                         value={smtpPassword}
                         onChange={(event) => setSmtpPassword(event.target.value)}
-                        placeholder={hasPassword ? "Saved. Leave blank to keep it." : "SMTP password"}
+                        placeholder={hasPassword ? t("admin.smtp.passwordSaved") : t("admin.smtp.passwordPlaceholder")}
                         autoComplete="new-password"
                     />
                 </div>
                 <div className="space-y-2">
-                    <Label htmlFor="smtp-from-name">Email name</Label>
+                    <Label htmlFor="smtp-from-name">{t("admin.smtp.fromName")}</Label>
                     <Input
                         id="smtp-from-name"
                         value={smtpFromName}
@@ -197,7 +199,7 @@ export function SmtpSettingsForm({
                     />
                 </div>
                 <div className="space-y-2">
-                    <Label htmlFor="smtp-from">From</Label>
+                    <Label htmlFor="smtp-from">{t("admin.smtp.from")}</Label>
                     <Input
                         id="smtp-from"
                         type="email"
@@ -209,9 +211,9 @@ export function SmtpSettingsForm({
                 </div>
                 <div className="flex items-center justify-between gap-4 sm:col-span-2">
                     <div className="space-y-1">
-                        <Label htmlFor="smtp-tls">Reject invalid certificates</Label>
+                        <Label htmlFor="smtp-tls">{t("admin.smtp.rejectInvalid")}</Label>
                         <p className="text-sm text-muted-foreground">
-                            Turn this off only for a server with a private certificate.
+                            {t("admin.smtp.rejectInvalidHint")}
                         </p>
                     </div>
                     <Switch
@@ -223,26 +225,25 @@ export function SmtpSettingsForm({
             </div>
 
             <p className="text-sm text-muted-foreground">
-                Port 465 uses implicit TLS. Port 587 leaves that switch off and upgrades with STARTTLS.
-                Saved values replace the SMTP environment variables.
+                {t("admin.smtp.portNote")}
             </p>
 
             <div>
                 <Button type="button" onClick={onSave} disabled={isSaving || isTesting || isToggling}>
-                    {isSaving ? "Saving…" : "Save SMTP"}
+                    {isSaving ? t("common.saving") : t("admin.smtp.save")}
                 </Button>
             </div>
             </div>
             </SettingsSection>
 
             <SettingsSection
-                title="Test email"
+                title={t("admin.smtp.testTitle")}
                 description={smtpEnabled
-                    ? "Sends one message with the fields above, including the saved password if the field is blank."
-                    : "Turn SMTP on before sending a test email."}
+                    ? t("admin.smtp.testDescription")
+                    : t("admin.smtp.testDescriptionOff")}
             >
             <div className="space-y-2">
-                <Label htmlFor="smtp-test-to">Send to</Label>
+                <Label htmlFor="smtp-test-to">{t("admin.smtp.sendTo")}</Label>
                 <div className="flex flex-col gap-3 sm:flex-row">
                     <Input
                         id="smtp-test-to"
@@ -253,7 +254,7 @@ export function SmtpSettingsForm({
                         autoComplete="off"
                     />
                     <Button type="button" variant="outline" onClick={onTest} disabled={!smtpEnabled || isTesting || isSaving || isToggling}>
-                        {isTesting ? "Sending…" : "Send test email"}
+                        {isTesting ? t("common.sending") : t("admin.smtp.sendTest")}
                     </Button>
                 </div>
             </div>

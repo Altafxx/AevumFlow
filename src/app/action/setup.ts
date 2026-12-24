@@ -1,5 +1,6 @@
 "use server"
 import { WorkspaceRole } from "@/lib/workspace-roles"
+import { getServerTranslations } from "@/lib/i18n/server"
 import { Role } from "@/lib/permission-map"
 
 import { db } from "@/lib/db-client"
@@ -40,19 +41,21 @@ function smtpFields(input: SmtpInput) {
 
 /** Returns an error payload if initial setup is already complete (a `SUPER_ADMIN` exists). */
 async function assertSetupOpen() {
+    const { t } = await getServerTranslations()
     if (await hasSuperAdmin()) {
-        return { error: "Setup is already complete" as const }
+        return { error: t("server.setup.complete") }
     }
     return null
 }
 
 /** Sends a test email during initial setup before a `SUPER_ADMIN` exists, using the submitted SMTP settings. */
 export async function testSetupSmtp(input: SmtpInput & { to: string }) {
+    const { t } = await getServerTranslations()
     const closed = await assertSetupOpen()
     if (closed) return closed
 
     const to = normalizeEmail(input.to || "")
-    if (!to) return { error: "Enter a valid recipient email" }
+    if (!to) return { error: t("server.common.enterValidRecipient") }
 
     const parsed = await composeSmtpSettings(smtpFields(input))
     if (!parsed.ok) return parsed
@@ -80,21 +83,22 @@ export async function createInitialAdmin(input: {
     skipSmtp: boolean
     smtp: SmtpInput
 }) {
+    const { t } = await getServerTranslations()
     const normalizedEmail = input.email.trim().toLowerCase()
 
     if (!normalizedEmail || !normalizedEmail.includes("@")) {
-        return { error: "Enter a valid email" }
+        return { error: t("server.common.enterValidEmail") }
     }
 
     if (input.password.length < 8) {
-        return { error: "Password must be at least 8 characters" }
+        return { error: t("server.setup.passwordMin") }
     }
 
     if (!isHomeHoverPreview(input.homeHoverPreview)) {
-        return { error: "Choose a hover style" }
+        return { error: t("server.common.chooseHoverStyle") }
     }
 
-    const concurrencyRange = `Worker count must be between ${WORKER_CONCURRENCY_MIN} and ${WORKER_CONCURRENCY_MAX}`
+    const concurrencyRange = t("server.common.workerCountRange", { min: WORKER_CONCURRENCY_MIN, max: WORKER_CONCURRENCY_MAX })
     if (input.encodeWorkerConcurrency !== undefined && !isValidWorkerConcurrency(input.encodeWorkerConcurrency)) {
         return { error: concurrencyRange }
     }
@@ -110,7 +114,7 @@ export async function createInitialAdmin(input: {
     })
 
     if (existing) {
-        return { error: "Email already exists" }
+        return { error: t("server.common.emailAlreadyExists") }
     }
 
     const hashedPassword = await hash(input.password, 12)
@@ -184,7 +188,7 @@ export async function createInitialAdmin(input: {
         })
     } catch (error) {
         if (error instanceof Error && error.message === "An admin account already exists") {
-            return { error: error.message }
+            return { error: t("server.setup.adminExists") }
         }
         throw error
     }

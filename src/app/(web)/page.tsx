@@ -8,53 +8,45 @@ import type { Metadata } from "next"
 import { getServerSession } from "next-auth"
 import Image from "next/image"
 import Link from "next/link"
+import { getServerTranslations } from "@/lib/i18n/server"
 
-const description =
-    "Upload a video and AevumFlow encodes it into an HLS stream on your own server, then lets you decide exactly who can watch it."
-
-export const metadata: Metadata = {
-    title: "AevumFlow — Stream videos from your own server",
-    description,
-    openGraph: {
-        title: "AevumFlow — Stream videos from your own server",
+/** Builds the landing page title, description, and Open Graph metadata in the visitor's locale. */
+export async function generateMetadata(): Promise<Metadata> {
+    const { t } = await getServerTranslations()
+    const title = t("media.landing.metaTitle")
+    const description = t("media.landing.metaDescription")
+    return {
+        title,
         description,
-        images: ["/landing/hero-still.jpg"],
-    },
+        openGraph: {
+            title,
+            description,
+            images: ["/landing/hero-still.jpg"],
+        },
+    }
 }
 
-const stages = ["Stored", "Thumbnail", "360p", "720p", "1080p", "Preview"]
-
 const extras = [
-    {
-        title: "Workspaces and roles",
-        body: "Invite people as Owner, Admin, Member, or Viewer. Admins manage everything, members manage their own uploads, and viewers only watch.",
-    },
-    {
-        title: "Folders with their own privacy",
-        body: "A folder is open to the whole workspace, to people you invite, or only to you. Moving videos between folders never changes their links.",
-    },
-    {
-        title: "Playback in other apps",
-        body: "Create an API key and add it to a playlist link to play your videos in any HLS player. Keys expire after three months unless you choose otherwise.",
-    },
-    {
-        title: "Two-factor sign-in",
-        body: "Ask for a code from an authenticator app or by email when you sign in. Thumbnails stay private and follow the same rules as the video.",
-    },
-]
+    { title: "media.landing.extras.workspaces.title", body: "media.landing.extras.workspaces.body" },
+    { title: "media.landing.extras.folders.title", body: "media.landing.extras.folders.body" },
+    { title: "media.landing.extras.playback.title", body: "media.landing.extras.playback.body" },
+    { title: "media.landing.extras.twoFactor.title", body: "media.landing.extras.twoFactor.body" },
+] as const
 
 /** Public landing page at `/` introducing AevumFlow and adapting CTAs to the visitor's sign-in and upload permissions. */
 export default async function LandingPage() {
     const session = await getServerSession(authOptions)
+    const { t } = await getServerTranslations()
     const signedIn = Boolean(session?.user)
     const canUpload = roleHasPermission(session?.user?.role, Permission.VIDEO_CREATE)
+    const stages = [t("media.landing.stage.stored"), t("media.landing.stage.thumbnail"), "360p", "720p", "1080p", t("media.landing.stage.preview")]
 
     const primary = signedIn
-        ? { href: ROUTES.home, label: "Open your workspace" }
-        : { href: ROUTES.register, label: "Create an account" }
+        ? { href: ROUTES.home, label: t("media.landing.openWorkspace") }
+        : { href: ROUTES.register, label: t("login.createAccount") }
     const secondary = canUpload
-        ? { href: ROUTES.upload, label: "Upload" }
-        : { href: ROUTES.explore, label: "Browse public videos" }
+        ? { href: ROUTES.upload, label: t("nav.upload") }
+        : { href: ROUTES.explore, label: t("media.landing.browsePublic") }
 
     return (
         <main className="relative isolate mx-auto max-w-6xl pb-24 pt-14 sm:pt-20">
@@ -64,11 +56,11 @@ export default async function LandingPage() {
                     id="hero-heading"
                     className="max-w-[14ch] text-[clamp(2.6rem,7.2vw,5.75rem)] font-bold leading-[0.98] tracking-tight"
                 >
-                    Your videos, streamed from your own server.
+                    {t("media.landing.hero")}
                 </h1>
                 <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
                     <p className="max-w-[58ch] text-lg leading-relaxed text-[#5B6178] dark:text-slate-300">
-                        Upload a file and AevumFlow encodes it into adaptive HLS. Then decide who can watch it: everyone, your workspace, one folder, or only you.
+                        {t("media.landing.heroBody")}
                     </p>
                     <div className="flex flex-wrap gap-3">
                         <Button asChild size="lg" className="bg-[#2563EB] text-white hover:bg-[#1D4ED8]">
@@ -81,9 +73,9 @@ export default async function LandingPage() {
                 </div>
                 {signedIn ? null : (
                     <p className="mt-4 text-sm text-[#5B6178] dark:text-slate-400">
-                        Already have an account?{" "}
+                        {t("media.landing.haveAccount")}{" "}
                         <Link href={ROUTES.login} className="font-medium text-[#2563EB] underline-offset-4 hover:underline dark:text-blue-400">
-                            Sign in
+                            {t("nav.signIn")}
                         </Link>
                     </p>
                 )}
@@ -103,7 +95,7 @@ export default async function LandingPage() {
                 <div className="relative overflow-hidden rounded-2xl bg-[#1B1F3A] shadow-[0_40px_80px_-40px_rgba(27,31,58,0.65)]">
                     <Image
                         src="/landing/hero-still.jpg"
-                        alt="Aerial view of waves breaking over a rocky point, playing in the AevumFlow player"
+                        alt={t("media.landing.heroAlt")}
                         width={1920}
                         height={1080}
                         priority
@@ -115,10 +107,10 @@ export default async function LandingPage() {
                             <span aria-hidden className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15">
                                 <Play size={16} className="translate-x-px fill-white" />
                             </span>
-                            <span className="text-sm font-semibold">Breaking waves</span>
+                            <span className="text-sm font-semibold">{t("media.landing.demoTitle")}</span>
                             <span className="ml-auto text-xs tabular-nums text-white/70">0:24</span>
                         </div>
-                        <div className="relative mt-4 h-1.5 rounded-full bg-white/20" role="img" aria-label="Encoding progress through six stages, from stored to preview">
+                        <div className="relative mt-4 h-1.5 rounded-full bg-white/20" role="img" aria-label={t("media.landing.progressLabel")}>
                             <div className="landing-buffer absolute inset-0 rounded-full bg-[#F5A524]" />
                             {stages.slice(1).map((stage, index) => (
                                 <span
@@ -138,17 +130,17 @@ export default async function LandingPage() {
                     </div>
                 </div>
                 <figcaption className="mt-4 max-w-[62ch] text-sm leading-relaxed text-[#5B6178] dark:text-slate-400">
-                    Every upload moves through these stages in the background, oldest first: the file is stored, a thumbnail is made, each resolution up to the source&apos;s own is encoded, and a short preview is cut for hovering.
+                    {t("media.landing.stagesCaption")}
                 </figcaption>
             </figure>
 
             <section aria-labelledby="scope-heading" className="mt-28 grid gap-10 lg:grid-cols-[22rem_minmax(0,1fr)] lg:gap-16">
                 <div>
                     <h2 id="scope-heading" className="text-3xl font-bold leading-tight tracking-tight">
-                        Each video has one audience, and you pick it.
+                        {t("media.landing.scopeHeading")}
                     </h2>
                     <p className="mt-4 leading-relaxed text-[#5B6178] dark:text-slate-400">
-                        New uploads start at Workspace. Being an owner or staff does not get anyone past a video&apos;s scope.
+                        {t("media.landing.scopeBody")}
                     </p>
                 </div>
                 <ScopePicker />
@@ -156,13 +148,13 @@ export default async function LandingPage() {
 
             <section aria-labelledby="extras-heading" className="mt-28">
                 <h2 id="extras-heading" className="max-w-[24ch] text-3xl font-bold leading-tight tracking-tight">
-                    Built for a team sharing one library.
+                    {t("media.landing.extrasHeading")}
                 </h2>
                 <dl className="mt-10 grid gap-x-16 gap-y-10 sm:grid-cols-2">
                     {extras.map((item) => (
                         <div key={item.title} className="max-w-[46ch]">
-                            <dt className="font-semibold">{item.title}</dt>
-                            <dd className="mt-2 leading-relaxed text-[#5B6178] dark:text-slate-400">{item.body}</dd>
+                            <dt className="font-semibold">{t(item.title)}</dt>
+                            <dd className="mt-2 leading-relaxed text-[#5B6178] dark:text-slate-400">{t(item.body)}</dd>
                         </div>
                     ))}
                 </dl>

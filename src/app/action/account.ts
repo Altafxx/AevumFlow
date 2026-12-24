@@ -19,6 +19,8 @@ import {
     verifyPasswordCode,
 } from "@/lib/account-change"
 import type { AccountSettingsView } from "@/lib/account-settings"
+import { getServerTranslations } from "@/lib/i18n/server"
+import type { TranslationKey } from "@/lib/i18n/messages"
 import { getActor } from "@/lib/access"
 import { deleteAvatarFiles, saveAvatarFile } from "@/lib/avatar-storage"
 import { db } from "@/lib/db-client"
@@ -37,15 +39,22 @@ import {
 import bcrypt from "bcrypt"
 import { revalidatePath } from "next/cache"
 
+const AVATAR_ERRORS: Record<string, TranslationKey> = {
+    "Image file is empty": "server.account.avatarEmpty",
+    "Profile picture must be 5 MB or smaller": "server.account.avatarTooLarge",
+    "Unsupported image format. Use JPEG, PNG, WebP, or GIF.": "server.account.avatarFormat",
+}
+
 type AccountResult = { error: string; settings?: AccountSettingsView } | { ok: true; settings: AccountSettingsView }
 
 /** Executes an account-change helper, logging unexpected errors and returning a generic failure payload. */
 async function run(action: () => Promise<AccountResult>): Promise<AccountResult> {
+    const { t } = await getServerTranslations()
     try {
         return await action()
     } catch (error) {
         log.error("Account update failed", { err: error })
-        return { error: "Could not update the account" }
+        return { error: t("server.account.updateFailed") }
     }
 }
 
@@ -139,14 +148,15 @@ export async function abandonPasswordReset() {
  * and revalidates settings, profile, home, and landing pages.
  */
 export async function uploadAccountAvatar(formData: FormData): Promise<{ ok: true; image: string } | { error: string }> {
+    const { t } = await getServerTranslations()
     const actor = await getActor()
     if (!actor.id) {
-        return { error: "Sign in to update your profile picture" }
+        return { error: t("server.account.signInAvatar") }
     }
 
     const file = formData.get("file")
     if (!(file instanceof File) || file.size === 0) {
-        return { error: "Choose an image file to upload" }
+        return { error: t("server.account.chooseImage") }
     }
 
     try {
@@ -164,15 +174,18 @@ export async function uploadAccountAvatar(formData: FormData): Promise<{ ok: tru
         revalidatePath(ROUTES.landing)
         return { ok: true, image }
     } catch (error) {
-        return { error: error instanceof Error ? error.message : "Could not upload profile picture" }
+        if (!(error instanceof Error)) return { error: t("server.account.avatarUploadFailed") }
+        const known = AVATAR_ERRORS[error.message]
+        return { error: known ? t(known) : error.message }
     }
 }
 
 /** Deletes the signed-in user's stored avatar files, clears `user.image`, and revalidates affected pages. */
 export async function removeAccountAvatar(): Promise<{ ok: true } | { error: string }> {
+    const { t } = await getServerTranslations()
     const actor = await getActor()
     if (!actor.id) {
-        return { error: "Sign in to update your profile picture" }
+        return { error: t("server.account.signInAvatar") }
     }
 
     try {
@@ -189,21 +202,23 @@ export async function removeAccountAvatar(): Promise<{ ok: true } | { error: str
         return { ok: true }
     } catch (error) {
         log.error("Remove avatar failed", { err: error })
-        return { error: "Could not remove profile picture" }
+        return { error: t("server.account.avatarRemoveFailed") }
     }
 }
 
 /** Generates a new TOTP secret and provisioning URI for the signed-in user to begin authenticator app setup. */
 export async function startTotpSetup() {
+    const { t } = await getServerTranslations()
     const actor = await getActor()
-    if (!actor.id) return { error: "Sign in to set up two-factor authentication" as const }
+    if (!actor.id) return { error: t("server.account.signInSetup2fa") }
     return beginTotpSetup(actor.id)
 }
 
 /** Verifies the initial TOTP code to enable authenticator 2FA for the signed-in user and revalidates `/settings`. */
 export async function verifyTotpSetup(code: string) {
+    const { t } = await getServerTranslations()
     const actor = await getActor()
-    if (!actor.id) return { error: "Sign in to set up two-factor authentication" as const }
+    if (!actor.id) return { error: t("server.account.signInSetup2fa") }
     const result = await confirmTotpSetup(actor.id, code)
     if ("ok" in result) revalidatePath(ROUTES.settings)
     return result
@@ -211,8 +226,9 @@ export async function verifyTotpSetup(code: string) {
 
 /** Disables TOTP 2FA for the signed-in user after verifying their current password and revalidates `/settings`. */
 export async function turnOffTotp(currentPassword: string) {
+    const { t } = await getServerTranslations()
     const actor = await getActor()
-    if (!actor.id) return { error: "Sign in to update two-factor authentication" as const }
+    if (!actor.id) return { error: t("server.account.signInUpdate2fa") }
     const result = await disableTotp(actor.id, currentPassword)
     if ("ok" in result) revalidatePath(ROUTES.settings)
     return result
@@ -220,8 +236,9 @@ export async function turnOffTotp(currentPassword: string) {
 
 /** Enables email-based 2FA for the signed-in user and revalidates `/settings`. */
 export async function turnOnEmailTwoFactor() {
+    const { t } = await getServerTranslations()
     const actor = await getActor()
-    if (!actor.id) return { error: "Sign in to update two-factor authentication" as const }
+    if (!actor.id) return { error: t("server.account.signInUpdate2fa") }
     const result = await enableEmailTwoFactor(actor.id)
     if ("ok" in result) revalidatePath(ROUTES.settings)
     return result
@@ -229,8 +246,9 @@ export async function turnOnEmailTwoFactor() {
 
 /** Disables email-based 2FA for the signed-in user after verifying their current password and revalidates `/settings`. */
 export async function turnOffEmailTwoFactor(currentPassword: string) {
+    const { t } = await getServerTranslations()
     const actor = await getActor()
-    if (!actor.id) return { error: "Sign in to update two-factor authentication" as const }
+    if (!actor.id) return { error: t("server.account.signInUpdate2fa") }
     const result = await disableEmailTwoFactor(actor.id, currentPassword)
     if ("ok" in result) revalidatePath(ROUTES.settings)
     return result
@@ -241,17 +259,18 @@ export async function turnOffEmailTwoFactor(currentPassword: string) {
  * if email 2FA is enabled on the account.
  */
 export async function sendLoginEmailTwoFactorCode(identifier: string, password: string): Promise<{ ok: true } | { error: string }> {
+    const { t } = await getServerTranslations()
     const raw = identifier.trim()
-    if (!raw || !password) return { error: "Invalid credentials" }
+    if (!raw || !password) return { error: t("server.account.invalidCredentials") }
     const isUsername = raw.startsWith("@") || !raw.includes("@")
     const user = isUsername
         ? await db.user.findUnique({ where: { username: raw.replace(/^@/, "").toLowerCase() } })
         : await db.user.findUnique({ where: { email: raw.toLowerCase() } })
     if (!user?.hashedPassword || !(await bcrypt.compare(password, user.hashedPassword))) {
-        return { error: "Invalid credentials" }
+        return { error: t("server.account.invalidCredentials") }
     }
     if (!user.emailTwoFactorEnabled) {
-        return { error: "Email 2FA is not enabled for this account" }
+        return { error: t("server.account.email2faNotEnabled") }
     }
     return sendLoginTwoFactorEmail(user.id)
 }

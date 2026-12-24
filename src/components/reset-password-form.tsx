@@ -2,6 +2,7 @@
 import { ROUTES } from "@/lib/routes"
 
 import { resetPasswordAction } from "@/app/action/password-reset"
+import { useI18n } from "@/components/i18n-provider"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import Link from "next/link"
@@ -11,6 +12,7 @@ import { toast } from "sonner"
 
 /** Renders the `/reset-password` form that submits a one-time reset token and new password via `resetPasswordAction`. */
 export function ResetPasswordForm({ token }: { token: string }) {
+    const { t } = useI18n()
     const router = useRouter()
     const [password, setPassword] = useState("")
     const [confirmation, setConfirmation] = useState("")
@@ -25,10 +27,10 @@ export function ResetPasswordForm({ token }: { token: string }) {
                 toast.error(result.error)
                 return
             }
-            toast.success("Password updated. Sign in with the new password.")
+            toast.success(t("auth.reset.success"))
             router.push(ROUTES.login)
         } catch {
-            toast.error("Could not reset the password")
+            toast.error(t("auth.reset.failed"))
         } finally {
             setPending(false)
         }
@@ -37,15 +39,15 @@ export function ResetPasswordForm({ token }: { token: string }) {
     return (
         <div className="w-full max-w-md space-y-8">
             <div className="text-center">
-                <h1 className="text-4xl font-bold">Choose a new password</h1>
+                <h1 className="text-4xl font-bold">{t("auth.reset.title")}</h1>
                 <p className="mt-2 text-muted-foreground">
-                    Use at least 8 characters. This link works once.
+                    {t("auth.reset.subtitle")}
                 </p>
             </div>
             <form method="post" onSubmit={(event) => void submit(event)} className="space-y-4">
                 <Input
                     type="password"
-                    placeholder="New password"
+                    placeholder={t("auth.reset.newPassword")}
                     autoComplete="new-password"
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
@@ -53,19 +55,19 @@ export function ResetPasswordForm({ token }: { token: string }) {
                 />
                 <Input
                     type="password"
-                    placeholder="Confirm password"
+                    placeholder={t("auth.confirmPassword")}
                     autoComplete="new-password"
                     value={confirmation}
                     onChange={(event) => setConfirmation(event.target.value)}
                     required
                 />
                 <Button className="w-full" type="submit" disabled={pending}>
-                    {pending ? "Saving..." : "Save password"}
+                    {pending ? t("auth.savingDots") : t("auth.reset.submit")}
                 </Button>
             </form>
             <p className="text-center text-sm text-gray-600">
                 <Link href={ROUTES.forgotPassword} className="font-medium text-primary hover:underline">
-                    Request a new link
+                    {t("auth.reset.requestNew")}
                 </Link>
             </p>
         </div>

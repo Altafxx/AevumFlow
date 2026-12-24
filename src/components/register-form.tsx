@@ -3,6 +3,7 @@ import { ROUTES } from "@/lib/routes"
 
 import { registerUser } from "@/app/action/auth"
 import { ResendVerificationButton } from "@/components/email-verification-controls"
+import { useI18n } from "@/components/i18n-provider"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import Link from "next/link"
@@ -27,6 +28,7 @@ export function RegisterForm({
     requireVerification: boolean
     mailEnabled: boolean
 }) {
+    const { t } = useI18n()
     const router = useRouter()
     const [isLoading, setIsLoading] = useState(false)
     const [pendingEmail, setPendingEmail] = useState<string | null>(null)
@@ -48,14 +50,14 @@ export function RegisterForm({
             }
 
             if (result.status === "created") {
-                toast.success("Registration successful")
+                toast.success(t("auth.register.success"))
                 router.push(ROUTES.login)
                 return
             }
 
             setPendingEmail(result.email)
         } catch (error) {
-            toast.error(error instanceof Error ? error.message : "Something went wrong")
+            toast.error(error instanceof Error ? error.message : t("common.somethingWrong"))
         } finally {
             setIsLoading(false)
         }
@@ -66,17 +68,17 @@ export function RegisterForm({
             <main className="flex min-h-screen flex-col items-center justify-center p-24">
                 <div className="w-full max-w-md space-y-8">
                     <div className="text-center">
-                        <h1 className="text-4xl font-bold">Check your email</h1>
+                        <h1 className="text-4xl font-bold">{t("auth.checkEmail")}</h1>
                         <p className="mt-2 text-muted-foreground">
-                            We sent a verification link to{" "}
-                            <span className="break-all text-foreground">{pendingEmail}</span>.
-                            Open it to activate the account. The link expires in 24 hours.
+                            {t("auth.register.sentLinkBefore")}{" "}
+                            <span className="break-all text-foreground">{pendingEmail}</span>
+                            {t("auth.register.sentLinkAfter")}
                         </p>
                     </div>
                     <ResendVerificationButton email={pendingEmail} />
                     <p className="text-center text-sm text-muted-foreground">
                         <Link href={ROUTES.login} className="font-medium text-primary hover:underline">
-                            Back to sign in
+                            {t("auth.backToSignIn")}
                         </Link>
                     </p>
                 </div>
@@ -88,24 +90,24 @@ export function RegisterForm({
         <main className="flex min-h-screen flex-col items-center justify-center p-24">
             <div className="w-full max-w-md space-y-8">
                 <div className="text-center">
-                    <h1 className="text-4xl font-bold">Create an account</h1>
-                    <p className="mt-2 text-gray-600">Please sign up to continue</p>
+                    <h1 className="text-4xl font-bold">{t("auth.createAccount")}</h1>
+                    <p className="mt-2 text-gray-600">{t("auth.register.subtitle")}</p>
                 </div>
 
                 <form method="post" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
                     <Input
                         type="text"
-                        placeholder="Name"
+                        placeholder={t("auth.register.name")}
                         {...register("name")}
                     />
                     <Input
                         type="email"
-                        placeholder="Email"
+                        placeholder={t("auth.email")}
                         {...register("email")}
                     />
                     <Input
                         type="password"
-                        placeholder="Password"
+                        placeholder={t("auth.password")}
                         {...register("password")}
                     />
                     <Button
@@ -113,22 +115,22 @@ export function RegisterForm({
                         type="submit"
                         disabled={isLoading}
                     >
-                        Sign up
+                        {t("auth.register.submit")}
                     </Button>
                 </form>
 
                 {requireVerification ? (
                     <p className="text-center text-sm text-muted-foreground">
                         {mailEnabled
-                            ? "We will email you a link to verify the account."
-                            : "Email delivery is turned off, so a new account cannot be verified right now."}
+                            ? t("auth.register.willEmail")
+                            : t("auth.register.mailOff")}
                     </p>
                 ) : null}
 
                 <p className="text-center text-sm text-gray-600">
-                    Already have an account?{" "}
+                    {t("auth.register.haveAccount")}{" "}
                     <Link href={ROUTES.login} className="font-medium text-primary hover:underline">
-                        Sign in
+                        {t("auth.signIn")}
                     </Link>
                 </p>
             </div>

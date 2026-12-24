@@ -1,6 +1,7 @@
 "use client"
 
 import { deleteAdminFolder, updateAdminFolder } from "@/app/action/admin"
+import { useI18n } from "@/components/i18n-provider"
 import { Button } from "@/components/ui/button"
 import { Pencil, Trash2 } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -12,6 +13,7 @@ import type { AdminFolder } from "./types"
 
 /** Renders super-admin rename and delete icon buttons with dialogs for a folder row, backed by `updateAdminFolder` and `deleteAdminFolder`. */
 export function FolderEditDialog({ folder }: { folder: AdminFolder }) {
+    const { t } = useI18n()
     const [open, setOpen] = useState(false)
     const [name, setName] = useState(folder.name)
     const [saving, setSaving] = useState(false)
@@ -26,10 +28,10 @@ export function FolderEditDialog({ folder }: { folder: AdminFolder }) {
                 toast.error(result.error)
                 return
             }
-            toast.success("Folder updated")
+            toast.success(t("admin.folders.updated"))
             setOpen(false)
         } catch {
-            toast.error("Could not update that folder")
+            toast.error(t("admin.folders.updateFailed"))
         } finally {
             setSaving(false)
         }
@@ -44,11 +46,11 @@ export function FolderEditDialog({ folder }: { folder: AdminFolder }) {
                 return
             }
             toast.success(folder.videoCount > 0
-                ? "Folder deleted. Its videos are now outside a folder, and folder-only videos are now private."
-                : "Folder deleted")
+                ? t("admin.folders.deletedWithVideos")
+                : t("admin.folders.deleted"))
             setConfirmDelete(false)
         } catch {
-            toast.error("Could not delete that folder")
+            toast.error(t("admin.folders.deleteFailed"))
         } finally {
             setDeleting(false)
         }
@@ -61,7 +63,7 @@ export function FolderEditDialog({ folder }: { folder: AdminFolder }) {
                 variant="ghost"
                 size="icon"
                 className="h-8 w-8"
-                aria-label={`Edit ${folder.name}`}
+                aria-label={t("admin.folders.editName", { name: folder.name })}
                 onClick={() => {
                     setName(folder.name)
                     setOpen(true)
@@ -74,7 +76,7 @@ export function FolderEditDialog({ folder }: { folder: AdminFolder }) {
                 variant="ghost"
                 size="icon"
                 className="h-8 w-8 text-destructive"
-                aria-label={`Delete ${folder.name}`}
+                aria-label={t("admin.folders.deleteName", { name: folder.name })}
                 onClick={() => setConfirmDelete(true)}
             >
                 <Trash2 />
@@ -82,19 +84,19 @@ export function FolderEditDialog({ folder }: { folder: AdminFolder }) {
             <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Delete this folder?</DialogTitle>
+                        <DialogTitle>{t("admin.folders.deleteTitle")}</DialogTitle>
                         <DialogDescription>
                             {folder.videoCount > 0
-                                ? `${folder.name} will be removed. Its ${folder.videoCount === 1 ? "video stays available and moves" : `${folder.videoCount} videos stay available and move`} outside the folder. Folder-only videos become private.`
-                                : `${folder.name} will be removed.`}
+                                ? t(folder.videoCount === 1 ? "admin.folders.deleteBody.one" : "admin.folders.deleteBody.other", { name: folder.name, count: folder.videoCount })
+                                : t("admin.folders.deleteBodyEmpty", { name: folder.name })}
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={() => setConfirmDelete(false)} disabled={deleting}>
-                            Cancel
+                            {t("common.cancel")}
                         </Button>
                         <Button type="button" variant="destructive" onClick={() => void remove()} disabled={deleting}>
-                            {deleting ? "Deleting…" : "Delete folder"}
+                            {deleting ? t("admin.deleting") : t("admin.folders.deleteFolder")}
                         </Button>
                     </DialogFooter>
                 </DialogContent>
@@ -102,9 +104,9 @@ export function FolderEditDialog({ folder }: { folder: AdminFolder }) {
             <Dialog open={open} onOpenChange={setOpen}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Edit folder</DialogTitle>
+                        <DialogTitle>{t("admin.folders.editTitle")}</DialogTitle>
                         <DialogDescription>
-                            Renaming a folder does not change its playback path.
+                            {t("admin.folders.editDescription")}
                         </DialogDescription>
                     </DialogHeader>
                     <form
@@ -115,11 +117,11 @@ export function FolderEditDialog({ folder }: { folder: AdminFolder }) {
                         }}
                     >
                         <div className="space-y-2">
-                            <Label htmlFor={`folder-name-${folder.id}`}>Name</Label>
+                            <Label htmlFor={`folder-name-${folder.id}`}>{t("admin.folders.name")}</Label>
                             <Input id={`folder-name-${folder.id}`} value={name} onChange={(event) => setName(event.target.value)} />
                         </div>
                         <DialogFooter>
-                            <Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save"}</Button>
+                            <Button type="submit" disabled={saving}>{saving ? t("common.saving") : t("common.save")}</Button>
                         </DialogFooter>
                     </form>
                 </DialogContent>

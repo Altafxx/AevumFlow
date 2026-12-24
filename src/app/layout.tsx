@@ -6,7 +6,7 @@ import { AuthProvider } from "@/components/auth-provider";
 import { I18nProvider } from "@/components/i18n-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 import { UploadLeaveGuard } from "@/components/upload-leave-guard";
-import { getServerLocale } from "@/lib/i18n/server";
+import { getServerLocale, getServerTranslations } from "@/lib/i18n/server";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -18,10 +18,14 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-export const metadata: Metadata = {
-  title: "AevumFlow",
-  description: "A simple VOD engine",
-};
+/** Builds the site-wide default title and description, with the description in the visitor's locale. */
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerTranslations();
+  return {
+    title: "AevumFlow",
+    description: t("media.site.description"),
+  };
+}
 
 /** Root application layout providing fonts, theme, i18n, auth session, upload guard, and toast notifications. */
 export default async function RootLayout({

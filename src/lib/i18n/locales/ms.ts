@@ -1,6 +1,18 @@
 import type { TranslationKey } from "./en"
 
+import { authMs } from "./areas/auth"
+import { mediaMs } from "./areas/media"
+import { workspaceMs } from "./areas/workspace"
+import { adminMs } from "./areas/admin"
+import { serverMs } from "./areas/server"
+
 export const ms: Record<TranslationKey, string> = {
+    ...authMs,
+    ...mediaMs,
+    ...workspaceMs,
+    ...adminMs,
+    ...serverMs,
+
     "nav.home": "Utama",
     "nav.explore": "Teroka",
     "nav.docs": "Dokumentasi",

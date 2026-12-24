@@ -35,6 +35,7 @@ import {
     TableRow,
 } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
+import { useI18n } from "@/components/i18n-provider"
 
 const PAGE_SIZES = [10, 25, 50, 100] as const
 
@@ -69,6 +70,7 @@ export type ResourceColumn<Row> = {
 
 /** Renders an icon button that triggers `router.refresh()` with a spinning indicator while pending. */
 export function RefreshTableButton() {
+    const { t } = useI18n()
     const router = useRouter()
     const [pending, startTransition] = useTransition()
 
@@ -78,7 +80,7 @@ export function RefreshTableButton() {
             variant="outline"
             size="icon"
             className="size-8 shrink-0"
-            aria-label="Refresh"
+            aria-label={t("admin.table.refresh")}
             onClick={() => startTransition(() => router.refresh())}
             disabled={pending}
         >
@@ -159,6 +161,7 @@ export function ResourceTableV1<Row extends Record<string, unknown>>({
     getRowKey: (row: Row) => string | number
     initialSorting?: ColumnSort[]
 }) {
+    const { t } = useI18n()
     const pageSizeId = useId()
     const [sorting, setSorting] = useState<SortingState>(initialSorting)
     const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 })
@@ -254,11 +257,11 @@ export function ResourceTableV1<Row extends Record<string, unknown>>({
             </Table>
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-sm text-muted-foreground">
-                    Click a heading to sort. Shift-click to sort by another column too.
+                    {t("admin.table.sortHint")}
                 </p>
                 <div className="flex flex-wrap items-center gap-4">
                     <div className="flex items-center gap-2">
-                        <Label htmlFor={pageSizeId}>Rows per page</Label>
+                        <Label htmlFor={pageSizeId}>{t("admin.table.rowsPerPage")}</Label>
                         <Select
                             value={`${table.state.pagination.pageSize}`}
                             onValueChange={(value) => table.setPageSize(Number(value))}
@@ -278,7 +281,7 @@ export function ResourceTableV1<Row extends Record<string, unknown>>({
                         </Select>
                     </div>
                     <p className="text-sm font-medium">
-                        Page {pageIndex + 1} of {pageCount}
+                        {t("admin.table.pageOf", { page: pageIndex + 1, count: pageCount })}
                     </p>
                     <div className="flex items-center gap-2">
                         <Button
@@ -289,7 +292,7 @@ export function ResourceTableV1<Row extends Record<string, unknown>>({
                             onClick={() => table.setPageIndex(0)}
                             disabled={!table.getCanPreviousPage()}
                         >
-                            <span className="sr-only">First page</span>
+                            <span className="sr-only">{t("admin.table.firstPage")}</span>
                             <ChevronsLeft />
                         </Button>
                         <Button
@@ -300,7 +303,7 @@ export function ResourceTableV1<Row extends Record<string, unknown>>({
                             onClick={() => table.previousPage()}
                             disabled={!table.getCanPreviousPage()}
                         >
-                            <span className="sr-only">Previous page</span>
+                            <span className="sr-only">{t("admin.table.previousPage")}</span>
                             <ChevronLeft />
                         </Button>
                         <Button
@@ -311,7 +314,7 @@ export function ResourceTableV1<Row extends Record<string, unknown>>({
                             onClick={() => table.nextPage()}
                             disabled={!table.getCanNextPage()}
                         >
-                            <span className="sr-only">Next page</span>
+                            <span className="sr-only">{t("admin.table.nextPage")}</span>
                             <ChevronRight />
                         </Button>
                         <Button
@@ -322,7 +325,7 @@ export function ResourceTableV1<Row extends Record<string, unknown>>({
                             onClick={() => table.setPageIndex(pageCount - 1)}
                             disabled={!table.getCanNextPage()}
                         >
-                            <span className="sr-only">Last page</span>
+                            <span className="sr-only">{t("admin.table.lastPage")}</span>
                             <ChevronsRight />
                         </Button>
                     </div>

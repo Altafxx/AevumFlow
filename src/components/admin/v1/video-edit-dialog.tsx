@@ -1,6 +1,7 @@
 "use client"
 
 import { deleteAdminVideo, updateAdminVideo } from "@/app/action/admin"
+import { useI18n } from "@/components/i18n-provider"
 import { Button } from "@/components/ui/button"
 import { Pencil, Trash2 } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -18,6 +19,7 @@ import type { AdminVideo } from "./types"
 
 /** Renders super-admin edit and trash-delete icon buttons with dialogs for a video row, backed by `updateAdminVideo` and `deleteAdminVideo`. */
 export function VideoEditDialog({ video }: { video: AdminVideo }) {
+    const { t } = useI18n()
     const [open, setOpen] = useState(false)
     const [title, setTitle] = useState(video.title)
     const [description, setDescription] = useState(video.description ?? "")
@@ -40,10 +42,10 @@ export function VideoEditDialog({ video }: { video: AdminVideo }) {
                 toast.error(result.error)
                 return
             }
-            toast.success("Video updated")
+            toast.success(t("admin.videos.updated"))
             setOpen(false)
         } catch {
-            toast.error("Could not update that video")
+            toast.error(t("admin.videos.updateFailed"))
         } finally {
             setSaving(false)
         }
@@ -57,10 +59,10 @@ export function VideoEditDialog({ video }: { video: AdminVideo }) {
                 toast.error(result.error)
                 return
             }
-            toast.success("Video deleted")
+            toast.success(t("admin.videos.deleted"))
             setConfirmDelete(false)
         } catch {
-            toast.error("Could not delete that video")
+            toast.error(t("admin.videos.deleteFailed"))
         } finally {
             setDeleting(false)
         }
@@ -73,7 +75,7 @@ export function VideoEditDialog({ video }: { video: AdminVideo }) {
                 variant="ghost"
                 size="icon"
                 className="h-8 w-8"
-                aria-label={`Edit ${video.title}`}
+                aria-label={t("admin.videos.editName", { title: video.title })}
                 onClick={() => {
                     setTitle(video.title)
                     setDescription(video.description ?? "")
@@ -89,7 +91,7 @@ export function VideoEditDialog({ video }: { video: AdminVideo }) {
                 variant="ghost"
                 size="icon"
                 className="h-8 w-8 text-destructive"
-                aria-label={`Delete ${video.title}`}
+                aria-label={t("admin.videos.deleteName", { title: video.title })}
                 onClick={() => setConfirmDelete(true)}
             >
                 <Trash2 />
@@ -97,17 +99,17 @@ export function VideoEditDialog({ video }: { video: AdminVideo }) {
             <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Move to trash?</DialogTitle>
+                        <DialogTitle>{t("admin.videos.trashTitle")}</DialogTitle>
                         <DialogDescription>
-                            {video.title} will be moved to trash and permanently deleted after 30 days. It still counts toward storage while in trash.
+                            {t("admin.videos.trashBody", { title: video.title })}
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={() => setConfirmDelete(false)} disabled={deleting}>
-                            Cancel
+                            {t("common.cancel")}
                         </Button>
                         <Button type="button" variant="destructive" onClick={() => void remove()} disabled={deleting}>
-                            {deleting ? "Deleting…" : "Delete video"}
+                            {deleting ? t("admin.deleting") : t("admin.videos.deleteVideo")}
                         </Button>
                     </DialogFooter>
                 </DialogContent>
@@ -115,8 +117,8 @@ export function VideoEditDialog({ video }: { video: AdminVideo }) {
             <Dialog open={open} onOpenChange={setOpen}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Edit video</DialogTitle>
-                        <DialogDescription>Change the title, description, tags, and who can open this video.</DialogDescription>
+                        <DialogTitle>{t("admin.videos.editTitle")}</DialogTitle>
+                        <DialogDescription>{t("admin.videos.editDescription")}</DialogDescription>
                     </DialogHeader>
                     <form
                         className="flex flex-col gap-4"
@@ -126,11 +128,11 @@ export function VideoEditDialog({ video }: { video: AdminVideo }) {
                         }}
                     >
                         <div className="space-y-2">
-                            <Label htmlFor={`video-title-${video.id}`}>Title</Label>
+                            <Label htmlFor={`video-title-${video.id}`}>{t("admin.videos.title")}</Label>
                             <Input id={`video-title-${video.id}`} value={title} onChange={(event) => setTitle(event.target.value)} />
                         </div>
                         <div className="space-y-2">
-                            <Label htmlFor={`video-description-${video.id}`}>Description</Label>
+                            <Label htmlFor={`video-description-${video.id}`}>{t("admin.videos.description")}</Label>
                             <Textarea
                                 id={`video-description-${video.id}`}
                                 value={description}
@@ -144,7 +146,7 @@ export function VideoEditDialog({ video }: { video: AdminVideo }) {
                             description={description}
                         />
                         <div className="space-y-2">
-                            <Label htmlFor={`video-visibility-${video.id}`}>Who can watch</Label>
+                            <Label htmlFor={`video-visibility-${video.id}`}>{t("visibility.whoCanWatch")}</Label>
                             <VisibilitySelect
                                 id={`video-visibility-${video.id}`}
                                 value={visibility}
@@ -153,7 +155,7 @@ export function VideoEditDialog({ video }: { video: AdminVideo }) {
                             />
                         </div>
                         <DialogFooter>
-                            <Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save"}</Button>
+                            <Button type="submit" disabled={saving}>{saving ? t("common.saving") : t("common.save")}</Button>
                         </DialogFooter>
                     </form>
                 </DialogContent>

@@ -1,6 +1,7 @@
 import { AuthShell } from "@/components/auth-shell"
 import { SignOutForm } from "@/components/signout-form"
 import { authOptions } from "@/lib/auth-options"
+import { getServerTranslations } from "@/lib/i18n/server"
 import { ROUTES } from "@/lib/routes"
 import { getServerSession } from "next-auth"
 import { redirect } from "next/navigation"
@@ -15,8 +16,10 @@ export default async function SignOutPage() {
         redirect(ROUTES.login)
     }
 
+    const { t } = await getServerTranslations()
+
     return (
-        <AuthShell caption="Your videos keep streaming while you're away." progress={100}>
+        <AuthShell caption={t("auth.signout.caption")} progress={100}>
             <SignOutForm
                 name={session.user.name}
                 username={session.user.username}

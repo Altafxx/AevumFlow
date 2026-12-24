@@ -6,17 +6,21 @@ import { fetchWorkspaceSettings } from "@/app/action/workspace"
 import { WorkspaceContentSection } from "@/components/workspace-content-section"
 import { Button } from "@/components/ui/button"
 import { ROUTES } from "@/lib/routes"
+import { getServerTranslations } from "@/lib/i18n/server"
 
 export const dynamic = "force-dynamic"
 
-export const metadata: Metadata = {
-    title: "Workspace videos & folders",
+/** Builds the workspace content page metadata with a title in the visitor's locale. */
+export async function generateMetadata(): Promise<Metadata> {
+    const { t } = await getServerTranslations()
+    return { title: t("media.content.title") }
 }
 
 /** Dedicated page listing the current workspace's videos and folders that the signed-in user can access. */
 export default async function WorkspaceContentPage() {
     const settings = await fetchWorkspaceSettings()
     if (!settings) redirect(ROUTES.loginFrom(ROUTES.workspaceContent))
+    const { t } = await getServerTranslations()
 
     return (
         <main className="relative isolate mx-auto flex w-full max-w-6xl flex-col gap-10 pb-24 pt-10 sm:pt-14">
@@ -26,20 +30,20 @@ export default async function WorkspaceContentPage() {
                 <div className="min-w-0">
                     <h1 className="break-words text-3xl sm:truncate font-bold tracking-tight sm:text-4xl">{settings.workspace.name}</h1>
                     <p className="mt-2 text-muted-foreground">
-                        Every video you can watch in this workspace, by folder.
+                        {t("media.content.subtitle")}
                     </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                     <Button variant="outline" asChild>
                         <Link href={ROUTES.workspace}>
                             <Settings />
-                            Settings
+                            {t("menu.settings")}
                         </Link>
                     </Button>
                     <Button asChild>
                         <Link href={ROUTES.upload}>
                             <Upload />
-                            Upload
+                            {t("nav.upload")}
                         </Link>
                     </Button>
                 </div>

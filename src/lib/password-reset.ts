@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "crypto"
 import { hash } from "bcrypt"
 import { db } from "@/lib/db-client"
+import { getServerTranslations } from "@/lib/i18n/server"
 import { createLogger } from "@/lib/logger"
 import { appBaseUrl, renderEmail } from "@/lib/email-template"
 
@@ -48,12 +49,13 @@ export async function passwordResetAvailable() {
  * Always returns `{ ok: true }` for unknown emails or delivery failures so account existence is not revealed.
  */
 export async function requestPasswordReset(email: string): Promise<{ error: string } | { ok: true }> {
+    const { t } = await getServerTranslations()
     if (!await passwordResetAvailable()) {
-        return { error: "Email delivery is not available." }
+        return { error: t("server.passwordReset.unavailable") }
     }
 
     const normalized = normalizeEmail(email)
-    if (!normalized) return { error: "Enter a valid email" }
+    if (!normalized) return { error: t("server.common.enterValidEmail") }
 
     const user = await db.user.findUnique({
         where: { email: normalized },
@@ -114,9 +116,10 @@ export async function previewPasswordResetToken(raw: string) {
  * and clears any pending password reset tokens, account-change challenges, and the account's sign-in lockout.
  */
 export async function resetPasswordWithToken(raw: string, password: string, confirmation: string) {
+    const { t } = await getServerTranslations()
     const parsed = passwordChangeSchema.safeParse({ password, confirmation })
     if (!parsed.success) return { error: zodError(parsed.error) }
-    if (!isRawToken(raw)) return { error: "This reset link is invalid or has already been used." }
+    if (!isRawToken(raw)) return { error: t("server.passwordReset.invalidLink") }
 
     const hashedToken = hashToken(raw)
     const hashedPassword = await hash(parsed.data.password, 12)
@@ -127,11 +130,11 @@ export async function resetPasswordWithToken(raw: string, password: string, conf
                 where: { token: hashedToken },
             })
             if (!row || !row.identifier.startsWith(RESET_PREFIX)) {
-                return { error: "This reset link is invalid or has already been used." }
+                return { error: t("server.passwordReset.invalidLink") }
             }
             if (row.expires.getTime() < Date.now()) {
                 await tx.verificationToken.delete({ where: { token: hashedToken } })
-                return { error: "This reset link has expired. Request a new one." }
+                return { error: t("server.passwordReset.expiredLink") }
             }
 
             const userId = row.identifier.slice(RESET_PREFIX.length)
@@ -141,7 +144,7 @@ export async function resetPasswordWithToken(raw: string, password: string, conf
             })
             if (!user) {
                 await tx.verificationToken.delete({ where: { token: hashedToken } })
-                return { error: "This reset link is invalid or has already been used." }
+                return { error: t("server.passwordReset.invalidLink") }
             }
 
             await tx.user.update({
@@ -159,6 +162,6 @@ export async function resetPasswordWithToken(raw: string, password: string, conf
         })
     } catch (error) {
         log.error("Password reset failed", { err: error })
-        return { error: "Could not reset the password" }
+        return { error: t("server.passwordReset.failed") }
     }
 }

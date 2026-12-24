@@ -5,6 +5,7 @@ import { VideoGrid } from "@/components/video-grid"
 import { getActor } from "@/lib/access"
 import { db } from "@/lib/db-client"
 import { ROUTES } from "@/lib/routes"
+import { getServerTranslations } from "@/lib/i18n/server"
 import { getSiteSettings } from "@/lib/site-settings"
 import { visibleVideoWhere } from "@/lib/video-visibility"
 import { Lock, Upload } from "lucide-react"
@@ -64,12 +65,13 @@ export default async function UserProfilePage({
             getSiteSettings(),
         ])
 
+    const { t, locale } = await getServerTranslations()
     const totalViews = videos.reduce((sum, video) => sum + video.viewCount, 0)
     const displayName = profileUser.name?.trim() || `@${profileUser.username}`
 
     const stats = [
-        { value: videos.length, label: videos.length === 1 ? "video" : "videos" },
-        { value: totalViews, label: totalViews === 1 ? "view" : "views" },
+        { value: videos.length, label: t(videos.length === 1 ? "media.profile.videos.one" : "media.profile.videos.other") },
+        { value: totalViews, label: t(totalViews === 1 ? "media.profile.views.one" : "media.profile.views.other") },
     ]
 
     return (
@@ -102,7 +104,7 @@ export default async function UserProfilePage({
                             {profileUser.isPrivate ? (
                                 <span className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs text-muted-foreground">
                                     <Lock className="h-3 w-3" aria-hidden />
-                                    Private
+                                    {t("media.profile.private")}
                                 </span>
                             ) : null}
                         </div>
@@ -111,7 +113,7 @@ export default async function UserProfilePage({
                                 {stats.map((stat) => (
                                     <div key={stat.label} className="flex flex-row-reverse items-baseline justify-end gap-1.5">
                                         <dt className="text-muted-foreground">{stat.label}</dt>
-                                        <dd className="font-semibold tabular-nums">{stat.value.toLocaleString()}</dd>
+                                        <dd className="font-semibold tabular-nums">{stat.value.toLocaleString(locale)}</dd>
                                     </div>
                                 ))}
                             </dl>
@@ -121,7 +123,7 @@ export default async function UserProfilePage({
 
                 {isOwnProfile ? (
                     <Button asChild variant="outline" className="self-start sm:self-auto">
-                        <Link href={ROUTES.settings}>Edit profile</Link>
+                        <Link href={ROUTES.settings}>{t("media.profile.edit")}</Link>
                     </Button>
                 ) : null}
             </header>
@@ -131,16 +133,16 @@ export default async function UserProfilePage({
                     <div className="flex flex-col items-center justify-center rounded-xl border border-dashed py-16 text-center">
                         <Lock className="h-8 w-8 text-muted-foreground" aria-hidden />
                         <h2 id="profile-videos" className="mt-4 text-lg font-semibold">
-                            This account is private
+                            {t("media.profile.privateTitle")}
                         </h2>
                         <p className="mt-1 max-w-md text-sm text-muted-foreground">
-                            @{profileUser.username} hides their profile videos and stats from other people.
+                            {t("media.profile.privateBody", { username: profileUser.username ?? "" })}
                         </p>
                     </div>
                 ) : (
                     <>
                         <h2 id="profile-videos" className="mb-5 text-lg font-semibold">
-                            {isOwnProfile ? "Your videos" : "Videos"}
+                            {isOwnProfile ? t("media.profile.yourVideos") : t("home.videos")}
                         </h2>
                         <VideoGrid
                             videos={videos.map((video) => ({ ...video, workspaceName: video.workspace.name }))}
@@ -155,17 +157,17 @@ export default async function UserProfilePage({
                                     <Upload size={20} />
                                 </span>
                                 <span>
-                                    <span className="block text-lg font-semibold">Upload your first video</span>
+                                    <span className="block text-lg font-semibold">{t("home.uploadFirst.title")}</span>
                                     <span className="mt-1 block max-w-[60ch] text-sm text-muted-foreground">
-                                        Videos you upload show up here for anyone who&apos;s allowed to watch them.
+                                        {t("media.profile.uploadFirstBody")}
                                     </span>
                                 </span>
                             </Link>
                         ) : (
                             <div className="rounded-2xl border px-6 py-12 sm:px-10">
-                                <p className="text-lg font-semibold">No videos to show</p>
+                                <p className="text-lg font-semibold">{t("media.profile.empty.title")}</p>
                                 <p className="mt-1 text-sm text-muted-foreground">
-                                    {displayName} has no videos you can watch yet.
+                                    {t("media.profile.empty.body", { name: displayName })}
                                 </p>
                             </div>
                         )

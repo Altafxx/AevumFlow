@@ -9,6 +9,7 @@ import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { fetchWorkspaceNav } from "@/app/action/workspace";
+import { getServerTranslations } from "@/lib/i18n/server";
 
 //eslint-disable-next-line @typescript-eslint/no-unused-vars
 const geistSans = Geist({
@@ -24,10 +25,14 @@ const geistMono = Geist_Mono({
 
 export const dynamic = "force-dynamic"
 
-export const metadata: Metadata = {
-  title: "AevumFlow",
-  description: "A simple VOD engine",
-};
+/** Builds the web section's default title and description, with the description in the visitor's locale. */
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerTranslations();
+  return {
+    title: "AevumFlow",
+    description: t("media.site.description"),
+  };
+}
 
 /** Main web layout that redirects to `/setup` until a super admin exists, then renders the v2 navbar, page content, and footer. */
 export default async function WebLayout({

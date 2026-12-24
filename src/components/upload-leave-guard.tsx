@@ -3,12 +3,14 @@
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { LoaderPinwheel } from "lucide-react"
+import { useI18n } from "@/components/i18n-provider"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { hasActiveUpload, subscribeActiveUploads } from "@/lib/active-upload"
 
 /** Guards against accidental tab unload or in-app navigation while a video upload is active, showing a status pill and leave confirmation dialog. */
 export function UploadLeaveGuard() {
+    const { t } = useI18n()
     const router = useRouter()
     const [active, setActive] = useState(false)
     const [pendingHref, setPendingHref] = useState<string | null>(null)
@@ -60,20 +62,20 @@ export function UploadLeaveGuard() {
             {active ? (
                 <div role="status" className="fixed bottom-4 left-1/2 z-50 flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-2 rounded-full border bg-background px-4 py-2 text-sm shadow-lg">
                     <LoaderPinwheel className="h-4 w-4 animate-spin" />
-                    <span>Uploading video. Refreshing this tab cancels the upload.</span>
+                    <span>{t("auth.uploadGuard.status")}</span>
                 </div>
             ) : null}
             <Dialog open={pendingHref !== null} onOpenChange={(open) => { if (!open) setPendingHref(null) }}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Upload in progress</DialogTitle>
+                        <DialogTitle>{t("auth.uploadGuard.title")}</DialogTitle>
                         <DialogDescription>
-                            Opening another page in this tab keeps the upload going. Refreshing or closing the tab will cancel it.
+                            {t("auth.uploadGuard.body")}
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={() => setPendingHref(null)}>
-                            Stay
+                            {t("auth.uploadGuard.stay")}
                         </Button>
                         <Button
                             type="button"
@@ -83,7 +85,7 @@ export function UploadLeaveGuard() {
                                 if (href) router.push(href)
                             }}
                         >
-                            Leave page
+                            {t("auth.uploadGuard.leave")}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

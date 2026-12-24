@@ -1,5 +1,6 @@
 "use server"
 import { ROUTES } from "@/lib/routes"
+import { getServerTranslations } from "@/lib/i18n/server"
 
 import { createHash, randomBytes } from "crypto"
 import { revalidatePath } from "next/cache"
@@ -85,10 +86,11 @@ export async function fetchWorkspaceNav() {
 
 /** Switches the signed-in user's active workspace cookie after verifying membership and revalidates the root layout. */
 export async function switchWorkspace(workspaceId: string) {
+    const { t } = await getServerTranslations()
     const actor = await getActor()
-    if (!actor.id) return failure("Sign in first")
+    if (!actor.id) return failure(t("server.common.signInFirst"))
     const role = await workspaceRoleFor(actor.id, workspaceId)
-    if (!role) return failure("You are not a member of that workspace")
+    if (!role) return failure(t("server.workspace.notMember"))
     await setCurrentWorkspaceCookie(workspaceId)
     log.info("Workspace switched", { event: "workspace.switched", userId: actor.id, workspaceId })
     revalidateWorkspacePages()
@@ -99,6 +101,7 @@ export async function switchWorkspace(workspaceId: string) {
 export async function fetchWorkspaceSettings() {
     const current = await currentWithRole()
     if (!current) return null
+    const { locale } = await getServerTranslations()
     const { actor, workspace } = current
     const role = workspace.role
 
@@ -183,7 +186,7 @@ export async function fetchWorkspaceSettings() {
             tags: video.tags.map((entry) => entry.tag.name),
             thumbnailSrc: videoThumbnailUrl(video) ?? placeholderThumbnailUrl,
             createdAt: video.createdAt.toISOString(),
-            createdLabel: relativeTimeLabel(video.createdAt),
+            createdLabel: relativeTimeLabel(video.createdAt, undefined, locale),
         })),
         folders: folders.map((folder) => ({
             id: folder.id,
@@ -200,38 +203,40 @@ export async function fetchWorkspaceSettings() {
 
 /** Renames the current workspace (Owner or Admin only) and revalidates the root layout. */
 export async function renameWorkspace(name: string) {
+    const { t } = await getServerTranslations()
     const trimmed = name.trim()
-    if (!trimmed) return failure("Enter a workspace name")
-    if (trimmed.length > NAME_MAX) return failure(`Use ${NAME_MAX} characters or fewer`)
+    if (!trimmed) return failure(t("server.workspace.enterName"))
+    if (trimmed.length > NAME_MAX) return failure(t("server.workspace.nameMax", { max: NAME_MAX }))
 
     const current = await currentWithRole()
     if (!current || !workspaceRoleHas(current.workspace.role, "WORKSPACE_RENAME")) {
-        return failure("You cannot rename this workspace")
+        return failure(t("server.workspace.cannotRename"))
     }
     try {
         await db.workspace.update({ where: { id: current.workspace.id }, data: { name: trimmed } })
     } catch (error) {
-        if (isPrismaError(error, "P2025")) return failure("Workspace not found")
+        if (isPrismaError(error, "P2025")) return failure(t("server.workspace.notFound"))
         throw error
     }
     log.info("Workspace renamed", { event: "workspace.renamed", userId: current.actor.id, workspaceId: current.workspace.id })
     revalidateWorkspacePages()
-    return { ok: true as const, message: "Workspace renamed" }
+    return { ok: true as const, message: t("server.workspace.renamed") }
 }
 
 /** Changes another member's workspace role within the actor's ceiling (below the actor's role, up to the actor's own role) and revalidates workspace settings. */
 export async function changeWorkspaceMemberRole(userId: string, nextRole: string) {
-    if (!isWorkspaceRole(nextRole)) return failure("Choose a valid role")
+    const { t } = await getServerTranslations()
+    if (!isWorkspaceRole(nextRole)) return failure(t("server.common.chooseValidRole"))
     const current = await currentWithRole()
-    if (!current) return failure("Sign in first")
-    if (userId === current.actor.id) return failure("You cannot change your own role")
+    if (!current) return failure(t("server.common.signInFirst"))
+    if (userId === current.actor.id) return failure(t("server.common.cannotChangeOwnRole"))
 
     const workspaceId = current.workspace.id
     const target = await workspaceRoleFor(userId, workspaceId)
     const actorRole = await workspaceRoleFor(current.actor.id, workspaceId)
-    if (!target || !actorRole) return failure("That member was not found")
+    if (!target || !actorRole) return failure(t("server.workspace.memberNotFound"))
     if (!canChangeWorkspaceRole(actorRole, target, nextRole)) {
-        return failure("You can only change members below your role, up to your own role")
+        return failure(t("server.workspace.roleCeiling"))
     }
 
     try {
@@ -240,59 +245,62 @@ export async function changeWorkspaceMemberRole(userId: string, nextRole: string
             data: { role: nextRole },
         })
     } catch (error) {
-        if (isPrismaError(error, "P2025")) return failure("That member was not found")
+        if (isPrismaError(error, "P2025")) return failure(t("server.workspace.memberNotFound"))
         throw error
     }
     log.info("Workspace member role updated", { event: "workspace.member_role_changed", actorId: current.actor.id, workspaceId: current.workspace.id, targetUserId: userId, role: nextRole })
     revalidatePath(ROUTES.workspace)
-    return { ok: true as const, message: "Role updated" }
+    return { ok: true as const, message: t("server.workspace.roleUpdated") }
 }
 
 /** Removes a lower-ranked member from the current workspace along with their folder memberships in it, then revalidates workspace settings. */
 export async function removeWorkspaceMember(userId: string) {
+    const { t } = await getServerTranslations()
     const current = await currentWithRole()
-    if (!current) return failure("Sign in first")
-    if (userId === current.actor.id) return failure("Use Leave workspace to remove yourself")
+    if (!current) return failure(t("server.common.signInFirst"))
+    if (userId === current.actor.id) return failure(t("server.workspace.useLeave"))
 
     const workspaceId = current.workspace.id
     const target = await workspaceRoleFor(userId, workspaceId)
     const actorRole = await workspaceRoleFor(current.actor.id, workspaceId)
-    if (!target || !actorRole) return failure("That member was not found")
+    if (!target || !actorRole) return failure(t("server.workspace.memberNotFound"))
     if (!canRemoveWorkspaceMember(actorRole, target)) {
-        return failure("You can only remove members below your role")
+        return failure(t("server.workspace.removeBelowRole"))
     }
 
     await leaveWorkspaceRows(workspaceId, userId)
     log.info("Workspace member removed", { event: "workspace.member_removed", actorId: current.actor.id, workspaceId, targetUserId: userId })
     revalidatePath(ROUTES.workspace)
-    return { ok: true as const, message: "Member removed" }
+    return { ok: true as const, message: t("server.workspace.memberRemoved") }
 }
 
 /** Removes the signed-in non-owner from the current workspace and its folders, clears the workspace cookie, and revalidates the root layout. */
 export async function leaveWorkspace() {
+    const { t } = await getServerTranslations()
     const current = await currentWithRole()
-    if (!current) return failure("Sign in first")
+    if (!current) return failure(t("server.common.signInFirst"))
     if (current.workspace.ownerId === current.actor.id) {
-        return failure("The owner cannot leave. Delete the workspace instead.")
+        return failure(t("server.workspace.ownerCannotLeave"))
     }
 
     await leaveWorkspaceRows(current.workspace.id, current.actor.id)
     await clearCurrentWorkspaceCookie()
     log.info("Workspace left", { event: "workspace.left", userId: current.actor.id, workspaceId: current.workspace.id })
     revalidateWorkspacePages()
-    return { ok: true as const, message: `You left ${current.workspace.name}` }
+    return { ok: true as const, message: t("server.workspace.left", { name: current.workspace.name }) }
 }
 
 /** Permanently deletes the current workspace and all of its folders, videos, and files; restricted to the workspace Owner after exact name confirmation. */
 export async function deleteWorkspace(confirmName: string) {
+    const { t } = await getServerTranslations()
     const current = await currentWithRole()
-    if (!current) return failure("Sign in first")
+    if (!current) return failure(t("server.common.signInFirst"))
     const { actor, workspace } = current
     if (workspace.ownerId !== actor.id || !workspaceRoleHas(workspace.role, "WORKSPACE_DELETE")) {
-        return failure("Only the workspace owner can delete it")
+        return failure(t("server.workspace.onlyOwnerDelete"))
     }
     if (confirmName.trim() !== workspace.name) {
-        return failure("Type the workspace name exactly to confirm")
+        return failure(t("server.workspace.typeNameToConfirm"))
     }
 
     const deleted = await deleteWorkspaceAndContent(workspace.id)
@@ -301,19 +309,20 @@ export async function deleteWorkspace(confirmName: string) {
     await clearCurrentWorkspaceCookie()
     log.info("Workspace deleted", { event: "workspace.deleted", userId: current.actor.id, workspaceId: current.workspace.id })
     revalidateWorkspacePages()
-    return { ok: true as const, message: `${workspace.name} was deleted` }
+    return { ok: true as const, message: t("server.workspace.deleted", { name: workspace.name }) }
 }
 
 /** Creates a 7-day hashed workspace invite (reusable link or single-use email/username invite) for an assignable role, emailing the link when SMTP is available. */
 export async function createWorkspaceInvite(input: { role: string; email?: string }) {
-    if (!isWorkspaceRole(input.role)) return failure("Choose a valid role")
+    const { t } = await getServerTranslations()
+    if (!isWorkspaceRole(input.role)) return failure(t("server.common.chooseValidRole"))
     const role: WorkspaceRole = input.role
 
     const current = await currentWithRole()
-    if (!current) return failure("Sign in first")
+    if (!current) return failure(t("server.common.signInFirst"))
     const { actor, workspace } = current
     if (!assignableWorkspaceRoles(workspace.role).includes(role)) {
-        return failure("You cannot invite people with that role")
+        return failure(t("server.workspace.cannotInviteRole"))
     }
 
     const rawTarget = input.email?.trim() ?? ""
@@ -322,20 +331,20 @@ export async function createWorkspaceInvite(input: { role: string; email?: strin
         if (rawTarget.startsWith("@") || !rawTarget.includes("@")) {
             const handle = rawTarget.replace(/^@/, "").toLowerCase()
             const target = await db.user.findUnique({ where: { username: handle }, select: { email: true } })
-            if (!target?.email) return failure(`No account found with username @${handle}`)
+            if (!target?.email) return failure(t("server.workspace.noUsername", { handle }))
             email = normalizeEmail(target.email)
         } else {
             email = normalizeEmail(rawTarget)
         }
     }
-    if (rawTarget && !email) return failure("Enter a valid email")
+    if (rawTarget && !email) return failure(t("server.common.enterValidEmail"))
 
     if (email) {
         const existing = await db.workspaceMember.findFirst({
             where: { workspaceId: workspace.id, user: { email } },
             select: { userId: true },
         })
-        if (existing) return failure("That person is already a member")
+        if (existing) return failure(t("server.workspace.alreadyMember"))
     }
 
     const rawToken = randomBytes(32).toString("hex")
@@ -386,18 +395,19 @@ export async function createWorkspaceInvite(input: { role: string; email?: strin
 
 /** Revokes an active invite in the current workspace (Owner or Admin only) and revalidates workspace settings. */
 export async function revokeWorkspaceInvite(inviteId: string) {
+    const { t } = await getServerTranslations()
     const current = await currentWithRole()
     if (!current || !workspaceRoleHas(current.workspace.role, "INVITE_MANAGE")) {
-        return failure("You cannot manage invites here")
+        return failure(t("server.workspace.cannotManageInvites"))
     }
     const revoked = await db.workspaceInvite.updateMany({
         where: { id: inviteId, workspaceId: current.workspace.id, revokedAt: null },
         data: { revokedAt: new Date() },
     })
-    if (revoked.count === 0) return failure("That invite was not found")
+    if (revoked.count === 0) return failure(t("server.workspace.inviteNotFound"))
     log.info("Workspace invite revoked", { event: "workspace.invite_revoked", actorId: current.actor.id, workspaceId: current.workspace.id, inviteId })
     revalidatePath(ROUTES.workspace)
-    return { ok: true as const, message: "Invite revoked" }
+    return { ok: true as const, message: t("server.workspace.inviteRevoked") }
 }
 
 /** Validates a raw 64-hex invite token against its stored hash, returning the invite, `"expired"`, or `null` if missing, revoked, or already consumed. */
@@ -439,18 +449,19 @@ export async function previewWorkspaceInvite(rawToken: string) {
 
 /** Accepts a valid workspace invite for the signed-in user (enforcing email match and single-use for email invites), switches the active workspace cookie, and revalidates the root layout. */
 export async function acceptWorkspaceInvite(rawToken: string) {
+    const { t } = await getServerTranslations()
     const actor = await getActor()
-    if (!actor.id) return failure("Sign in to accept this invite")
+    if (!actor.id) return failure(t("server.workspace.signInAccept"))
     const actorId = actor.id
 
     const invite = await findUsableInvite(rawToken)
-    if (!invite) return failure("This invite is invalid or has already been used")
-    if (invite === "expired") return failure("This invite has expired. Ask for a new one.")
+    if (!invite) return failure(t("server.workspace.inviteInvalid"))
+    if (invite === "expired") return failure(t("server.workspace.inviteExpired"))
 
     if (invite.email) {
         const user = await db.user.findUnique({ where: { id: actorId }, select: { email: true } })
         if (normalizeEmail(user?.email ?? "") !== invite.email) {
-            return failure("This invite was sent to a different email address")
+            return failure(t("server.workspace.inviteWrongEmail"))
         }
     }
 
@@ -475,7 +486,7 @@ export async function acceptWorkspaceInvite(rawToken: string) {
         })
     } catch (error) {
         log.error("Could not accept invite", { err: error })
-        return failure("This invite is invalid or has already been used")
+        return failure(t("server.workspace.inviteInvalid"))
     }
 
     await setCurrentWorkspaceCookie(invite.workspace.id)

@@ -4,6 +4,7 @@ import { Prisma } from "@/generated/prisma/client"
 import { hash } from "bcrypt"
 import { redirect } from "next/navigation"
 import { db } from "@/lib/db-client"
+import { getServerTranslations } from "@/lib/i18n/server"
 import { createLogger } from "@/lib/logger"
 
 const log = createLogger("action:auth")
@@ -19,8 +20,6 @@ import { ROUTES } from "@/lib/routes"
 import { registerSchema } from "@/lib/schemas/account"
 import { zodError } from "@/lib/schemas/result"
 
-const SEND_FAILURE = "Could not send the verification email. Check the SMTP settings and try again."
-
 function logMailFailure(error: unknown) {
     log.error("Verification email failed", { err: error })
 }
@@ -30,6 +29,7 @@ function logMailFailure(error: unknown) {
  * When email verification is required, sends a verification email (rolling back the new user row if delivery fails) or re-sends for an unverified account.
  */
 export async function registerUser(email: string, name: string, password: string) {
+    const { t } = await getServerTranslations()
     const parsed = registerSchema.safeParse({ email, name, password })
     if (!parsed.success) return { error: zodError(parsed.error) }
     const normalizedEmail = parsed.data.email
@@ -42,7 +42,7 @@ export async function registerUser(email: string, name: string, password: string
     })
 
     if (existingUser && (!settings.requireEmailVerification || existingUser.emailVerified)) {
-        return { error: "Email already exists" }
+        return { error: t("server.common.emailAlreadyExists") }
     }
 
     if (!settings.requireEmailVerification) {
@@ -59,11 +59,11 @@ export async function registerUser(email: string, name: string, password: string
             createdId = user.id
         } catch (error) {
             if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-                return { error: "Email already exists" }
+                return { error: t("server.common.emailAlreadyExists") }
             }
 
             log.error("Account creation failed", { err: error })
-            return { error: "Could not create the account" }
+            return { error: t("server.auth.createFailed") }
         }
 
         await createPersonalWorkspace(createdId).catch((error) => {
@@ -80,7 +80,7 @@ export async function registerUser(email: string, name: string, password: string
             await issueVerificationEmail(normalizedEmail)
         } catch (error) {
             logMailFailure(error)
-            return { error: SEND_FAILURE }
+            return { error: t("server.auth.verificationSendFailed") }
         }
 
         return { status: "pending" as const, email: normalizedEmail }
@@ -105,11 +105,11 @@ export async function registerUser(email: string, name: string, password: string
         userId = user.id
     } catch (error) {
         if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-            return { error: "Email already exists" }
+            return { error: t("server.common.emailAlreadyExists") }
         }
 
         log.error("Account creation failed", { err: error })
-        return { error: "Could not create the account" }
+        return { error: t("server.auth.createFailed") }
     }
 
     try {
@@ -117,7 +117,7 @@ export async function registerUser(email: string, name: string, password: string
     } catch (error) {
         await db.user.delete({ where: { id: userId } }).catch(() => undefined)
         logMailFailure(error)
-        return { error: SEND_FAILURE }
+        return { error: t("server.auth.verificationSendFailed") }
     }
 
     await createPersonalWorkspace(userId).catch((error) => {
@@ -128,9 +128,10 @@ export async function registerUser(email: string, name: string, password: string
 
 /** Re-sends a verification email for the given address when SMTP is configured, reporting whether the request was rate-limited. */
 export async function resendVerificationEmail(email: string) {
+    const { t } = await getServerTranslations()
     const normalizedEmail = normalizeEmail(email || "")
     if (!normalizedEmail) {
-        return { error: "Enter a valid email" }
+        return { error: t("server.common.enterValidEmail") }
     }
 
     const configError = await smtpConfigurationError()
@@ -143,7 +144,7 @@ export async function resendVerificationEmail(email: string) {
         return { throttled: result.reason === "throttled" }
     } catch (error) {
         logMailFailure(error)
-        return { error: SEND_FAILURE }
+        return { error: t("server.auth.verificationSendFailed") }
     }
 }
 

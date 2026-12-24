@@ -1,4 +1,16 @@
+import { authEn } from "./areas/auth"
+import { mediaEn } from "./areas/media"
+import { workspaceEn } from "./areas/workspace"
+import { adminEn } from "./areas/admin"
+import { serverEn } from "./areas/server"
+
 export const en = {
+    ...authEn,
+    ...mediaEn,
+    ...workspaceEn,
+    ...adminEn,
+    ...serverEn,
+
     "nav.home": "Home",
     "nav.explore": "Explore",
     "nav.docs": "Docs",

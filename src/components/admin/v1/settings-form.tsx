@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { SettingsSection } from "@/components/settings-section"
+import { useI18n } from "@/components/i18n-provider"
 import { HOME_HOVER_OPTIONS, isHomeHoverPreview, type HomeHoverPreview } from "@/lib/hover-preview"
 import {
     clampMaxUploadSizeMb,
@@ -44,6 +45,7 @@ export function SiteSettingsForm({
     maxUploadSizeMb: number
     smtpEnabled: boolean
 }) {
+    const { t } = useI18n()
     const [requireVerification, setRequireVerification] = useState(requireEmailVerification)
     const [requirePublicKey, setRequirePublicKey] = useState(requireApiKeyForPublic)
     const [requireEmailCode, setRequireEmailCode] = useState(requireEmailChangeCode)
@@ -74,9 +76,9 @@ export function SiteSettingsForm({
                 return
             }
 
-            toast.success("Settings saved")
+            toast.success(t("admin.settings.saved"))
         } catch {
-            toast.error("Could not save the settings")
+            toast.error(t("admin.settings.saveFailed"))
         } finally {
             setIsSaving(false)
         }
@@ -85,17 +87,17 @@ export function SiteSettingsForm({
     return (
         <div>
             <SettingsSection
-                title="Accounts"
+                title={t("admin.settings.accounts")}
                 description={smtpEnabled
-                    ? "What new and existing accounts must confirm by email."
-                    : "What new and existing accounts must confirm by email. SMTP is off, so these can't send anything until it's on."}
+                    ? t("admin.settings.accountsDescription")
+                    : t("admin.settings.accountsDescriptionOff")}
             >
             <div className="space-y-6">
             <div className="flex items-start justify-between gap-6">
                 <div className="space-y-1">
-                    <Label htmlFor="require-verification">Require email verification</Label>
+                    <Label htmlFor="require-verification">{t("admin.settings.requireVerification")}</Label>
                     <p className="text-sm text-muted-foreground">
-                        New accounts must open the verification email before they can sign in.
+                        {t("admin.settings.requireVerificationHint")}
                     </p>
                 </div>
                 <Switch
@@ -108,9 +110,9 @@ export function SiteSettingsForm({
 
             <div className="flex items-start justify-between gap-6">
                 <div className="space-y-1">
-                    <Label htmlFor="require-email-change-code">Email a code to change email</Label>
+                    <Label htmlFor="require-email-change-code">{t("admin.settings.emailChangeCode")}</Label>
                     <p className="text-sm text-muted-foreground">
-                        When mail is configured, a code is sent to the current email and then to the new email. Turn this off to change the email with the current password.
+                        {t("admin.settings.emailChangeCodeHint")}
                     </p>
                 </div>
                 <Switch
@@ -123,9 +125,9 @@ export function SiteSettingsForm({
 
             <div className="flex items-start justify-between gap-6">
                 <div className="space-y-1">
-                    <Label htmlFor="require-password-change-code">Email a code to change password</Label>
+                    <Label htmlFor="require-password-change-code">{t("admin.settings.passwordChangeCode")}</Label>
                     <p className="text-sm text-muted-foreground">
-                        When mail is configured, a code is sent before the password can be changed. Turn this off to change it with the current password.
+                        {t("admin.settings.passwordChangeCodeHint")}
                     </p>
                 </div>
                 <Switch
@@ -138,13 +140,13 @@ export function SiteSettingsForm({
             </div>
             </SettingsSection>
 
-            <SettingsSection title="Playback" description="Who can play public links, and what Explore shows under the pointer.">
+            <SettingsSection title={t("admin.settings.playback")} description={t("admin.settings.playbackDescription")}>
             <div className="space-y-6">
             <div className="flex items-start justify-between gap-6">
                 <div className="space-y-1">
-                    <Label htmlFor="require-api-key">Require an API key for public videos</Label>
+                    <Label htmlFor="require-api-key">{t("admin.settings.requireApiKey")}</Label>
                     <p className="text-sm text-muted-foreground">
-                        A public master.m3u8 link plays only with a valid API key. Signing in plays the video on its page.
+                        {t("admin.settings.requireApiKeyHint")}
                     </p>
                 </div>
                 <Switch
@@ -155,7 +157,7 @@ export function SiteSettingsForm({
             </div>
 
             <div className="space-y-2">
-                <Label htmlFor="home-hover">Explore hover</Label>
+                <Label htmlFor="home-hover">{t("admin.settings.exploreHover")}</Label>
                 <Select
                     value={hoverPreview}
                     onValueChange={(value) => {
@@ -168,18 +170,18 @@ export function SiteSettingsForm({
                     <SelectContent>
                         {HOME_HOVER_OPTIONS.map((option) => (
                             <SelectItem key={option.value} value={option.value}>
-                                {option.label}
+                                {t(`admin.settings.hover.${option.value}.label`)}
                             </SelectItem>
                         ))}
                     </SelectContent>
                 </Select>
                 <p className="text-sm text-muted-foreground">
-                    {selected?.description} A GIF or muted preview is made for new uploads. Videos without one yet zoom instead.
+                    {selected ? t(`admin.settings.hover.${selected.value}.description`) : null}{" "}{t("admin.settings.hoverNote")}
                 </p>
             </div>
 
             <div className="space-y-2">
-                <Label htmlFor="max-upload-size-mb">Max upload size (MB)</Label>
+                <Label htmlFor="max-upload-size-mb">{t("admin.settings.maxUpload")}</Label>
                 <Input
                     id="max-upload-size-mb"
                     type="number"
@@ -190,23 +192,23 @@ export function SiteSettingsForm({
                     className="max-w-xs"
                 />
                 <p className="text-sm text-muted-foreground">
-                    Largest video file accepted on upload, from {MAX_UPLOAD_SIZE_MB_MIN} MB to {MAX_UPLOAD_SIZE_MB_MAX} MB.
+                    {t("admin.settings.maxUploadHint", { min: MAX_UPLOAD_SIZE_MB_MIN, max: MAX_UPLOAD_SIZE_MB_MAX })}
                 </p>
             </div>
             </div>
             </SettingsSection>
 
             <SettingsSection
-                title="Workers"
-                description={`How many videos each worker processes at once, from 1 to ${WORKER_CONCURRENCY_MAX}. Changes apply live, without restarting containers.`}
+                title={t("admin.settings.workers")}
+                description={t("admin.settings.workersDescription", { max: WORKER_CONCURRENCY_MAX })}
             >
             <div className="space-y-4">
                 <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
                     <div className="space-y-2">
                         <div className="flex items-center justify-between gap-2">
-                            <Label htmlFor="encode-workers">Encoder workers</Label>
+                            <Label htmlFor="encode-workers">{t("admin.settings.encoderWorkers")}</Label>
                             <span className="text-xs text-muted-foreground tabular-nums">
-                                {encodeWorkers} {encodeWorkers === 1 ? "worker" : "workers"}
+                                {t(encodeWorkers === 1 ? "admin.settings.workerCount.one" : "admin.settings.workerCount.other", { count: encodeWorkers })}
                             </span>
                         </div>
                         <div className="flex items-center gap-3">
@@ -220,7 +222,7 @@ export function SiteSettingsForm({
                                 className="w-full accent-primary cursor-pointer"
                             />
                             <Input
-                                aria-label="Custom encoder workers"
+                                aria-label={t("admin.settings.customEncoderWorkers")}
                                 type="number"
                                 min={WORKER_CONCURRENCY_MIN}
                                 max={WORKER_CONCURRENCY_MAX}
@@ -236,9 +238,9 @@ export function SiteSettingsForm({
 
                     <div className="space-y-2">
                         <div className="flex items-center justify-between gap-2">
-                            <Label htmlFor="thumbnail-workers">Thumbnail / GIF workers</Label>
+                            <Label htmlFor="thumbnail-workers">{t("admin.settings.thumbnailWorkers")}</Label>
                             <span className="text-xs text-muted-foreground tabular-nums">
-                                {thumbnailWorkers} {thumbnailWorkers === 1 ? "worker" : "workers"}
+                                {t(thumbnailWorkers === 1 ? "admin.settings.workerCount.one" : "admin.settings.workerCount.other", { count: thumbnailWorkers })}
                             </span>
                         </div>
                         <div className="flex items-center gap-3">
@@ -252,7 +254,7 @@ export function SiteSettingsForm({
                                 className="w-full accent-primary cursor-pointer"
                             />
                             <Input
-                                aria-label="Custom thumbnail workers"
+                                aria-label={t("admin.settings.customThumbnailWorkers")}
                                 type="number"
                                 min={WORKER_CONCURRENCY_MIN}
                                 max={WORKER_CONCURRENCY_MAX}
@@ -272,9 +274,9 @@ export function SiteSettingsForm({
             <div className="grid gap-x-10 border-t py-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 lg:col-start-2">
                     <Button type="button" onClick={onSave} disabled={isSaving}>
-                        {isSaving ? "Saving…" : "Save settings"}
+                        {isSaving ? t("common.saving") : t("admin.settings.save")}
                     </Button>
-                    <p className="text-sm text-muted-foreground">Saves accounts, playback, and workers.</p>
+                    <p className="text-sm text-muted-foreground">{t("admin.settings.saveHint")}</p>
                 </div>
             </div>
         </div>

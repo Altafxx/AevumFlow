@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomInt, timingSafeEqual } from "crypto"
 import { hash, compare } from "bcrypt"
 import { Prisma } from "@/generated/prisma/client"
 import { db } from "@/lib/db-client"
+import { getServerTranslations } from "@/lib/i18n/server"
 import { createLogger } from "@/lib/logger"
 
 const log = createLogger("account-change")
@@ -68,11 +69,12 @@ async function changeCodes() {
 }
 
 async function ensureCodes(userId: string, kind: "email" | "password"): Promise<Result | null> {
-    if (!await mailReady()) return fail(userId, "Email delivery is not configured")
+    const { t } = await getServerTranslations()
+    if (!await mailReady()) return fail(userId, t("server.accountChange.mailNotConfigured"))
     const required = kind === "email"
         ? (await getSiteSettings()).requireEmailChangeCode
         : (await getSiteSettings()).requirePasswordChangeCode
-    if (!required) return fail(userId, kind === "email" ? "Email codes are turned off" : "Password codes are turned off")
+    if (!required) return fail(userId, kind === "email" ? t("server.accountChange.emailCodesOff") : t("server.accountChange.passwordCodesOff"))
     return null
 }
 
@@ -158,8 +160,9 @@ export async function accountSettingsFor(userId: string): Promise<AccountSetting
 
 /** Toggles the signed-in user's `isPrivate` profile flag and returns the refreshed account settings view. */
 export async function updateAccountPrivacy(isPrivate: boolean): Promise<Result> {
+    const { t } = await getServerTranslations()
     const user = await signedInUser()
-    if (!user) return { error: "Sign in to update your privacy settings" }
+    if (!user) return { error: t("server.accountChange.signInPrivacy") }
 
     await db.user.update({
         where: { id: user.id },
@@ -167,7 +170,7 @@ export async function updateAccountPrivacy(isPrivate: boolean): Promise<Result> 
     })
 
     const settings = await accountSettingsFor(user.id)
-    return settings ? { ok: true, settings } : { error: "Account not found" }
+    return settings ? { ok: true, settings } : { error: t("server.common.accountNotFound") }
 }
 
 /** Returns the `AccountSettingsView` for the currently signed-in user, or null when unauthenticated. */
@@ -193,8 +196,9 @@ export async function updateAccountProfileDetails(input: {
     lastName: string
     dateOfBirth?: string
 }): Promise<Result> {
+    const { t } = await getServerTranslations()
     const user = await signedInUser()
-    if (!user) return { error: "Sign in to update your profile" }
+    if (!user) return { error: t("server.accountChange.signInProfile") }
 
     const parsed = userProfileDetailsSchema.safeParse(input)
     if (!parsed.success) return fail(user.id, zodError(parsed.error))
@@ -214,7 +218,7 @@ export async function updateAccountProfileDetails(input: {
     })
 
     const settings = await accountSettingsFor(user.id)
-    return settings ? { ok: true, settings } : { error: "Account not found" }
+    return settings ? { ok: true, settings } : { error: t("server.common.accountNotFound") }
 }
 
 /**
@@ -222,8 +226,9 @@ export async function updateAccountProfileDetails(input: {
  * and a 7-day hold (`previousUsername`) on recently released usernames.
  */
 export async function updateAccountUsername(rawUsername: string): Promise<Result> {
+    const { t } = await getServerTranslations()
     const user = await signedInUser()
-    if (!user) return { error: "Sign in to update your username" }
+    if (!user) return { error: t("server.accountChange.signInUsername") }
 
     const parsed = usernameSchema.safeParse(rawUsername)
     if (!parsed.success) return fail(user.id, zodError(parsed.error))
@@ -231,17 +236,17 @@ export async function updateAccountUsername(rawUsername: string): Promise<Result
     const next = parsed.data
     if (next === user.username) {
         const settings = await accountSettingsFor(user.id)
-        return settings ? { ok: true, settings } : { error: "Account not found" }
+        return settings ? { ok: true, settings } : { error: t("server.common.accountNotFound") }
     }
 
     const now = new Date()
     if (user.usernameChangedAt && now.getTime() - user.usernameChangedAt.getTime() < USERNAME_CHANGE_COOLDOWN_MS) {
-        return fail(user.id, "Username can only be changed once per day")
+        return fail(user.id, t("server.accountChange.usernameCooldown"))
     }
 
     const existing = await db.user.findUnique({ where: { username: next }, select: { id: true } })
     if (existing && existing.id !== user.id) {
-        return fail(user.id, "That username is already taken")
+        return fail(user.id, t("server.accountChange.usernameTaken"))
     }
 
     const held = await db.previousUsername.findUnique({
@@ -249,7 +254,7 @@ export async function updateAccountUsername(rawUsername: string): Promise<Result
         select: { userId: true, releasedAt: true },
     })
     if (held && held.userId !== user.id && held.releasedAt > now) {
-        return fail(user.id, "That username was recently used by another account and can be claimed after 7 days")
+        return fail(user.id, t("server.accountChange.usernameHeld"))
     }
 
     try {
@@ -277,13 +282,13 @@ export async function updateAccountUsername(rawUsername: string): Promise<Result
         ])
     } catch (error) {
         if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-            return fail(user.id, "That username is already taken")
+            return fail(user.id, t("server.accountChange.usernameTaken"))
         }
         throw error
     }
 
     const settings = await accountSettingsFor(user.id)
-    return settings ? { ok: true, settings } : { error: "Account not found" }
+    return settings ? { ok: true, settings } : { error: t("server.common.accountNotFound") }
 }
 
 async function fail(userId: string, error: string): Promise<Result> {
@@ -319,9 +324,10 @@ async function issueCode(input: {
     subject: string
     copy: CodeCopy
 }): Promise<{ error: string } | { ok: true }> {
+    const { t } = await getServerTranslations()
     const recent = await recentChallenge(input.userId, input.purpose)
     if (recent) {
-        return { error: "A code was just sent. Wait a minute before requesting another." as const }
+        return { error: t("server.accountChange.codeJustSent") }
     }
 
     const code = randomInt(0, 1_000_000).toString().padStart(6, "0")
@@ -351,7 +357,7 @@ async function issueCode(input: {
     } catch (error) {
         await db.accountChangeChallenge.delete({ where: { id: created.id } }).catch(() => undefined)
         log.error("Account code email failed", { err: error })
-        return { error: "Could not send the code. Check the email settings and try again." as const }
+        return { error: t("server.accountChange.codeEmailFailed") }
     }
 
     return { ok: true as const }
@@ -362,8 +368,9 @@ async function issueCode(input: {
  * and incrementing or invalidating after 5 failed attempts.
  */
 async function verifyCode(userId: string, purpose: string, code: string): Promise<{ error: string } | { ok: true; target: string | null }> {
+    const { t } = await getServerTranslations()
     const normalized = code.trim()
-    if (!/^\d{6}$/.test(normalized)) return { error: "Enter the 6-digit code" as const }
+    if (!/^\d{6}$/.test(normalized)) return { error: t("server.accountChange.enterCode") }
 
     const row = await db.accountChangeChallenge.findFirst({
         where: { userId, purpose },
@@ -371,20 +378,20 @@ async function verifyCode(userId: string, purpose: string, code: string): Promis
     })
     if (!row || row.expires.getTime() < Date.now()) {
         if (row) await db.accountChangeChallenge.delete({ where: { id: row.id } }).catch(() => undefined)
-        return { error: "That code has expired. Send a new one." as const }
+        return { error: t("server.accountChange.codeExpired") }
     }
 
     if (!codesMatch(row.salt, row.codeHash, normalized)) {
         const attempts = row.attempts + 1
         if (attempts >= MAX_ATTEMPTS) {
             await db.accountChangeChallenge.delete({ where: { id: row.id } })
-            return { error: "Too many attempts. Send a new code." as const }
+            return { error: t("server.accountChange.tooManyAttempts") }
         }
         await db.accountChangeChallenge.update({
             where: { id: row.id },
             data: { attempts },
         })
-        return { error: "That code is not valid" as const }
+        return { error: t("server.accountChange.codeInvalid") }
     }
 
     return { ok: true as const, target: row.target }
@@ -411,8 +418,9 @@ async function currentPasswordMatches(hashedPassword: string | null, currentPass
 
 /** Validates and updates the signed-in user's display name. */
 export async function updateAccountName(name: string): Promise<Result> {
+    const { t } = await getServerTranslations()
     const user = await signedInUser()
-    if (!user) return { error: "Sign in to change your account" }
+    if (!user) return { error: t("server.accountChange.signInChange") }
 
     const parsedName = accountNameSchema.safeParse(name)
     if (!parsedName.success) return fail(user.id, zodError(parsedName.error))
@@ -420,16 +428,17 @@ export async function updateAccountName(name: string): Promise<Result> {
 
     await db.user.update({ where: { id: user.id }, data: { name: nextName } })
     const settings = await accountSettingsFor(user.id)
-    return settings ? { ok: true, settings } : { error: "Could not update the name" }
+    return settings ? { ok: true, settings } : { error: t("server.accountChange.nameUpdateFailed") }
 }
 
 /** Emails a verification code to the user's current address to start an email change, clearing any prior new-email steps. */
 export async function sendCurrentEmailCode(): Promise<Result> {
+    const { t } = await getServerTranslations()
     const user = await signedInUser()
-    if (!user) return { error: "Sign in to change your account" }
+    if (!user) return { error: t("server.accountChange.signInChange") }
     const blocked = await ensureCodes(user.id, "email")
     if (blocked) return blocked
-    if (!user.email) return fail(user.id, "Add an email address first")
+    if (!user.email) return fail(user.id, t("server.accountChange.addEmailFirst"))
 
     const sent = await issueCode({
         userId: user.id,
@@ -449,13 +458,14 @@ export async function sendCurrentEmailCode(): Promise<Result> {
         where: { userId: user.id, purpose: { in: [EMAIL_UNLOCKED, EMAIL_NEW] } },
     })
     const settings = await accountSettingsFor(user.id)
-    return settings ? { ok: true, settings } : { error: "Could not send the code" }
+    return settings ? { ok: true, settings } : { error: t("server.accountChange.sendCodeFailed") }
 }
 
 /** Verifies the current-email challenge code and creates a 15-minute unlock challenge allowing a new email to be entered. */
 export async function verifyCurrentEmailCode(code: string): Promise<Result> {
+    const { t } = await getServerTranslations()
     const user = await signedInUser()
-    if (!user) return { error: "Sign in to change your account" }
+    if (!user) return { error: t("server.accountChange.signInChange") }
     const blocked = await ensureCodes(user.id, "email")
     if (blocked) return blocked
 
@@ -467,7 +477,7 @@ export async function verifyCurrentEmailCode(code: string): Promise<Result> {
     })
     await markUnlocked(user.id, EMAIL_UNLOCKED)
     const settings = await accountSettingsFor(user.id)
-    return settings ? { ok: true, settings } : { error: "Could not confirm the code" }
+    return settings ? { ok: true, settings } : { error: t("server.accountChange.confirmCodeFailed") }
 }
 
 async function emailAvailable(userId: string, email: string) {
@@ -484,21 +494,22 @@ async function emailAvailable(userId: string, email: string) {
  * Requires the current-email unlock challenge when the account already has an email.
  */
 export async function sendNewEmailCode(email: string): Promise<Result> {
+    const { t } = await getServerTranslations()
     const user = await signedInUser()
-    if (!user) return { error: "Sign in to change your account" }
+    if (!user) return { error: t("server.accountChange.signInChange") }
     const blocked = await ensureCodes(user.id, "email")
     if (blocked) return blocked
 
     const nextEmail = normalizeEmail(email || "")
-    if (!nextEmail) return fail(user.id, "Enter a valid email")
-    if (nextEmail === user.email) return fail(user.id, "That is already your email")
-    if (!await emailAvailable(user.id, nextEmail)) return fail(user.id, "That email is already in use")
+    if (!nextEmail) return fail(user.id, t("server.common.enterValidEmail"))
+    if (nextEmail === user.email) return fail(user.id, t("server.accountChange.alreadyYourEmail"))
+    if (!await emailAvailable(user.id, nextEmail)) return fail(user.id, t("server.accountChange.emailInUse"))
 
     if (user.email) {
         const unlocked = await db.accountChangeChallenge.findFirst({
             where: { userId: user.id, purpose: EMAIL_UNLOCKED, expires: { gt: new Date() } },
         })
-        if (!unlocked) return fail(user.id, "Confirm the code sent to your current email first")
+        if (!unlocked) return fail(user.id, t("server.accountChange.confirmCurrentFirst"))
     }
 
     const sent = await issueCode({
@@ -517,21 +528,22 @@ export async function sendNewEmailCode(email: string): Promise<Result> {
     if ("error" in sent) return fail(user.id, sent.error)
 
     const settings = await accountSettingsFor(user.id)
-    return settings ? { ok: true, settings } : { error: "Could not send the code" }
+    return settings ? { ok: true, settings } : { error: t("server.accountChange.sendCodeFailed") }
 }
 
 /** Verifies the new-email challenge code, updates `email` and `emailVerified`, and clears all email-change challenges. */
 export async function verifyNewEmailCode(code: string): Promise<Result> {
+    const { t } = await getServerTranslations()
     const user = await signedInUser()
-    if (!user) return { error: "Sign in to change your account" }
+    if (!user) return { error: t("server.accountChange.signInChange") }
     const blocked = await ensureCodes(user.id, "email")
     if (blocked) return blocked
 
     const verified = await verifyCode(user.id, EMAIL_NEW, code)
     if ("error" in verified) return fail(user.id, verified.error)
     const nextEmail = verified.target ? normalizeEmail(verified.target) : null
-    if (!nextEmail) return fail(user.id, "Send a code to the new email first")
-    if (!await emailAvailable(user.id, nextEmail)) return fail(user.id, "That email is already in use")
+    if (!nextEmail) return fail(user.id, t("server.accountChange.sendNewFirst"))
+    if (!await emailAvailable(user.id, nextEmail)) return fail(user.id, t("server.accountChange.emailInUse"))
 
     try {
         await db.user.update({
@@ -540,17 +552,17 @@ export async function verifyNewEmailCode(code: string): Promise<Result> {
         })
     } catch (error) {
         if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-            return fail(user.id, "That email is already in use")
+            return fail(user.id, t("server.accountChange.emailInUse"))
         }
         log.error("Could not change email", { err: error })
-        return fail(user.id, "Could not change the email")
+        return fail(user.id, t("server.accountChange.changeEmailFailed"))
     }
 
     await db.accountChangeChallenge.deleteMany({
         where: { userId: user.id, purpose: { in: [EMAIL_CURRENT, EMAIL_NEW, EMAIL_UNLOCKED] } },
     })
     const settings = await accountSettingsFor(user.id)
-    return settings ? { ok: true, settings } : { error: "Could not change the email" }
+    return settings ? { ok: true, settings } : { error: t("server.accountChange.changeEmailFailed") }
 }
 
 /**
@@ -558,17 +570,18 @@ export async function verifyNewEmailCode(code: string): Promise<Result> {
  * Blocked when email-change codes are enabled and SMTP is configured.
  */
 export async function updateEmailWithPassword(email: string, currentPassword: string): Promise<Result> {
+    const { t } = await getServerTranslations()
     const user = await signedInUser()
-    if (!user) return { error: "Sign in to change your account" }
-    if ((await changeCodes()).email) return fail(user.id, "Confirm the email codes before changing the email")
+    if (!user) return { error: t("server.accountChange.signInChange") }
+    if ((await changeCodes()).email) return fail(user.id, t("server.accountChange.confirmEmailCodesFirst"))
 
     const nextEmail = normalizeEmail(email || "")
-    if (!nextEmail) return fail(user.id, "Enter a valid email")
-    if (nextEmail === user.email) return fail(user.id, "That is already your email")
+    if (!nextEmail) return fail(user.id, t("server.common.enterValidEmail"))
+    if (nextEmail === user.email) return fail(user.id, t("server.accountChange.alreadyYourEmail"))
     if (!await currentPasswordMatches(user.hashedPassword, currentPassword)) {
-        return fail(user.id, "Current password is incorrect")
+        return fail(user.id, t("server.common.currentPasswordIncorrect"))
     }
-    if (!await emailAvailable(user.id, nextEmail)) return fail(user.id, "That email is already in use")
+    if (!await emailAvailable(user.id, nextEmail)) return fail(user.id, t("server.accountChange.emailInUse"))
 
     try {
         await db.user.update({
@@ -577,23 +590,24 @@ export async function updateEmailWithPassword(email: string, currentPassword: st
         })
     } catch (error) {
         if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-            return fail(user.id, "That email is already in use")
+            return fail(user.id, t("server.accountChange.emailInUse"))
         }
         log.error("Could not change email", { err: error })
-        return fail(user.id, "Could not change the email")
+        return fail(user.id, t("server.accountChange.changeEmailFailed"))
     }
 
     const settings = await accountSettingsFor(user.id)
-    return settings ? { ok: true, settings } : { error: "Could not change the email" }
+    return settings ? { ok: true, settings } : { error: t("server.accountChange.changeEmailFailed") }
 }
 
 /** Emails a verification code to the signed-in user's address to authorize a password change, clearing any prior unlock. */
 export async function sendPasswordCode(): Promise<Result> {
+    const { t } = await getServerTranslations()
     const user = await signedInUser()
-    if (!user) return { error: "Sign in to change your account" }
+    if (!user) return { error: t("server.accountChange.signInChange") }
     const blocked = await ensureCodes(user.id, "password")
     if (blocked) return blocked
-    if (!user.email) return fail(user.id, "Add an email address before resetting the password")
+    if (!user.email) return fail(user.id, t("server.accountChange.addEmailBeforeReset"))
 
     const sent = await issueCode({
         userId: user.id,
@@ -613,13 +627,14 @@ export async function sendPasswordCode(): Promise<Result> {
         where: { userId: user.id, purpose: PASSWORD_UNLOCKED },
     })
     const settings = await accountSettingsFor(user.id)
-    return settings ? { ok: true, settings } : { error: "Could not send the code" }
+    return settings ? { ok: true, settings } : { error: t("server.accountChange.sendCodeFailed") }
 }
 
 /** Verifies the password-change email code and creates a 15-minute unlock challenge allowing a new password to be saved. */
 export async function verifyPasswordCode(code: string): Promise<Result> {
+    const { t } = await getServerTranslations()
     const user = await signedInUser()
-    if (!user) return { error: "Sign in to change your account" }
+    if (!user) return { error: t("server.accountChange.signInChange") }
     const blocked = await ensureCodes(user.id, "password")
     if (blocked) return blocked
 
@@ -631,11 +646,12 @@ export async function verifyPasswordCode(code: string): Promise<Result> {
     })
     await markUnlocked(user.id, PASSWORD_UNLOCKED)
     const settings = await accountSettingsFor(user.id)
-    return settings ? { ok: true, settings } : { error: "Could not confirm the code" }
+    return settings ? { ok: true, settings } : { error: t("server.accountChange.confirmCodeFailed") }
 }
 
 /** Validates the new password, saves its bcrypt hash, and clears pending password-change challenges. */
 async function savePassword(userId: string, password: string, confirmation: string): Promise<Result> {
+    const { t } = await getServerTranslations()
     const invalid = passwordError(password, confirmation)
     if (invalid) return fail(userId, invalid)
 
@@ -647,20 +663,21 @@ async function savePassword(userId: string, password: string, confirmation: stri
         where: { userId, purpose: { in: [PASSWORD, PASSWORD_UNLOCKED] } },
     })
     const settings = await accountSettingsFor(userId)
-    return settings ? { ok: true, settings } : { error: "Could not update the password" }
+    return settings ? { ok: true, settings } : { error: t("server.accountChange.passwordUpdateFailed") }
 }
 
 /** Updates the signed-in user's password after confirming an active password-unlock email challenge. */
 export async function updatePasswordAfterCode(password: string, confirmation: string): Promise<Result> {
+    const { t } = await getServerTranslations()
     const user = await signedInUser()
-    if (!user) return { error: "Sign in to change your account" }
+    if (!user) return { error: t("server.accountChange.signInChange") }
     const blocked = await ensureCodes(user.id, "password")
     if (blocked) return blocked
 
     const unlocked = await db.accountChangeChallenge.findFirst({
         where: { userId: user.id, purpose: PASSWORD_UNLOCKED, expires: { gt: new Date() } },
     })
-    if (!unlocked) return fail(user.id, "Confirm the code sent to your email first")
+    if (!unlocked) return fail(user.id, t("server.accountChange.confirmEmailCodeSentFirst"))
     return savePassword(user.id, password, confirmation)
 }
 
@@ -669,44 +686,48 @@ export async function updatePasswordAfterCode(password: string, confirmation: st
  * Blocked when password-change email codes are required and the account has an email.
  */
 export async function updatePasswordWithCurrent(currentPassword: string, password: string, confirmation: string): Promise<Result> {
+    const { t } = await getServerTranslations()
     const user = await signedInUser()
-    if (!user) return { error: "Sign in to change your account" }
-    if ((await changeCodes()).password && user.email) return fail(user.id, "Confirm the email code before changing the password")
+    if (!user) return { error: t("server.accountChange.signInChange") }
+    if ((await changeCodes()).password && user.email) return fail(user.id, t("server.accountChange.confirmPasswordCodeFirst"))
     if (!await currentPasswordMatches(user.hashedPassword, currentPassword)) {
-        return fail(user.id, "Current password is incorrect")
+        return fail(user.id, t("server.common.currentPasswordIncorrect"))
     }
     return savePassword(user.id, password, confirmation)
 }
 
 /** Clears the pending new-email verification challenge so the user can enter a different address. */
 export async function restartNewEmail(): Promise<Result> {
+    const { t } = await getServerTranslations()
     const user = await signedInUser()
-    if (!user) return { error: "Sign in to change your account" }
+    if (!user) return { error: t("server.accountChange.signInChange") }
     await db.accountChangeChallenge.deleteMany({
         where: { userId: user.id, purpose: EMAIL_NEW },
     })
     const settings = await accountSettingsFor(user.id)
-    return settings ? { ok: true, settings } : { error: "Could not change the email" }
+    return settings ? { ok: true, settings } : { error: t("server.accountChange.changeEmailFailed") }
 }
 
 /** Cancels an in-progress email change by deleting all email-change challenges for the signed-in user. */
 export async function cancelEmailChange(): Promise<Result> {
+    const { t } = await getServerTranslations()
     const user = await signedInUser()
-    if (!user) return { error: "Sign in to change your account" }
+    if (!user) return { error: t("server.accountChange.signInChange") }
     await db.accountChangeChallenge.deleteMany({
         where: { userId: user.id, purpose: { in: [EMAIL_CURRENT, EMAIL_NEW, EMAIL_UNLOCKED] } },
     })
     const settings = await accountSettingsFor(user.id)
-    return settings ? { ok: true, settings } : { error: "Could not cancel the email change" }
+    return settings ? { ok: true, settings } : { error: t("server.accountChange.cancelEmailFailed") }
 }
 
 /** Cancels an in-progress password change by deleting all password-change challenges for the signed-in user. */
 export async function cancelPasswordReset(): Promise<Result> {
+    const { t } = await getServerTranslations()
     const user = await signedInUser()
-    if (!user) return { error: "Sign in to change your account" }
+    if (!user) return { error: t("server.accountChange.signInChange") }
     await db.accountChangeChallenge.deleteMany({
         where: { userId: user.id, purpose: { in: [PASSWORD, PASSWORD_UNLOCKED] } },
     })
     const settings = await accountSettingsFor(user.id)
-    return settings ? { ok: true, settings } : { error: "Could not cancel the password reset" }
+    return settings ? { ok: true, settings } : { error: t("server.accountChange.cancelPasswordFailed") }
 }

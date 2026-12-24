@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button"
 import { VideoGrid } from "@/components/video-grid"
 import { ROUTES } from "@/lib/routes"
 import { getSiteSettings } from "@/lib/site-settings"
+import { getServerTranslations } from "@/lib/i18n/server"
 import { ArrowLeft, FolderClosed, Upload } from "lucide-react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
@@ -14,7 +15,7 @@ export default async function FolderDetailPage({ params }: { params: Promise<{ i
     const { id } = await params
     if (!id.trim()) notFound()
 
-    const [data, settings] = await Promise.all([fetchFolderPage(id), getSiteSettings()])
+    const [data, settings, { t }] = await Promise.all([fetchFolderPage(id), getSiteSettings(), getServerTranslations()])
     if (!data) notFound()
 
     return (
@@ -27,7 +28,7 @@ export default async function FolderDetailPage({ params }: { params: Promise<{ i
                             className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
                         >
                             <ArrowLeft size={16} />
-                            Back to home
+                            {t("upload.blocked.back")}
                         </Link>
                         <h1 className="flex items-center gap-2.5 text-3xl font-bold">
                             <FolderClosed size={28} className="text-primary" />
@@ -36,13 +37,13 @@ export default async function FolderDetailPage({ params }: { params: Promise<{ i
                     </div>
                     <div className="flex items-center gap-2">
                         <Button variant="outline" asChild>
-                            <Link href={ROUTES.folders}>All folders</Link>
+                            <Link href={ROUTES.folders}>{t("home.allFolders")}</Link>
                         </Button>
                         {data.canUpload && (
                             <Button asChild>
                                 <Link href={ROUTES.upload} className="flex items-center gap-2">
                                     <Upload size={18} />
-                                    Upload
+                                    {t("nav.upload")}
                                 </Link>
                             </Button>
                         )}
@@ -52,7 +53,7 @@ export default async function FolderDetailPage({ params }: { params: Promise<{ i
                 <VideoGrid
                     videos={data.videos}
                     hoverPreview={settings.homeHoverPreview}
-                    empty={<p className="py-12 text-center text-muted-foreground">No videos in this folder yet.</p>}
+                    empty={<p className="py-12 text-center text-muted-foreground">{t("media.folders.detailEmpty")}</p>}
                 />
             </div>
         </main>

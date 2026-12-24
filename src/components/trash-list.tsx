@@ -19,6 +19,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog"
+import { useI18n } from "@/components/i18n-provider"
 import { daysUntilPurge, TRASH_RETENTION_DAYS } from "@/lib/trash-retention"
 
 /** Renders the `/trash` list for the current workspace with 30-day purge countdowns, restore actions, and permanent-delete confirmation dialogs. */
@@ -30,6 +31,7 @@ export function TrashList({
     videos: TrashedVideoItem[]
 }) {
     const router = useRouter()
+    const { t } = useI18n()
     const [pending, startTransition] = useTransition()
     const [confirmTarget, setConfirmTarget] = useState<TrashedVideoItem | null>(null)
 
@@ -40,7 +42,7 @@ export function TrashList({
                 toast.error(result.error)
                 return
             }
-            toast.success("Video restored")
+            toast.success(t("media.trash.restored"))
             router.refresh()
         })
     }
@@ -55,7 +57,7 @@ export function TrashList({
                 return
             }
             setConfirmTarget(null)
-            toast.success("Video permanently deleted")
+            toast.success(t("media.trash.deleted"))
             router.refresh()
         })
     }
@@ -65,19 +67,19 @@ export function TrashList({
     return (
         <div className="flex flex-col gap-8">
             <header>
-                <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Trash</h1>
+                <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{t("menu.trash")}</h1>
                 <p className="mt-2 max-w-[65ch] text-muted-foreground">
-                    Deleted videos in {workspaceName} stay here for {TRASH_RETENTION_DAYS} days before they are permanently removed.
-                    {totalBytes > 0 ? ` Trashed videos still count toward storage (${formatBytes(totalBytes)}).` : ""}
+                    {t("media.trash.subtitle", { workspace: workspaceName, days: TRASH_RETENTION_DAYS })}
+                    {totalBytes > 0 ? ` ${t("media.trash.storage", { size: formatBytes(totalBytes) })}` : ""}
                 </p>
             </header>
 
             {videos.length === 0 ? (
                 <div className="rounded-lg border border-dashed px-6 py-14 text-center">
                     <Trash2 className="mx-auto h-6 w-6 text-muted-foreground" aria-hidden />
-                    <p className="mt-3 font-medium">Trash is empty</p>
+                    <p className="mt-3 font-medium">{t("media.trash.empty.title")}</p>
                     <p className="mt-1 text-sm text-muted-foreground">
-                        Videos you delete will appear here for {TRASH_RETENTION_DAYS} days before permanent deletion.
+                        {t("media.trash.empty.body", { days: TRASH_RETENTION_DAYS })}
                     </p>
                 </div>
             ) : (
@@ -100,10 +102,8 @@ export function TrashList({
                                         <span className="inline-flex items-center gap-1.5 text-destructive">
                                             <span aria-hidden className="size-1.5 rounded-full bg-destructive" />
                                             {days <= 0
-                                                ? "Scheduled for permanent deletion"
-                                                : days === 1
-                                                    ? "Deletes permanently in 1 day"
-                                                    : `Deletes permanently in ${days} days`}
+                                                ? t("media.trash.scheduled")
+                                                : t(days === 1 ? "media.trash.deletesIn.one" : "media.trash.deletesIn.other", { count: days })}
                                         </span>
                                         <span className="tabular-nums">{formatBytes(video.storageBytes)}</span>
                                     </p>
@@ -118,14 +118,14 @@ export function TrashList({
                                         onClick={() => onRestore(video)}
                                     >
                                         <RotateCcw className="h-4 w-4" aria-hidden />
-                                        Restore
+                                        {t("common.restore")}
                                     </Button>
                                     <Button
                                         type="button"
                                         variant="ghost"
                                         size="icon"
                                         className="text-destructive hover:text-destructive"
-                                        aria-label={`Delete ${video.title} forever`}
+                                        aria-label={t("media.trash.deleteLabel", { title: video.title })}
                                         disabled={pending}
                                         onClick={() => setConfirmTarget(video)}
                                     >
@@ -141,17 +141,17 @@ export function TrashList({
             <Dialog open={Boolean(confirmTarget)} onOpenChange={(open) => { if (!open) setConfirmTarget(null) }}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Delete forever?</DialogTitle>
+                        <DialogTitle>{t("media.trash.confirmTitle")}</DialogTitle>
                         <DialogDescription>
-                            This permanently deletes &ldquo;{confirmTarget?.title}&rdquo; and its video files, thumbnails, and playback links. This cannot be undone.
+                            {t("media.trash.confirmBody", { title: confirmTarget?.title ?? "" })}
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={() => setConfirmTarget(null)} disabled={pending}>
-                            Cancel
+                            {t("common.cancel")}
                         </Button>
                         <Button type="button" variant="destructive" onClick={onDeleteForever} disabled={pending}>
-                            {pending ? "Deleting…" : "Delete forever"}
+                            {pending ? t("media.deleting") : t("media.trash.confirm")}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

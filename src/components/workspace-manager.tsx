@@ -24,22 +24,10 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { WORKSPACE_CHANGED_EVENT } from "@/components/workspace-switcher"
 import { WorkspaceApiKeysSection } from "@/components/workspace-api-keys-section"
-import { formatWorkspaceRole, WorkspaceRole } from "@/lib/workspace-roles"
+import { useI18n } from "@/components/i18n-provider"
+import { WorkspaceRole } from "@/lib/workspace-roles"
 
 type Settings = NonNullable<Awaited<ReturnType<typeof fetchWorkspaceSettings>>>
-
-function roleSentence(role: WorkspaceRole, workspaceName: string) {
-    switch (role) {
-        case WorkspaceRole.OWNER:
-            return `You own ${workspaceName}.`
-        case WorkspaceRole.ADMIN:
-            return `You're an admin in ${workspaceName}.`
-        case WorkspaceRole.MEMBER:
-            return `You're a member of ${workspaceName}.`
-        default:
-            return `You're a viewer in ${workspaceName}.`
-    }
-}
 
 /** Renders a trash icon button with a destructive confirmation dialog for removing members or revoking invites. */
 function ConfirmButton(props: {
@@ -49,6 +37,7 @@ function ConfirmButton(props: {
     confirmLabel: string
     onConfirm: () => Promise<boolean>
 }) {
+    const { t } = useI18n()
     const [open, setOpen] = useState(false)
     const [busy, setBusy] = useState(false)
 
@@ -81,7 +70,7 @@ function ConfirmButton(props: {
                     </DialogHeader>
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={busy}>
-                            Cancel
+                            {t("common.cancel")}
                         </Button>
                         <Button type="button" variant="destructive" onClick={() => void confirm()} disabled={busy}>
                             {props.confirmLabel}
@@ -96,6 +85,8 @@ function ConfirmButton(props: {
 /** Renders the `/workspace` settings page for renaming, managing members and invites, workspace API keys, leaving, and deleting the workspace. */
 export function WorkspaceManager({ initial }: { initial: Settings }) {
     const router = useRouter()
+    const { t, locale } = useI18n()
+    const roleLabel = (role: WorkspaceRole) => t(`workspace.role.${role}` as const)
     const { workspace } = initial
     const [name, setName] = useState(workspace.name)
     const [renaming, setRenaming] = useState(false)
@@ -134,13 +125,13 @@ export function WorkspaceManager({ initial }: { initial: Settings }) {
                 return
             }
             const note = !email
-                ? "Anyone signed in with this link can join until it expires or you revoke it."
+                ? t("workspace.invite.noteLink")
                 : result.emailed
-                    ? `Invite emailed to ${email}. Only that address can use it.`
-                    : `Email is not available, so share this link with ${email}. Only that address can use it.`
+                    ? t("workspace.invite.noteEmailed", { email })
+                    : t("workspace.invite.noteShare", { email })
             setCreatedLink({ link: result.link, note })
             setInviteEmail("")
-            toast.success(result.emailed ? "Invite sent" : "Invite link created")
+            toast.success(result.emailed ? t("workspace.invite.sent") : t("workspace.invite.linkCreated"))
             router.refresh()
         } finally {
             setInviting(false)
@@ -150,9 +141,9 @@ export function WorkspaceManager({ initial }: { initial: Settings }) {
     const copyLink = async (link: string) => {
         try {
             await navigator.clipboard.writeText(link)
-            toast.success("Link copied")
+            toast.success(t("workspace.invite.linkCopied"))
         } catch {
-            toast.error("Could not copy the link")
+            toast.error(t("workspace.invite.copyFailed"))
         }
     }
 
@@ -201,11 +192,11 @@ export function WorkspaceManager({ initial }: { initial: Settings }) {
     return (
         <div>
             <header className="pb-8">
-                <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Workspace settings</h1>
-                <p className="mt-2 text-muted-foreground">{roleSentence(workspace.role, workspace.name)}</p>
+                <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{t("workspace.settings.title")}</h1>
+                <p className="mt-2 text-muted-foreground">{t(`workspace.roleSentence.${workspace.role}` as const, { workspace: workspace.name })}</p>
             </header>
 
-            <SettingsSection title="Name" description="Members see this name in the workspace switcher.">
+            <SettingsSection title={t("workspace.name.title")} description={t("workspace.name.description")}>
                 {initial.canRename ? (
                     <form
                         className="flex max-w-lg gap-2"
@@ -215,13 +206,13 @@ export function WorkspaceManager({ initial }: { initial: Settings }) {
                         }}
                     >
                         <Input
-                            aria-label="Workspace name"
+                            aria-label={t("workspace.name.label")}
                             value={name}
                             maxLength={80}
                             onChange={(event) => setName(event.target.value)}
                         />
                         <Button type="submit" disabled={renaming || !name.trim() || name.trim() === workspace.name}>
-                            {renaming ? "Saving…" : "Save"}
+                            {renaming ? t("common.saving") : t("common.save")}
                         </Button>
                     </form>
                 ) : (
@@ -230,9 +221,9 @@ export function WorkspaceManager({ initial }: { initial: Settings }) {
             </SettingsSection>
 
             <SettingsSection
-                title="Members"
+                title={t("workspace.members.title")}
                 count={initial.members.length}
-                description="Owners and admins manage every folder and video here. Members upload and manage their own. Viewers only watch."
+                description={t("workspace.members.description")}
             >
                 <ul className="-my-3 divide-y">
                     {initial.members.map((member) => (
@@ -246,8 +237,8 @@ export function WorkspaceManager({ initial }: { initial: Settings }) {
                             />
                             <div className="min-w-0 flex-1">
                                 <p className="truncate font-medium">
-                                    {member.name || (member.username ? `@${member.username}` : member.email) || "Unnamed account"}
-                                    {member.isYou && <span className="ml-1.5 text-sm font-normal text-muted-foreground">(you)</span>}
+                                    {member.name || (member.username ? `@${member.username}` : member.email) || t("workspace.members.unnamed")}
+                                    {member.isYou && <span className="ml-1.5 text-sm font-normal text-muted-foreground">{t("workspace.members.you")}</span>}
                                 </p>
                                 <p className="flex min-w-0 gap-x-3 text-sm text-muted-foreground">
                                     {member.username ? <span className="truncate">@{member.username}</span> : null}
@@ -256,24 +247,24 @@ export function WorkspaceManager({ initial }: { initial: Settings }) {
                             </div>
                             {member.canChangeRole ? (
                                 <Select value={member.role} onValueChange={(value) => void changeRole(member.userId, value)}>
-                                    <SelectTrigger className="w-28" aria-label={`Role for ${member.name || member.email}`}>
+                                    <SelectTrigger className="w-28" aria-label={t("workspace.members.roleFor", { name: member.name || member.email || "" })}>
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
                                         {initial.assignableRoles.map((role) => (
-                                            <SelectItem key={role} value={role}>{formatWorkspaceRole(role)}</SelectItem>
+                                            <SelectItem key={role} value={role}>{roleLabel(role)}</SelectItem>
                                         ))}
                                     </SelectContent>
                                 </Select>
                             ) : (
-                                <span className="w-28 px-3 text-sm text-muted-foreground">{formatWorkspaceRole(member.role)}</span>
+                                <span className="w-28 px-3 text-sm text-muted-foreground">{roleLabel(member.role)}</span>
                             )}
                             {member.canRemove ? (
                                 <ConfirmButton
-                                    label={`Remove ${member.name || member.email}`}
-                                    title="Remove this member?"
-                                    description={`${member.name || member.email} loses access to private videos in ${workspace.name}. Videos they uploaded stay in the workspace.`}
-                                    confirmLabel="Remove member"
+                                    label={t("workspace.members.removeLabel", { name: member.name || member.email || "" })}
+                                    title={t("workspace.members.removeTitle")}
+                                    description={t("workspace.members.removeBody", { name: member.name || member.email || "", workspace: workspace.name })}
+                                    confirmLabel={t("workspace.members.removeConfirm")}
                                     onConfirm={async () => {
                                         const result = await removeWorkspaceMember(member.userId)
                                         if ("error" in result) {
@@ -295,10 +286,10 @@ export function WorkspaceManager({ initial }: { initial: Settings }) {
 
             {initial.canInvite && (
                 <SettingsSection
-                    title="Invite people"
+                    title={t("workspace.invite.title")}
                     description={`${initial.emailAvailable
-                        ? "Leave email empty for a shareable link, or enter an email to send a single-use invite."
-                        : "Email is off, so share the invite link yourself. Adding an email limits the link to that address."} Invites expire in 7 days.`}
+                        ? t("workspace.invite.descriptionEmail")
+                        : t("workspace.invite.descriptionNoEmail")} ${t("workspace.invite.expiryNote")}`}
                 >
                     <div className="space-y-6">
                         <form
@@ -309,38 +300,38 @@ export function WorkspaceManager({ initial }: { initial: Settings }) {
                             }}
                         >
                             <div className="flex flex-1 flex-col gap-2">
-                                <Label htmlFor="invite-email">Email or @username (optional)</Label>
+                                <Label htmlFor="invite-email">{t("workspace.invite.emailLabel")}</Label>
                                 <Input
                                     id="invite-email"
                                     type="text"
-                                    placeholder="name@example.com or @username"
+                                    placeholder={t("workspace.invite.emailPlaceholder")}
                                     value={inviteEmail}
                                     onChange={(event) => setInviteEmail(event.target.value)}
                                 />
                             </div>
                             <div className="flex flex-col gap-2">
-                                <Label htmlFor="invite-role">Role</Label>
+                                <Label htmlFor="invite-role">{t("workspace.invite.role")}</Label>
                                 <Select value={inviteRole} onValueChange={(value) => setInviteRole(value as WorkspaceRole)}>
                                     <SelectTrigger id="invite-role" className="w-full sm:w-32">
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
                                         {initial.assignableRoles.map((role) => (
-                                            <SelectItem key={role} value={role}>{formatWorkspaceRole(role)}</SelectItem>
+                                            <SelectItem key={role} value={role}>{roleLabel(role)}</SelectItem>
                                         ))}
                                     </SelectContent>
                                 </Select>
                             </div>
                             <Button type="submit" disabled={inviting}>
-                                {inviting ? "Creating…" : "Create invite"}
+                                {inviting ? t("workspace.invite.creating") : t("workspace.invite.create")}
                             </Button>
                         </form>
 
                         {createdLink && (
                             <div className="space-y-2 rounded-lg border border-[#F5A524]/50 bg-[#F5A524]/5 p-3">
                                 <div className="flex gap-2">
-                                    <Input readOnly aria-label="Invite link" value={createdLink.link} onFocus={(event) => event.target.select()} />
-                                    <Button type="button" variant="outline" size="icon" aria-label="Copy invite link" onClick={() => void copyLink(createdLink.link)}>
+                                    <Input readOnly aria-label={t("workspace.invite.link")} value={createdLink.link} onFocus={(event) => event.target.select()} />
+                                    <Button type="button" variant="outline" size="icon" aria-label={t("workspace.invite.copyLink")} onClick={() => void copyLink(createdLink.link)}>
                                         <Copy />
                                     </Button>
                                 </div>
@@ -350,7 +341,7 @@ export function WorkspaceManager({ initial }: { initial: Settings }) {
 
                         {initial.invites.length > 0 && (
                             <div>
-                                <h3 className="text-sm font-medium">Pending invites</h3>
+                                <h3 className="text-sm font-medium">{t("workspace.invite.pending")}</h3>
                                 <ul className="mt-2 divide-y border-y">
                                 {initial.invites.map((pending) => (
                                     <li key={pending.id} className="flex items-center gap-3 py-3">
@@ -358,17 +349,17 @@ export function WorkspaceManager({ initial }: { initial: Settings }) {
                                             {pending.email ? <Mail size={16} /> : <LinkIcon size={16} />}
                                         </span>
                                         <div className="min-w-0 flex-1">
-                                            <p className="truncate font-medium">{pending.email ?? "Shareable link"}</p>
+                                            <p className="truncate font-medium">{pending.email ?? t("workspace.invite.shareable")}</p>
                                             <p className="text-sm text-muted-foreground">
-                                                Expires {new Date(pending.expiresAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+                                                {t("workspace.invite.expires", { date: new Date(pending.expiresAt).toLocaleDateString(locale, { month: "short", day: "numeric" }) })}
                                             </p>
                                         </div>
-                                        <span className="w-28 px-3 text-sm text-muted-foreground">{formatWorkspaceRole(pending.role)}</span>
+                                        <span className="w-28 px-3 text-sm text-muted-foreground">{roleLabel(pending.role)}</span>
                                         <ConfirmButton
-                                            label={`Revoke invite for ${pending.email ?? "shareable link"}`}
-                                            title="Revoke this invite?"
-                                            description="The link stops working right away. People who already joined stay members."
-                                            confirmLabel="Revoke invite"
+                                            label={t("workspace.invite.revokeLabel", { target: pending.email ?? t("workspace.invite.shareableLower") })}
+                                            title={t("workspace.invite.revokeTitle")}
+                                            description={t("workspace.invite.revokeBody")}
+                                            confirmLabel={t("workspace.invite.revokeConfirm")}
                                             onConfirm={async () => {
                                                 const result = await revokeWorkspaceInvite(pending.id)
                                                 if ("error" in result) {
@@ -391,22 +382,26 @@ export function WorkspaceManager({ initial }: { initial: Settings }) {
 
             {!workspace.isOwner && (
                 <SettingsSection
-                    title="Leave workspace"
-                    description="You lose access to its private videos. Videos you uploaded stay in the workspace."
+                    title={t("workspace.leave.title")}
+                    description={t("workspace.leave.description")}
                 >
                     <Button type="button" variant="outline" onClick={() => void leave()} disabled={leaving}>
                         <LogOut />
-                        {leaving ? "Leaving…" : "Leave workspace"}
+                        {leaving ? t("workspace.leave.leaving") : t("workspace.leave.title")}
                     </Button>
                 </SettingsSection>
             )}
 
             <SettingsSection
-                title="Videos & folders"
-                description={`${initial.videos.length} ${initial.videos.length === 1 ? "video" : "videos"} and ${initial.folders.length} ${initial.folders.length === 1 ? "folder" : "folders"} in ${workspace.name}.`}
+                title={t("workspace.content.title")}
+                description={t("workspace.content.description", {
+                    videos: t(initial.videos.length === 1 ? "common.videoCount.one" : "common.videoCount.other", { count: initial.videos.length }),
+                    folders: t(initial.folders.length === 1 ? "workspace.folderCount.one" : "workspace.folderCount.other", { count: initial.folders.length }),
+                    workspace: workspace.name,
+                })}
             >
                 <Button variant="outline" asChild>
-                    <a href={ROUTES.workspaceContent}>Open videos &amp; folders</a>
+                    <a href={ROUTES.workspaceContent}>{t("workspace.content.open")}</a>
                 </Button>
             </SettingsSection>
 
@@ -419,9 +414,9 @@ export function WorkspaceManager({ initial }: { initial: Settings }) {
 
             {initial.canDelete && (
                 <SettingsSection
-                    title="Delete workspace"
+                    title={t("workspace.delete.title")}
                     tone="danger"
-                    description={`Deletes every folder and video in ${workspace.name}, removes all members, and cancels pending invites. This can't be undone.`}
+                    description={t("workspace.delete.description", { workspace: workspace.name })}
                 >
                     <div>
                         <Button
@@ -431,7 +426,7 @@ export function WorkspaceManager({ initial }: { initial: Settings }) {
                             onClick={() => setDeleteOpen(true)}
                         >
                             <Trash2 />
-                            Delete workspace
+                            {t("workspace.delete.title")}
                         </Button>
                         <Dialog
                             open={deleteOpen}
@@ -442,20 +437,20 @@ export function WorkspaceManager({ initial }: { initial: Settings }) {
                         >
                             <DialogContent>
                                 <DialogHeader>
-                                    <DialogTitle>Delete {workspace.name}?</DialogTitle>
+                                    <DialogTitle>{t("workspace.delete.dialogTitle", { workspace: workspace.name })}</DialogTitle>
                                     <DialogDescription>
-                                        All of its folders and videos are deleted for everyone. Type the workspace name to confirm.
+                                        {t("workspace.delete.dialogBody")}
                                     </DialogDescription>
                                 </DialogHeader>
                                 <Input
-                                    aria-label="Workspace name to confirm"
+                                    aria-label={t("workspace.delete.confirmLabel")}
                                     value={deleteConfirm}
                                     placeholder={workspace.name}
                                     onChange={(event) => setDeleteConfirm(event.target.value)}
                                 />
                                 <DialogFooter>
                                     <Button type="button" variant="outline" onClick={() => setDeleteOpen(false)} disabled={deleting}>
-                                        Cancel
+                                        {t("common.cancel")}
                                     </Button>
                                     <Button
                                         type="button"
@@ -463,7 +458,7 @@ export function WorkspaceManager({ initial }: { initial: Settings }) {
                                         onClick={() => void remove()}
                                         disabled={deleting || deleteConfirm.trim() !== workspace.name}
                                     >
-                                        {deleting ? "Deleting…" : "Delete workspace"}
+                                        {deleting ? t("workspace.delete.deleting") : t("workspace.delete.title")}
                                     </Button>
                                 </DialogFooter>
                             </DialogContent>

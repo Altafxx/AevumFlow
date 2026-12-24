@@ -1,5 +1,6 @@
 "use server"
 import { ROUTES } from "@/lib/routes"
+import { getServerTranslations } from "@/lib/i18n/server"
 
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
@@ -185,6 +186,7 @@ export async function fetchVideoQueue(): Promise<VideoQueueJob[]> {
 /** Aggregates site-wide video, folder, workspace, account, and API key storage and usage metrics for staff at `/admin/statistics`. */
 export async function fetchUsageStatistics(): Promise<{ stats: UsageStatistics; actorRole: Role }> {
     const actor = await requireStaff(ROUTES.adminStatistics)
+    const { t } = await getServerTranslations()
 
     const [videos, folders, users, workspaces, apiKeys] = await Promise.all([
         db.video.findMany({
@@ -303,7 +305,7 @@ export async function fetchUsageStatistics(): Promise<{ stats: UsageStatistics; 
                 lastUsedAt: key.lastUsedAt ? key.lastUsedAt.toISOString() : null,
                 expiresAt: key.expiresAt ? key.expiresAt.toISOString() : null,
                 revokedAt: key.revokedAt ? key.revokedAt.toISOString() : null,
-                ownerName: key.workspace ? `${key.workspace.name} (Workspace)` : ownerLabel(key.user),
+                ownerName: key.workspace ? t("server.admin.workspaceKeyOwner", { name: key.workspace.name }) : ownerLabel(key.user),
             }))
             .sort((a, b) => b.useCount - a.useCount),
     }
@@ -313,10 +315,11 @@ export async function fetchUsageStatistics(): Promise<{ stats: UsageStatistics; 
 
 /** Changes a user's site role within the staff actor's role ceiling and revalidates `/admin`. */
 export async function updateUserRole(userId: string, role: string) {
+    const { t } = await getServerTranslations()
     const actor = await getActor()
-    if (!actor.id || !isStaffRole(actor.role)) return { error: "Permission denied" }
+    if (!actor.id || !isStaffRole(actor.role)) return { error: t("server.common.permissionDenied") }
     const nextRole = parseRole(role)
-    if (!nextRole) return { error: "Unknown role" }
+    if (!nextRole) return { error: t("server.admin.unknownRole") }
 
     const result = await changeUserRole({ actorId: actor.id, userId, nextRole })
     if ("ok" in result) revalidatePath(ROUTES.admin)
@@ -328,8 +331,9 @@ export async function updateUserProfile(
     userId: string,
     input: { firstName: string; middleName?: string; lastName: string; email: string },
 ) {
+    const { t } = await getServerTranslations()
     const actor = await requireSuperAdmin()
-    if (!actor) return { error: "Only the super admin can change account details" }
+    if (!actor) return { error: t("server.admin.onlySuperAdminAccounts") }
 
     const details = userProfileDetailsSchema.pick({ firstName: true, middleName: true, lastName: true }).safeParse(input)
     if (!details.success) return { error: zodError(details.error) }
@@ -350,7 +354,7 @@ export async function updateUserProfile(
         })
     } catch (error) {
         log.error("Could not update account", { err: error })
-        return { error: "That email is already used, or the account was not found" }
+        return { error: t("server.admin.emailUsedOrMissing") }
     }
 
     revalidatePath(ROUTES.admin)
@@ -360,8 +364,9 @@ export async function updateUserProfile(
 
 /** Updates a video's title, description, visibility scope, and `#tags` (super admin only), clearing Private allowed users when switching away from Private, and revalidates affected pages. */
 export async function updateAdminVideo(videoId: number, title: string, description: string, visibility: VideoVisibility, tags?: string) {
+    const { t } = await getServerTranslations()
     const actor = await requireSuperAdmin()
-    if (!actor) return { error: "Only the super admin can change videos" }
+    if (!actor) return { error: t("server.admin.onlySuperAdminVideos") }
 
     const parsed = adminVideoSchema.safeParse({ title, description, visibility, tags })
     if (!parsed.success) return { error: zodError(parsed.error) }
@@ -369,8 +374,8 @@ export async function updateAdminVideo(videoId: number, title: string, descripti
     const nextDescription = parsed.data.description
 
     const video = await db.video.findUnique({ where: { id: videoId }, select: { id: true, publicId: true, folderID: true } })
-    if (!video) return { error: "Video not found" }
-    const invalid = visibilityError(parsed.data.visibility, video.folderID)
+    if (!video) return { error: t("server.common.videoNotFound") }
+    const invalid = visibilityError(parsed.data.visibility, video.folderID, t)
     if (invalid) return { error: invalid }
 
     try {
@@ -384,7 +389,7 @@ export async function updateAdminVideo(videoId: number, title: string, descripti
             },
         })
     } catch (error) {
-        if (isPrismaError(error, "P2025")) return { error: "Video not found" }
+        if (isPrismaError(error, "P2025")) return { error: t("server.common.videoNotFound") }
         throw error
     }
 
@@ -401,22 +406,23 @@ export async function updateAdminVideo(videoId: number, title: string, descripti
 
 /** Renames a folder while enforcing per-workspace name uniqueness (super admin only) and revalidates admin, folder, and home pages. */
 export async function updateAdminFolder(folderId: number, name: string) {
+    const { t } = await getServerTranslations()
     const actor = await requireSuperAdmin()
-    if (!actor) return { error: "Only the super admin can change folders" }
+    if (!actor) return { error: t("server.admin.onlySuperAdminFolders") }
 
     const nextName = name.trim()
     if (!nextName || nextName.length > 80) {
-        return { error: "Enter a folder name (80 characters or fewer)" }
+        return { error: t("server.admin.folderNameLength") }
     }
 
     const folder = await db.folder.findUnique({ where: { id: folderId } })
-    if (!folder) return { error: "Folder not found" }
+    if (!folder) return { error: t("server.common.folderNotFound") }
 
     const clash = await db.folder.findFirst({
         where: { id: { not: folderId }, workspaceId: folder.workspaceId, name: nextName },
         select: { id: true },
     })
-    if (clash) return { error: "A folder with that name already exists in its workspace" }
+    if (clash) return { error: t("server.admin.folderNameTaken") }
 
     try {
         await db.folder.update({
@@ -424,9 +430,9 @@ export async function updateAdminFolder(folderId: number, name: string) {
             data: { name: nextName },
         })
     } catch (error) {
-        if (isPrismaError(error, "P2025")) return { error: "Folder not found" }
+        if (isPrismaError(error, "P2025")) return { error: t("server.common.folderNotFound") }
         log.error("Could not update folder", { err: error })
-        return { error: "Could not update the folder" }
+        return { error: t("server.admin.folderUpdateFailed") }
     }
 
     revalidatePath(ROUTES.admin)
@@ -438,12 +444,13 @@ export async function updateAdminFolder(folderId: number, name: string) {
 
 /** Moves a non-processing video to Trash (`trashedAt` set, super admin only) and revalidates admin and video pages. */
 export async function deleteAdminVideo(videoId: number) {
+    const { t } = await getServerTranslations()
     const actor = await requireSuperAdmin()
-    if (!actor) return { error: "Only the super admin can delete videos" }
+    if (!actor) return { error: t("server.admin.onlySuperAdminDeleteVideos") }
 
     const video = await db.video.findUnique({ where: { id: videoId } })
-    if (!video) return { error: "Video not found" }
-    if (video.isProcessing) return { error: "Wait for this video to finish processing before deleting it" }
+    if (!video) return { error: t("server.common.videoNotFound") }
+    if (video.isProcessing) return { error: t("server.common.waitForProcessing") }
 
     try {
         await db.video.update({
@@ -451,7 +458,7 @@ export async function deleteAdminVideo(videoId: number) {
             data: { trashedAt: new Date() },
         })
     } catch (error) {
-        if (isPrismaError(error, "P2025")) return { error: "Video not found" }
+        if (isPrismaError(error, "P2025")) return { error: t("server.common.videoNotFound") }
         throw error
     }
 
@@ -467,12 +474,13 @@ export async function deleteAdminVideo(videoId: number) {
 
 /** Restores a trashed video (`trashedAt` cleared, super admin only) and revalidates admin and video pages. */
 export async function restoreAdminVideo(videoId: number) {
+    const { t } = await getServerTranslations()
     const actor = await requireSuperAdmin()
-    if (!actor) return { error: "Only the super admin can restore videos" }
+    if (!actor) return { error: t("server.admin.onlySuperAdminRestoreVideos") }
 
     const video = await db.video.findUnique({ where: { id: videoId } })
-    if (!video) return { error: "Video not found" }
-    if (!video.trashedAt) return { error: "Video is not in trash" }
+    if (!video) return { error: t("server.common.videoNotFound") }
+    if (!video.trashedAt) return { error: t("server.common.videoNotInTrash") }
 
     try {
         await db.video.update({
@@ -480,7 +488,7 @@ export async function restoreAdminVideo(videoId: number) {
             data: { trashedAt: null },
         })
     } catch (error) {
-        if (isPrismaError(error, "P2025")) return { error: "Video not found" }
+        if (isPrismaError(error, "P2025")) return { error: t("server.common.videoNotFound") }
         throw error
     }
 
@@ -496,16 +504,17 @@ export async function restoreAdminVideo(videoId: number) {
 
 /** Permanently deletes a trashed, non-processing video's DB records and stored files (super admin only) and revalidates admin and video pages. */
 export async function permanentlyDeleteAdminVideo(videoId: number) {
+    const { t } = await getServerTranslations()
     const actor = await requireSuperAdmin()
-    if (!actor) return { error: "Only the super admin can delete videos" }
+    if (!actor) return { error: t("server.admin.onlySuperAdminDeleteVideos") }
 
     const video = await db.video.findUnique({ where: { id: videoId } })
-    if (!video) return { error: "Video not found" }
-    if (!video.trashedAt) return { error: "Move this video to trash before deleting it permanently" }
-    if (video.isProcessing) return { error: "Wait for this video to finish processing before deleting it" }
+    if (!video) return { error: t("server.common.videoNotFound") }
+    if (!video.trashedAt) return { error: t("server.common.moveToTrashFirst") }
+    if (video.isProcessing) return { error: t("server.common.waitForProcessing") }
 
     const removed = await purgeVideoPermanently(video)
-    if (!removed) return { error: "Video not found" }
+    if (!removed) return { error: t("server.common.videoNotFound") }
 
     revalidatePath(ROUTES.admin)
     revalidatePath(ROUTES.adminStatistics)
@@ -519,10 +528,11 @@ export async function permanentlyDeleteAdminVideo(videoId: number) {
 
 /** Deletes a folder (super admin only), releasing its videos to the workspace root and turning Folder-scope videos Private, then revalidates affected pages. */
 export async function deleteAdminFolder(folderId: number) {
+    const { t } = await getServerTranslations()
     const actor = await requireSuperAdmin()
-    if (!actor) return { error: "Only the super admin can delete folders" }
+    if (!actor) return { error: t("server.admin.onlySuperAdminDeleteFolders") }
 
-    const released = await deleteFolderAndReleaseVideos(folderId)
+    const released = await deleteFolderAndReleaseVideos(folderId, t)
     if ("error" in released) return released
 
     revalidatePath(ROUTES.admin)
@@ -537,14 +547,15 @@ export async function deleteAdminFolder(folderId: number) {
 
 /** Revokes any active personal or workspace API key (super admin only) and revalidates admin statistics, API keys, and workspace pages. */
 export async function disableApiKey(id: string) {
+    const { t } = await getServerTranslations()
     const actor = await requireSuperAdmin()
-    if (!actor) return { error: "Only the super admin can disable API keys" }
+    if (!actor) return { error: t("server.admin.onlySuperAdminDisableKeys") }
 
     const result = await db.apiKey.updateMany({
         where: { id, revokedAt: null },
         data: { revokedAt: new Date() },
     })
-    if (result.count === 0) return { error: "That API key is already disabled" }
+    if (result.count === 0) return { error: t("server.admin.apiKeyAlreadyDisabled") }
 
     log.info("Admin disabled API key", { event: "admin.api_key_disabled", actorId: actor.id, apiKeyId: id })
     revalidatePath(ROUTES.adminStatistics)
@@ -558,28 +569,29 @@ export async function disableApiKey(id: string) {
  * and revalidates `/admin`. Staff cannot ban themselves or accounts with an equal or higher role.
  */
 export async function banUser(userId: string, reason?: string, duration?: string) {
+    const { t } = await getServerTranslations()
     const actor = await getActor()
-    if (!actor.id || !isStaffRole(actor.role)) return { error: "Permission denied" }
-    if (actor.id === userId) return { error: "You cannot ban your own account" }
+    if (!actor.id || !isStaffRole(actor.role)) return { error: t("server.common.permissionDenied") }
+    if (actor.id === userId) return { error: t("server.admin.cannotBanSelf") }
 
     const trimmedReason = reason?.trim() ?? ""
     if (trimmedReason.length > 200) {
-        return { error: "Ban reason must be 200 characters or fewer" }
+        return { error: t("server.admin.banReasonTooLong") }
     }
 
     const now = new Date()
-    const parsedDuration = parseBanDuration(duration, now)
+    const parsedDuration = parseBanDuration(duration, now, t)
     if ("error" in parsedDuration) return parsedDuration
 
     const target = await db.user.findUnique({
         where: { id: userId },
         select: { id: true, role: true, bannedAt: true, banExpiresAt: true },
     })
-    if (!target) return { error: "That account was not found" }
+    if (!target) return { error: t("server.common.thatAccountNotFound") }
     if (!canBanUser(actor.role, target.role)) {
-        return { error: "You can only ban accounts below your role" }
+        return { error: t("server.admin.banBelowRole") }
     }
-    if (isUserBanned(target, now)) return { error: "That account is already banned" }
+    if (isUserBanned(target, now)) return { error: t("server.admin.alreadyBanned") }
 
     await db.$transaction([
         db.user.update({
@@ -604,18 +616,19 @@ export async function banUser(userId: string, reason?: string, duration?: string
 
 /** Lifts an active permanent or temporary ban on a lower-ranked user account and revalidates `/admin`. */
 export async function unbanUser(userId: string) {
+    const { t } = await getServerTranslations()
     const actor = await getActor()
-    if (!actor.id || !isStaffRole(actor.role)) return { error: "Permission denied" }
+    if (!actor.id || !isStaffRole(actor.role)) return { error: t("server.common.permissionDenied") }
 
     const target = await db.user.findUnique({
         where: { id: userId },
         select: { id: true, role: true, bannedAt: true, banExpiresAt: true },
     })
-    if (!target) return { error: "That account was not found" }
+    if (!target) return { error: t("server.common.thatAccountNotFound") }
     if (!canBanUser(actor.role, target.role)) {
-        return { error: "You can only unban accounts below your role" }
+        return { error: t("server.admin.unbanBelowRole") }
     }
-    if (!isUserBanned(target)) return { error: "That account is not banned" }
+    if (!isUserBanned(target)) return { error: t("server.admin.notBanned") }
 
     await db.user.update({
         where: { id: userId },

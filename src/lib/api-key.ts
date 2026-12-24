@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "crypto"
 import { db } from "@/lib/db-client"
+import { getServerTranslations } from "@/lib/i18n/server"
 import { isUserBanned } from "@/lib/user-ban"
 import { isApiKeyExpired } from "@/lib/api-key-expiry"
 import { MAX_ACTIVE_API_KEYS as MAX_ACTIVE_KEYS, readApiKeyWrite, type ApiKeyWriteInput } from "@/lib/schemas/api-key"
@@ -120,6 +121,7 @@ export type ApiKeyExpiryInput = ApiKeyWriteInput
  * limit inside a transaction. Returns the plaintext secret once alongside the saved record.
  */
 export async function createApiKeyForUser(userId: string, rawName: string, input?: ApiKeyExpiryInput | boolean) {
+    const { t } = await getServerTranslations()
     const parsed = readApiKeyWrite(rawName, input)
     if ("error" in parsed) return parsed
     const name = parsed.name
@@ -127,7 +129,7 @@ export async function createApiKeyForUser(userId: string, rawName: string, input
     const secret = generateApiKey()
     const active = await db.apiKey.count({ where: usableKeyWhere(userId) })
     if (active >= MAX_ACTIVE_KEYS) {
-        return { error: `You can have up to ${MAX_ACTIVE_KEYS} active API keys` as const }
+        return { error: t("server.apiKey.userLimit", { count: MAX_ACTIVE_KEYS }) }
     }
 
     try {
@@ -151,32 +153,34 @@ export async function createApiKeyForUser(userId: string, rawName: string, input
         return { secret, apiKey: toRecord(row) }
     } catch (error) {
         if (error instanceof Error && error.message.includes("LIMIT")) {
-            return { error: `You can have up to ${MAX_ACTIVE_KEYS} active API keys` as const }
+            return { error: t("server.apiKey.userLimit", { count: MAX_ACTIVE_KEYS }) }
         }
         log.error("Could not create API key", { userId, err: error })
-        return { error: "Could not create the API key" as const }
+        return { error: t("server.apiKey.createFailed") }
     }
 }
 
 /** Soft-revokes a personal API key owned by `userId` by setting `revokedAt`. */
 export async function revokeApiKeyForUser(userId: string, id: string) {
+    const { t } = await getServerTranslations()
     const result = await db.apiKey.updateMany({
         where: { id, userId, workspaceId: null, revokedAt: null },
         data: { revokedAt: new Date() },
     })
-    if (result.count === 0) return { error: "API key not found" as const }
-    return { message: "API key revoked" as const }
+    if (result.count === 0) return { error: t("server.apiKey.notFound") }
+    return { message: t("server.apiKey.revoked") }
 }
 
 /** Validates and updates the name, expiry, and allowed origin of a user's active personal API key. */
 export async function updateApiKeyForUser(userId: string, id: string, rawName: string, input: ApiKeyExpiryInput) {
+    const { t } = await getServerTranslations()
     const parsed = readApiKeyWrite(rawName, input)
     if ("error" in parsed) return parsed
     const result = await db.apiKey.updateMany({
         where: { id, userId, workspaceId: null, revokedAt: null },
         data: { name: parsed.name, expiresAt: parsed.expiresAt, allowedOrigin: parsed.allowedOrigin },
     })
-    if (result.count === 0) return { error: "API key not found" as const }
+    if (result.count === 0) return { error: t("server.apiKey.notFound") }
     return {
         name: parsed.name,
         expiresAt: parsed.expiresAt ? parsed.expiresAt.toISOString() : null,
@@ -194,6 +198,7 @@ export async function createApiKeyForWorkspace(
     rawName: string,
     input?: ApiKeyExpiryInput | boolean,
 ) {
+    const { t } = await getServerTranslations()
     const parsed = readApiKeyWrite(rawName, input)
     if ("error" in parsed) return parsed
     const name = parsed.name
@@ -201,7 +206,7 @@ export async function createApiKeyForWorkspace(
     const secret = generateApiKey()
     const active = await db.apiKey.count({ where: usableWorkspaceKeyWhere(workspaceId) })
     if (active >= MAX_ACTIVE_KEYS) {
-        return { error: `A workspace can have up to ${MAX_ACTIVE_KEYS} active API keys` as const }
+        return { error: t("server.apiKey.workspaceLimit", { count: MAX_ACTIVE_KEYS }) }
     }
 
     try {
@@ -226,32 +231,34 @@ export async function createApiKeyForWorkspace(
         return { secret, apiKey: toRecord(row) }
     } catch (error) {
         if (error instanceof Error && error.message.includes("LIMIT")) {
-            return { error: `A workspace can have up to ${MAX_ACTIVE_KEYS} active API keys` as const }
+            return { error: t("server.apiKey.workspaceLimit", { count: MAX_ACTIVE_KEYS }) }
         }
         log.error("Could not create workspace API key", { workspaceId, err: error })
-        return { error: "Could not create the API key" as const }
+        return { error: t("server.apiKey.createFailed") }
     }
 }
 
 /** Soft-revokes a workspace API key by setting `revokedAt`. */
 export async function revokeApiKeyForWorkspace(workspaceId: string, id: string) {
+    const { t } = await getServerTranslations()
     const result = await db.apiKey.updateMany({
         where: { id, workspaceId, revokedAt: null },
         data: { revokedAt: new Date() },
     })
-    if (result.count === 0) return { error: "API key not found" as const }
-    return { message: "API key revoked" as const }
+    if (result.count === 0) return { error: t("server.apiKey.notFound") }
+    return { message: t("server.apiKey.revoked") }
 }
 
 /** Validates and updates the name, expiry, and allowed origin of an active workspace API key. */
 export async function updateApiKeyForWorkspace(workspaceId: string, id: string, rawName: string, input: ApiKeyExpiryInput) {
+    const { t } = await getServerTranslations()
     const parsed = readApiKeyWrite(rawName, input)
     if ("error" in parsed) return parsed
     const result = await db.apiKey.updateMany({
         where: { id, workspaceId, revokedAt: null },
         data: { name: parsed.name, expiresAt: parsed.expiresAt, allowedOrigin: parsed.allowedOrigin },
     })
-    if (result.count === 0) return { error: "API key not found" as const }
+    if (result.count === 0) return { error: t("server.apiKey.notFound") }
     return {
         name: parsed.name,
         expiresAt: parsed.expiresAt ? parsed.expiresAt.toISOString() : null,

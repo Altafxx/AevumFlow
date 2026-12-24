@@ -1,15 +1,19 @@
+"use client"
+
 import { Ban, Clock } from "lucide-react"
+import { useI18n } from "@/components/i18n-provider"
 import { VISIBILITY_ICONS } from "@/components/visibility-choice"
-import { formatVideoVisibility, VideoVisibility } from "@/lib/video-visibility"
+import { VideoVisibility } from "@/lib/video-visibility"
 import { formatCreatedAt } from "./format"
 
 /** Renders an inline icon and label representing a video's visibility scope. */
 export function AccessBadgeV1({ visibility }: { visibility: VideoVisibility }) {
+    const { t } = useI18n()
     const Icon = VISIBILITY_ICONS[visibility]
     return (
         <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
             <Icon size={14} aria-hidden className="text-muted-foreground" />
-            {formatVideoVisibility(visibility)}
+            {t(`visibility.${visibility}.label`)}
         </span>
     )
 }
@@ -22,11 +26,12 @@ export function VideoStatusBadgeV1({
     isProcessing: boolean
     isReady: boolean
 }) {
+    const { t } = useI18n()
     const [label, dot] = isProcessing
-        ? ["Processing", "bg-[#F5A524]"]
+        ? [t("admin.status.processing"), "bg-[#F5A524]"]
         : isReady
-            ? ["Ready", "bg-emerald-500"]
-            : ["Not ready", "bg-muted-foreground/50"]
+            ? [t("admin.status.ready"), "bg-emerald-500"]
+            : [t("admin.status.notReady"), "bg-muted-foreground/50"]
     return (
         <span className="inline-flex items-center gap-2 whitespace-nowrap">
             <span aria-hidden className={`size-2 rounded-full ${dot}`} />
@@ -55,13 +60,14 @@ export function BanStatusBadgeV1({
     /** `"status"` renders `"Banned"` / `"Temp ban"` (for the Users table); `"type"` renders `"Permanent"` / `"Temporary"` (for the Banned tab). */
     variant?: "status" | "type"
 }) {
+    const { t, locale } = useI18n()
     const temporary = Boolean(banExpiresAt)
     const remaining = banExpiresAt && variant === "status" ? formatBanRemaining(banExpiresAt) : null
     const label = variant === "type"
-        ? (temporary ? "Temporary" : "Permanent")
-        : (temporary ? "Temp ban" : "Banned")
+        ? (temporary ? t("admin.ban.temporary") : t("admin.ban.permanent"))
+        : (temporary ? t("admin.ban.tempBan") : t("admin.ban.banned"))
     const title = [
-        banExpiresAt ? `Expires ${formatCreatedAt(banExpiresAt)}` : "Permanent ban",
+        banExpiresAt ? t("admin.ban.expiresOn", { date: formatCreatedAt(banExpiresAt, locale) }) : t("admin.ban.permanentBan"),
         banReason,
     ].filter(Boolean).join(" — ")
 

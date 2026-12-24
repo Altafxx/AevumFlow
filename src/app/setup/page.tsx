@@ -1,13 +1,17 @@
 import { SetupForm } from "@/components/setup-form"
+import { getServerTranslations } from "@/lib/i18n/server"
 import { hasSuperAdmin } from "@/lib/setup"
 import { getSiteSettings } from "@/lib/site-settings"
 import { getSmtpAdminView } from "@/lib/smtp"
+import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 
 export const dynamic = "force-dynamic"
 
-export const metadata = {
-    title: "Setup",
+/** Builds the `/setup` page metadata with a localized title. */
+export async function generateMetadata(): Promise<Metadata> {
+    const { t } = await getServerTranslations()
+    return { title: t("auth.setup.metaTitle") }
 }
 
 /** First-run setup page for creating the initial super admin and configuring SMTP/site settings; redirects to `/` once a super admin exists. */

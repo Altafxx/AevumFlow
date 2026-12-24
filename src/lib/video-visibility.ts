@@ -1,6 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client"
 import { VideoVisibility as PrismaVideoVisibility } from "@/generated/prisma/enums"
 import { Permission, roleHasPermission, type Role } from "@/lib/permission-map"
+import { translateEnglish, type Translate } from "@/lib/i18n/translator"
 
 /** Video scopes, from the Prisma enum. Use `VideoVisibility.PUBLIC` etc. instead of string literals. */
 export const VideoVisibility = PrismaVideoVisibility
@@ -27,10 +28,10 @@ export function formatVideoVisibility(value: VideoVisibility) {
     return VIDEO_VISIBILITY_OPTIONS.find((option) => option.value === value)?.label ?? value
 }
 
-/** FOLDER needs a folder. Returns an error message, or null when the pair is valid. */
-export function visibilityError(visibility: unknown, folderId: number | null | undefined) {
-    if (!isVideoVisibility(visibility)) return "Choose who can watch this video"
-    if (visibility === VideoVisibility.FOLDER && folderId == null) return "Folder visibility needs the video to be in a folder"
+/** FOLDER needs a folder. Returns an error message (via `t`, English by default), or null when the pair is valid. */
+export function visibilityError(visibility: unknown, folderId: number | null | undefined, t: Translate = translateEnglish) {
+    if (!isVideoVisibility(visibility)) return t("server.video.chooseWhoCanWatch")
+    if (visibility === VideoVisibility.FOLDER && folderId == null) return t("server.video.folderScopeNeedsFolder")
     return null
 }
 

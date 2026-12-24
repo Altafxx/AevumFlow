@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { RotateCcw, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import { permanentlyDeleteAdminVideo, restoreAdminVideo } from "@/app/action/admin"
+import { useI18n } from "@/components/i18n-provider"
 import { Button } from "@/components/ui/button"
 import {
     Dialog,
@@ -27,6 +28,7 @@ export function TrashTableV1({
     videos: AdminVideo[]
     canManage: boolean
 }) {
+    const { t, locale } = useI18n()
     const router = useRouter()
     const [pending, startTransition] = useTransition()
     const [confirmTarget, setConfirmTarget] = useState<AdminVideo | null>(null)
@@ -38,7 +40,7 @@ export function TrashTableV1({
                 toast.error(result.error)
                 return
             }
-            toast.success("Video restored")
+            toast.success(t("admin.trash.restored"))
             router.refresh()
         })
     }
@@ -53,7 +55,7 @@ export function TrashTableV1({
                 return
             }
             setConfirmTarget(null)
-            toast.success("Video permanently deleted")
+            toast.success(t("admin.trash.purged"))
             router.refresh()
         })
     }
@@ -61,32 +63,32 @@ export function TrashTableV1({
     const columns: ResourceColumn<AdminVideo>[] = [
         {
             id: "title",
-            header: "Title",
+            header: t("admin.col.title"),
             sortValue: (video) => video.title,
             cell: (video) => <span className="block max-w-64 truncate font-medium">{video.title}</span>,
         },
         {
             id: "file",
-            header: "File",
+            header: t("admin.col.file"),
             sortValue: (video) => video.filename,
             cell: (video) => <span className="block max-w-48 truncate text-muted-foreground">{video.filename}</span>,
         },
         {
             id: "owner",
-            header: "Owner",
+            header: t("admin.col.owner"),
             sortValue: (video) => video.ownerName,
             cell: (video) => displayName(video.ownerName),
         },
         {
             id: "trashed",
-            header: "Trashed",
+            header: t("admin.col.trashed"),
             className: "whitespace-nowrap",
             sortValue: (video) => (video.trashedAt ? Date.parse(video.trashedAt) : 0),
-            cell: (video) => (video.trashedAt ? formatCreatedAt(video.trashedAt) : "—"),
+            cell: (video) => (video.trashedAt ? formatCreatedAt(video.trashedAt, locale) : "—"),
         },
         {
             id: "deletesIn",
-            header: "Deletes in",
+            header: t("admin.col.deletesIn"),
             className: "whitespace-nowrap",
             sortValue: (video) => (video.trashedAt ? daysUntilPurge(video.trashedAt) : 0),
             cell: (video) => {
@@ -94,7 +96,7 @@ export function TrashTableV1({
                 return (
                     <span className="inline-flex items-center gap-1.5 text-destructive">
                         <span aria-hidden className="size-1.5 rounded-full bg-destructive" />
-                        {days <= 0 ? "Due now" : days === 1 ? "1 day" : `${days} days`}
+                        {days <= 0 ? t("admin.trash.dueNow") : t(days === 1 ? "admin.trash.days.one" : "admin.trash.days.other", { count: days })}
                     </span>
                 )
             },
@@ -111,7 +113,7 @@ export function TrashTableV1({
                                 type="button"
                                 variant="ghost"
                                 size="icon"
-                                aria-label={`Restore ${video.title}`}
+                                aria-label={t("admin.trash.restoreName", { title: video.title })}
                                 disabled={pending}
                                 onClick={() => onRestore(video)}
                             >
@@ -122,7 +124,7 @@ export function TrashTableV1({
                                 variant="ghost"
                                 size="icon"
                                 className="text-destructive hover:text-destructive"
-                                aria-label={`Delete ${video.title} forever`}
+                                aria-label={t("admin.trash.deleteForeverName", { title: video.title })}
                                 disabled={pending}
                                 onClick={() => setConfirmTarget(video)}
                             >
@@ -143,8 +145,8 @@ export function TrashTableV1({
                 getRowKey={(video) => video.id}
                 initialSorting={[{ id: "trashed", desc: true }]}
                 empty={{
-                    title: "Trash is empty",
-                    description: `Deleted videos stay here for ${TRASH_RETENTION_DAYS} days before they are permanently removed.`,
+                    title: t("admin.trash.emptyTitle"),
+                    description: t("admin.trash.emptyDescription", { days: TRASH_RETENTION_DAYS }),
                     icon: Trash2,
                 }}
             />
@@ -152,17 +154,17 @@ export function TrashTableV1({
             <Dialog open={Boolean(confirmTarget)} onOpenChange={(open) => { if (!open) setConfirmTarget(null) }}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Delete forever?</DialogTitle>
+                        <DialogTitle>{t("admin.trash.confirmTitle")}</DialogTitle>
                         <DialogDescription>
-                            This permanently deletes &ldquo;{confirmTarget?.title}&rdquo; and its video files, thumbnails, and playback links. This cannot be undone.
+                            {t("admin.trash.confirmBody", { title: confirmTarget?.title ?? "" })}
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={() => setConfirmTarget(null)} disabled={pending}>
-                            Cancel
+                            {t("common.cancel")}
                         </Button>
                         <Button type="button" variant="destructive" onClick={onDeleteForever} disabled={pending}>
-                            {pending ? "Deleting…" : "Delete forever"}
+                            {pending ? t("admin.deleting") : t("admin.trash.deleteForever")}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

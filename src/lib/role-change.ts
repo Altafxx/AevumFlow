@@ -1,4 +1,5 @@
 import { db } from "@/lib/db-client"
+import { getServerTranslations } from "@/lib/i18n/server"
 import { createLogger } from "@/lib/logger"
 
 const log = createLogger("role-change")
@@ -13,8 +14,9 @@ export async function changeUserRole(input: {
     userId: string
     nextRole: Role
 }): Promise<{ error: string } | { ok: true; transferred: boolean }> {
+    const { t } = await getServerTranslations()
     if (input.actorId === input.userId) {
-        return { error: "You cannot change your own role" }
+        return { error: t("server.common.cannotChangeOwnRole") }
     }
 
     try {
@@ -25,13 +27,13 @@ export async function changeUserRole(input: {
                 tx.user.count({ where: { role: Role.SUPER_ADMIN } }),
             ])
 
-            if (!actor || !target) return { error: "That account was not found" }
+            if (!actor || !target) return { error: t("server.common.thatAccountNotFound") }
             if (!canChangeUserRole(actor.role, target.role, input.nextRole)) {
-                return { error: "You can only change accounts below your role, up to your own role" }
+                return { error: t("server.role.ceiling") }
             }
             if (target.role === input.nextRole) return { ok: true, transferred: false }
             if (superAdminCount !== 1) {
-                return { error: "There must be exactly one super admin before this change" }
+                return { error: t("server.role.singleSuperAdmin") }
             }
 
             if (input.nextRole === Role.SUPER_ADMIN) {
@@ -45,7 +47,7 @@ export async function changeUserRole(input: {
         })
     } catch (error) {
         log.error("Could not change role", { err: error })
-        return { error: "Could not change that role" }
+        return { error: t("server.role.changeFailed") }
     }
 }
 

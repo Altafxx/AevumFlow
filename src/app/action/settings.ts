@@ -1,5 +1,6 @@
 "use server"
 import { ROUTES } from "@/lib/routes"
+import { getServerTranslations } from "@/lib/i18n/server"
 
 import { revalidatePath } from "next/cache"
 import { getActor } from "@/lib/access"
@@ -42,16 +43,17 @@ export async function updateSiteSettings(input: {
     thumbnailWorkerConcurrency?: number
     maxUploadSizeMb?: number
 }) {
+    const { t } = await getServerTranslations()
     const actor = await getActor()
     if (!actor.id || !isStaffRole(actor.role)) {
-        return { error: "You do not have permission to change these settings" }
+        return { error: t("server.settings.noPermission") }
     }
 
     if (!isHomeHoverPreview(input.homeHoverPreview)) {
-        return { error: "Choose a hover style" }
+        return { error: t("server.common.chooseHoverStyle") }
     }
 
-    const concurrencyRange = `Worker count must be between ${WORKER_CONCURRENCY_MIN} and ${WORKER_CONCURRENCY_MAX}`
+    const concurrencyRange = t("server.common.workerCountRange", { min: WORKER_CONCURRENCY_MIN, max: WORKER_CONCURRENCY_MAX })
     if (input.encodeWorkerConcurrency !== undefined && !isValidWorkerConcurrency(input.encodeWorkerConcurrency)) {
         return { error: concurrencyRange }
     }
@@ -59,7 +61,7 @@ export async function updateSiteSettings(input: {
         return { error: concurrencyRange }
     }
     if (input.maxUploadSizeMb !== undefined && !isValidMaxUploadSizeMb(input.maxUploadSizeMb)) {
-        return { error: `Max upload size must be between ${MAX_UPLOAD_SIZE_MB_MIN} and ${MAX_UPLOAD_SIZE_MB_MAX} MB` }
+        return { error: t("server.settings.maxUploadRange", { min: MAX_UPLOAD_SIZE_MB_MIN, max: MAX_UPLOAD_SIZE_MB_MAX }) }
     }
 
     await db.siteSettings.upsert({
@@ -100,9 +102,10 @@ export async function updateSiteSettings(input: {
 
 /** Ensures the caller is a signed-in staff member, returning an error payload otherwise. */
 async function requireStaff() {
+    const { t } = await getServerTranslations()
     const actor = await getActor()
     if (!actor.id || !isStaffRole(actor.role)) {
-        return { error: "You do not have permission to change these settings" as const }
+        return { error: t("server.settings.noPermission") }
     }
     return { actor }
 }
@@ -199,15 +202,16 @@ export async function sendSmtpTest(input: {
     rejectUnauthorized: boolean
     to: string
 }) {
+    const { t } = await getServerTranslations()
     const staff = await requireStaff()
     if ("error" in staff) return staff
 
     if (!await isSmtpEnabled()) {
-        return { error: "Turn SMTP on before sending a test email." }
+        return { error: t("server.settings.turnSmtpOn") }
     }
 
     const to = normalizeEmail(input.to || "")
-    if (!to) return { error: "Enter a valid recipient email" }
+    if (!to) return { error: t("server.common.enterValidRecipient") }
 
     const parsed = await composeSmtpSettings(smtpFields(input))
     if (!parsed.ok) return parsed

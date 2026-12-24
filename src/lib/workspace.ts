@@ -3,6 +3,7 @@ import { rm } from "fs/promises"
 import { join } from "path"
 import type { Prisma } from "@/generated/prisma/client"
 import { db } from "@/lib/db-client"
+import { getServerTranslations } from "@/lib/i18n/server"
 import { createLogger } from "@/lib/logger"
 
 const log = createLogger("workspace")
@@ -220,6 +221,7 @@ export async function canManageItem(
  * stored VOD, JSON, GIF, and MinIO thumbnail files. Refuses if any video in the workspace is still processing.
  */
 export async function deleteWorkspaceAndContent(workspaceId: string): Promise<{ error: string } | { ok: true; videoIds: number[] }> {
+    const { t } = await getServerTranslations()
     const workspace = await db.workspace.findUnique({
         where: { id: workspaceId },
         select: {
@@ -227,9 +229,9 @@ export async function deleteWorkspaceAndContent(workspaceId: string): Promise<{ 
             folders: { select: { path: true } },
         },
     })
-    if (!workspace) return { error: "Workspace not found" }
+    if (!workspace) return { error: t("server.workspace.notFound") }
     if (workspace.videos.some((video) => video.isProcessing)) {
-        return { error: "Wait for videos in this workspace to finish processing, then try again" }
+        return { error: t("server.workspace.waitForProcessing") }
     }
 
     const videoIds = workspace.videos.map((video) => video.id)
@@ -242,7 +244,7 @@ export async function deleteWorkspaceAndContent(workspaceId: string): Promise<{ 
         })
     } catch (error) {
         log.error("Could not delete workspace", { workspaceId, err: error })
-        return { error: "Could not delete the workspace" }
+        return { error: t("server.workspace.deleteFailed") }
     }
 
     for (const video of workspace.videos) {

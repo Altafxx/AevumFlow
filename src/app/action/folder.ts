@@ -1,5 +1,6 @@
 "use server"
 import { ROUTES } from "@/lib/routes"
+import { getServerTranslations } from "@/lib/i18n/server"
 import { db } from "@/lib/db-client"
 import { createLogger } from "@/lib/logger"
 
@@ -67,19 +68,20 @@ export async function fetchFolders() {
 
 /** Creates a folder in the current workspace with a unique name, adds the creator as a member, and revalidates folder and home pages. */
 export async function createFolder(name: string, visibility: FolderVisibility = DEFAULT_FOLDER_VISIBILITY) {
+    const { t } = await getServerTranslations()
     const trimmed = name.trim()
-    if (!trimmed) return failure("Enter a folder name")
-    if (!isFolderVisibility(visibility)) return failure("Choose a valid privacy setting")
+    if (!trimmed) return failure(t("server.folder.enterName"))
+    if (!isFolderVisibility(visibility)) return failure(t("server.common.chooseValidPrivacy"))
 
     const actor = await getActor()
     const context = await getWorkspaceContext(actor)
     if (!actor.id || !context || !canCreateInWorkspace(actor, context.current.role, Permission.FOLDER_CREATE)) {
-        return failure("You do not have permission to create folders in this workspace")
+        return failure(t("server.folder.noCreatePermission"))
     }
     const workspaceId = context.current.id
 
     const clash = await db.folder.findFirst({ where: { workspaceId, name: trimmed }, select: { id: true } })
-    if (clash) return failure("A folder with that name already exists in this workspace")
+    if (clash) return failure(t("server.folder.nameTaken"))
 
     const path = `/${workspaceId}/${randomUUID()}`
 
@@ -98,23 +100,24 @@ export async function createFolder(name: string, visibility: FolderVisibility = 
     log.info("Folder created", { event: "folder.created", userId: actor.id, workspaceId, folderId: folder.id, visibility })
     revalidatePath(ROUTES.folders)
     revalidatePath(ROUTES.home)
-    return { message: "Folder created", folder: toFolderRecord(folder) }
+    return { message: t("server.folder.created"), folder: toFolderRecord(folder) }
 }
 
 /** Updates a folder's privacy setting (creator or folder admin in the folder's workspace only) and revalidates folder, home, and upload pages. */
 export async function updateFolderVisibility(folderId: number, visibility: FolderVisibility) {
-    if (!isFolderVisibility(visibility)) return failure("Choose a valid privacy setting")
+    const { t } = await getServerTranslations()
+    if (!isFolderVisibility(visibility)) return failure(t("server.common.chooseValidPrivacy"))
 
     const actor = await getActor()
-    if (!actor.id) return failure("Sign in to update folder privacy")
+    if (!actor.id) return failure(t("server.folder.signInPrivacy"))
 
     const folder = await db.folder.findUnique({
         where: { id: folderId },
         select: { id: true, publicId: true, ownerId: true, workspaceId: true },
     })
-    if (!folder) return failure("Folder not found")
+    if (!folder) return failure(t("server.common.folderNotFound"))
     const role = await workspaceRoleFor(actor.id, folder.workspaceId)
-    if (!role) return failure("Only the folder creator or a folder admin can change its privacy")
+    if (!role) return failure(t("server.folder.onlyManagersPrivacy"))
     const isCreator = folder.ownerId === actor.id
     const membership = isCreator
         ? null
@@ -123,7 +126,7 @@ export async function updateFolderVisibility(folderId: number, visibility: Folde
             select: { role: true },
         })
     if (!isCreator && membership?.role !== FolderMemberRole.ADMIN) {
-        return failure("Only the folder creator or a folder admin can change its privacy")
+        return failure(t("server.folder.onlyManagersPrivacy"))
     }
 
     await db.folder.update({
@@ -141,15 +144,16 @@ export async function updateFolderVisibility(folderId: number, visibility: Folde
 
 /** Deletes a folder (creator or workspace Owner only), moving its videos to the workspace root and turning Folder-scope videos Private without moving files. */
 export async function deleteFolder(id: number) {
+    const { t } = await getServerTranslations()
     try {
         const actor = await getActor()
         const folder = await db.folder.findUnique({ where: { id } })
         const role = folder ? await workspaceRoleFor(actor.id, folder.workspaceId) : null
         if (!folder || !canDeleteFolder(actor, folder, role)) {
-            return failure("Permission denied")
+            return failure(t("server.common.permissionDenied"))
         }
 
-        const released = await deleteFolderAndReleaseVideos(id)
+        const released = await deleteFolderAndReleaseVideos(id, t)
         if ("error" in released) return failure(released.error)
 
         log.info("Folder deleted", { event: "folder.deleted", userId: actor.id, folderId: id })
@@ -161,12 +165,12 @@ export async function deleteFolder(id: number) {
         for (const publicId of released.videoPublicIds) revalidatePath(ROUTES.video(publicId))
         return {
             message: released.videoPublicIds.length > 0
-                ? "Folder deleted. Videos in it are now outside the folder, and folder-only videos are now private."
-                : "Folder deleted successfully",
+                ? t("server.folder.deletedWithVideos")
+                : t("server.folder.deleted"),
         }
     } catch (error) {
         log.error("Failed to delete folder", { err: error })
-        return failure("Failed to delete folder")
+        return failure(t("server.folder.deleteFailed"))
     }
 }
 
@@ -214,13 +218,14 @@ export async function fetchFoldersWithStats() {
 
 /** Loads a folder for member management, verifying the signed-in actor is a member and resolving creator/admin privileges. */
 async function folderForMembers(folderId: number) {
+    const { t } = await getServerTranslations()
     const actor = await getActor()
-    if (!actor.id) return { error: "Sign in to manage folder members" }
+    if (!actor.id) return { error: t("server.folder.signInMembers") }
     const folder = await db.folder.findUnique({
         where: { id: folderId },
         select: { id: true, publicId: true, ownerId: true, workspaceId: true, visibility: true },
     })
-    if (!folder || !(await isFolderMember(actor.id, folder.id))) return { error: "Folder not found" }
+    if (!folder || !(await isFolderMember(actor.id, folder.id))) return { error: t("server.common.folderNotFound") }
     const inWorkspace = (await workspaceRoleFor(actor.id, folder.workspaceId)) != null
     const isCreator = folder.ownerId === actor.id && inWorkspace
     const membership = !isCreator && inWorkspace
@@ -274,31 +279,32 @@ export async function addFolderMember(
     userIdOrUsername: string,
     role: FolderMemberRole = FolderMemberRole.MEMBER,
 ) {
-    if (!isFolderMemberRole(role)) return failure("Choose a valid folder role")
+    const { t } = await getServerTranslations()
+    if (!isFolderMemberRole(role)) return failure(t("server.folder.chooseValidRole"))
 
     const found = await folderForMembers(folderId)
     if (found.error != null) return failure(found.error)
-    if (!found.canManage) return failure("Only the folder creator or a folder admin can change its members")
+    if (!found.canManage) return failure(t("server.folder.onlyManagersMembers"))
     if (role === FolderMemberRole.ADMIN && !found.isCreator) {
-        return failure("Only the folder creator can add folder admins")
+        return failure(t("server.folder.onlyCreatorAddAdmins"))
     }
     if (found.folder.visibility !== FolderVisibility.INVITATION && role !== FolderMemberRole.ADMIN) {
-        return failure("Switch folder privacy to Invitation to invite workspace members")
+        return failure(t("server.folder.switchToInvitation"))
     }
 
     const trimmed = userIdOrUsername.trim()
-    if (!trimmed) return failure("Choose a workspace member or enter a username")
+    if (!trimmed) return failure(t("server.folder.chooseMember"))
 
     const normalizedUsername = trimmed.replace(/^@/, "").toLowerCase()
     const target = await db.user.findFirst({
         where: { OR: [{ id: trimmed }, { username: normalizedUsername }] },
         select: { id: true },
     })
-    if (!target) return failure("User not found")
+    if (!target) return failure(t("server.folder.userNotFound"))
     const userId = target.id
 
     const inWorkspace = await workspaceRoleFor(userId, found.folder.workspaceId)
-    if (!inWorkspace) return failure("Only members of this workspace can join its folders")
+    if (!inWorkspace) return failure(t("server.folder.onlyWorkspaceMembers"))
 
     await db.folderMember.upsert({
         where: { folderId_userId: { folderId, userId } },
@@ -314,18 +320,19 @@ export async function addFolderMember(
 
 /** Promotes or demotes an existing folder member's role; restricted to the folder creator and cannot change the creator's own role. */
 export async function setFolderMemberRole(folderId: number, userId: string, role: FolderMemberRole) {
-    if (!isFolderMemberRole(role)) return failure("Choose a valid folder role")
+    const { t } = await getServerTranslations()
+    if (!isFolderMemberRole(role)) return failure(t("server.folder.chooseValidRole"))
 
     const found = await folderForMembers(folderId)
     if (found.error != null) return failure(found.error)
-    if (!found.isCreator) return failure("Only the folder creator can change folder admin roles")
-    if (userId === found.folder.ownerId) return failure("The folder creator's role cannot be changed")
+    if (!found.isCreator) return failure(t("server.folder.onlyCreatorRoles"))
+    if (userId === found.folder.ownerId) return failure(t("server.folder.creatorRoleFixed"))
 
     const existing = await db.folderMember.findUnique({
         where: { folderId_userId: { folderId, userId } },
         select: { userId: true },
     })
-    if (!existing) return failure("Member not found in this folder")
+    if (!existing) return failure(t("server.folder.memberNotFound"))
 
     await db.folderMember.update({
         where: { folderId_userId: { folderId, userId } },
@@ -339,10 +346,11 @@ export async function setFolderMemberRole(folderId: number, userId: string, role
 
 /** Removes a member from a folder; creator and folder admins can remove regular members, only the creator can remove folder admins, and the creator cannot be removed. */
 export async function removeFolderMember(folderId: number, userId: string) {
+    const { t } = await getServerTranslations()
     const found = await folderForMembers(folderId)
     if (found.error != null) return failure(found.error)
-    if (!found.canManage) return failure("Only the folder creator or a folder admin can change its members")
-    if (userId === found.folder.ownerId) return failure("The folder creator stays a member")
+    if (!found.canManage) return failure(t("server.folder.onlyManagersMembers"))
+    if (userId === found.folder.ownerId) return failure(t("server.folder.creatorStays"))
 
     if (!found.isCreator) {
         const target = await db.folderMember.findUnique({
@@ -350,7 +358,7 @@ export async function removeFolderMember(folderId: number, userId: string) {
             select: { role: true },
         })
         if (target?.role === FolderMemberRole.ADMIN) {
-            return failure("Only the folder creator can remove a folder admin")
+            return failure(t("server.folder.onlyCreatorRemoveAdmin"))
         }
     }
 

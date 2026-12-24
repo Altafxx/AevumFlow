@@ -1,15 +1,16 @@
 "use client"
 
 import { useId, useState, type KeyboardEvent } from "react"
+import { useI18n } from "@/components/i18n-provider"
 
 type Scope = "PUBLIC" | "WORKSPACE" | "FOLDER" | "PRIVATE"
 type Group = "you" | "added" | "folder" | "workspace" | "outside"
 
-const scopes: { value: Scope; name: string; audience: string; reaches: Group[] }[] = [
-    { value: "PUBLIC", name: "Public", audience: "Anyone can watch, and the video is listed on Explore.", reaches: ["you", "added", "folder", "workspace", "outside"] },
-    { value: "WORKSPACE", name: "Workspace", audience: "Everyone in the video's workspace can watch.", reaches: ["you", "folder", "workspace"] },
-    { value: "FOLDER", name: "Folder", audience: "Only members who can open the video's folder can watch.", reaches: ["you", "folder"] },
-    { value: "PRIVATE", name: "Private", audience: "Only you, plus anyone you add by user ID, even from outside the workspace.", reaches: ["you", "added"] },
+const scopes: { value: Scope; reaches: Group[] }[] = [
+    { value: "PUBLIC", reaches: ["you", "added", "folder", "workspace", "outside"] },
+    { value: "WORKSPACE", reaches: ["you", "folder", "workspace"] },
+    { value: "FOLDER", reaches: ["you", "folder"] },
+    { value: "PRIVATE", reaches: ["you", "added"] },
 ]
 
 const crowd: Group[] = [
@@ -23,6 +24,7 @@ const crowd: Group[] = [
 
 /** Interactive landing-page demo illustrating how Public, Workspace, Folder, and Private video scopes affect audience reach. */
 export function ScopePicker() {
+    const { t } = useI18n()
     const [scope, setScope] = useState<Scope>("WORKSPACE")
     const groupId = useId()
     const current = scopes.find((item) => item.value === scope) ?? scopes[1]
@@ -43,7 +45,7 @@ export function ScopePicker() {
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <div
                     role="radiogroup"
-                    aria-label="Video scope"
+                    aria-label={t("media.scope.label")}
                     onKeyDown={onKeyDown}
                     className="inline-flex flex-wrap gap-1 rounded-full border bg-background/70 p-1 backdrop-blur"
                 >
@@ -62,13 +64,13 @@ export function ScopePicker() {
                                     checked ? "bg-[#0E7C86] text-white" : "text-muted-foreground hover:text-foreground"
                                 }`}
                             >
-                                {item.name}
+                                {t(`visibility.${item.value}.label`)}
                             </button>
                         )
                     })}
                 </div>
                 <p aria-live="polite" className="text-sm font-semibold tabular-nums">
-                    {watching} of {crowd.length} can watch
+                    {t("media.scope.watching", { watching, total: crowd.length })}
                 </p>
             </div>
 
@@ -93,16 +95,16 @@ export function ScopePicker() {
 
             <div className="mt-6 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
                 <p className="max-w-[46ch] text-sm leading-relaxed text-muted-foreground">
-                    {current.audience}
+                    {t(`media.scope.${current.value}`)}
                 </p>
                 <p className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
                     <span className="inline-flex items-center gap-2">
                         <span aria-hidden className="h-2.5 w-2.5 rounded-full ring-2 ring-[#F5A524] ring-offset-1 ring-offset-background" />
-                        You
+                        {t("media.scope.you")}
                     </span>
                     <span className="inline-flex items-center gap-2">
                         <span aria-hidden className="h-2.5 w-2.5 rounded-full outline-dashed outline-2 outline-offset-1 outline-[#0E7C86]/60 dark:outline-teal-300/60" />
-                        Added by user ID
+                        {t("media.scope.added")}
                     </span>
                 </p>
             </div>

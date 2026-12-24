@@ -1,5 +1,7 @@
 "use server"
 import { ROUTES } from "@/lib/routes"
+import { getServerTranslations } from "@/lib/i18n/server"
+import type { Translate } from "@/lib/i18n/translator"
 
 import { db } from "@/lib/db-client"
 import { createLogger } from "@/lib/logger"
@@ -47,15 +49,13 @@ function revalidateVideoLists() {
     revalidatePath(ROUTES.trash)
 }
 
-const UNKNOWN_ALLOWED_USER = "One of those users no longer exists"
-
-/** Returns an error naming any ID that is not an account, or null when all exist. */
-async function allowedUsersError(userIds: readonly string[]) {
+/** Returns an error (worded by `t`) naming any ID that is not an account, or null when all exist. */
+async function allowedUsersError(userIds: readonly string[], t: Translate) {
     if (userIds.length === 0) return null
     const found = await db.user.findMany({ where: { id: { in: [...userIds] } }, select: { id: true } })
     const known = new Set(found.map((user) => user.id))
     const missing = userIds.filter((id) => !known.has(id))
-    return missing.length > 0 ? `No account has the user ID ${missing.join(", ")}` : null
+    return missing.length > 0 ? t("server.video.noAccountIds", { ids: missing.join(", ") }) : null
 }
 
 /** Public videos from every workspace, optionally filtered by a `#tag` name. */
@@ -189,6 +189,7 @@ export async function fetchHomeVideoStatuses(ids: number[]) {
 
 /** Updates a video's title, description, and `#tags` for users who can manage the item in its workspace, then revalidates video lists and the watch page. */
 export async function updateVideoDetails(videoId: number, title: string, description?: string, tags?: string) {
+    const { t } = await getServerTranslations()
     const parsed = ownerVideoSchema.safeParse({ title, description, tags })
     if (!parsed.success) return failure(zodError(parsed.error))
     const trimmedTitle = parsed.data.title
@@ -197,7 +198,7 @@ export async function updateVideoDetails(videoId: number, title: string, descrip
     const actor = await getActor()
     const video = await db.video.findUnique({ where: { id: videoId } })
     if (!video || !(await canManageItem(actor, video, Permission.VIDEO_UPDATE))) {
-        return failure('Permission denied')
+        return failure(t("server.common.permissionDenied"))
     }
 
     let updated
@@ -210,7 +211,7 @@ export async function updateVideoDetails(videoId: number, title: string, descrip
             },
         })
     } catch (error) {
-        if (isPrismaError(error, "P2025")) return failure("Video not found")
+        if (isPrismaError(error, "P2025")) return failure(t("server.common.videoNotFound"))
         throw error
     }
 
@@ -221,21 +222,22 @@ export async function updateVideoDetails(videoId: number, title: string, descrip
     log.info("Video updated", { event: "video.updated", userId: actor.id, videoId, workspaceId: video.workspaceId })
     revalidateVideoLists()
     revalidatePath(ROUTES.video(video.publicId))
-    return { message: 'Video updated', video: updated }
+    return { message: t("server.video.updated"), video: updated }
 }
 
 /** Moves a finished video to Trash (`trashedAt` set) for users who can manage it, rejecting videos that are still processing and revalidating video pages. */
 export async function deleteVideo(videoId: number) {
+    const { t } = await getServerTranslations()
     const actor = await getActor()
     const video = await db.video.findUnique({ where: { id: videoId } })
     if (!video || !(await canManageItem(actor, video, Permission.VIDEO_DELETE))) {
-        return failure('Permission denied')
+        return failure(t("server.common.permissionDenied"))
     }
     if (video.isProcessing) {
-        return failure('Wait for this video to finish processing before deleting it')
+        return failure(t("server.common.waitForProcessing"))
     }
     if (video.trashedAt) {
-        return { message: 'Already in trash' }
+        return { message: t("server.video.alreadyInTrash") }
     }
 
     try {
@@ -244,25 +246,26 @@ export async function deleteVideo(videoId: number) {
             data: { trashedAt: new Date() },
         })
     } catch (error) {
-        if (isPrismaError(error, "P2025")) return failure("Video not found")
+        if (isPrismaError(error, "P2025")) return failure(t("server.common.videoNotFound"))
         throw error
     }
 
     log.info("Video moved to trash", { event: "video.trashed", userId: actor.id, videoId, workspaceId: video.workspaceId })
     revalidateVideoLists()
     revalidatePath(ROUTES.video(video.publicId))
-    return { message: 'Moved to trash' }
+    return { message: t("server.video.movedToTrash") }
 }
 
 /** Restores a trashed video (`trashedAt` cleared) for users who can manage it and revalidates video lists and the watch page. */
 export async function restoreVideo(videoId: number) {
+    const { t } = await getServerTranslations()
     const actor = await getActor()
     const video = await db.video.findUnique({ where: { id: videoId } })
     if (!video || !(await canManageItem(actor, video, Permission.VIDEO_DELETE))) {
-        return failure('Permission denied')
+        return failure(t("server.common.permissionDenied"))
     }
     if (!video.trashedAt) {
-        return failure('Video is not in trash')
+        return failure(t("server.common.videoNotInTrash"))
     }
 
     try {
@@ -271,37 +274,38 @@ export async function restoreVideo(videoId: number) {
             data: { trashedAt: null },
         })
     } catch (error) {
-        if (isPrismaError(error, "P2025")) return failure("Video not found")
+        if (isPrismaError(error, "P2025")) return failure(t("server.common.videoNotFound"))
         throw error
     }
 
     log.info("Video restored", { event: "video.restored", userId: actor.id, videoId, workspaceId: video.workspaceId })
     revalidateVideoLists()
     revalidatePath(ROUTES.video(video.publicId))
-    return { message: 'Video restored' }
+    return { message: t("server.video.restored") }
 }
 
 /** Permanently deletes a trashed, non-processing video's database records and stored files for users who can manage it, then revalidates video pages. */
 export async function permanentlyDeleteVideo(videoId: number) {
+    const { t } = await getServerTranslations()
     const actor = await getActor()
     const video = await db.video.findUnique({ where: { id: videoId } })
     if (!video || !(await canManageItem(actor, video, Permission.VIDEO_DELETE))) {
-        return failure('Permission denied')
+        return failure(t("server.common.permissionDenied"))
     }
     if (!video.trashedAt) {
-        return failure('Move this video to trash before deleting it permanently')
+        return failure(t("server.common.moveToTrashFirst"))
     }
     if (video.isProcessing) {
-        return failure('Wait for this video to finish processing before deleting it')
+        return failure(t("server.common.waitForProcessing"))
     }
 
     const removed = await purgeVideoPermanently(video)
-    if (!removed) return failure('Video not found')
+    if (!removed) return failure(t("server.common.videoNotFound"))
 
     log.info("Video permanently deleted", { event: "video.deleted", userId: actor.id, videoId, workspaceId: video.workspaceId })
     revalidateVideoLists()
     revalidatePath(ROUTES.video(video.publicId))
-    return { message: 'Video permanently deleted' }
+    return { message: t("server.video.permanentlyDeleted") }
 }
 
 export type TrashedVideoItem = {
@@ -361,10 +365,11 @@ export async function fetchTrashedVideos(): Promise<{ workspaceName: string; vid
 
 /** Updates a video's visibility scope and Private allowed-user list; restricted to the video's owner with `VIDEO_UPDATE` permission, then revalidates video pages. */
 export async function updateVideoPermissions(videoId: number, visibility: VideoVisibility, allowedUsers?: string[]) {
+    const { t } = await getServerTranslations()
     const actor = await getActor()
 
     if (!actor.id) {
-        return failure('Authentication required');
+        return failure(t("server.video.authRequired"));
     }
 
     const video = await db.video.findUnique({
@@ -372,13 +377,13 @@ export async function updateVideoPermissions(videoId: number, visibility: VideoV
     });
 
     if (!video || video.ownerId !== actor.id || !roleHasPermission(actor.role, Permission.VIDEO_UPDATE)) {
-        return failure('Permission denied');
+        return failure(t("server.common.permissionDenied"));
     }
 
-    const invalid = visibilityError(visibility, video.folderID)
+    const invalid = visibilityError(visibility, video.folderID, t)
     if (invalid) return failure(invalid)
     const userIds = allowedUserIdsFor(visibility, allowedUsers)
-    const unknown = await allowedUsersError(userIds)
+    const unknown = await allowedUsersError(userIds, t)
     if (unknown) return failure(unknown)
 
     let updatedVideo
@@ -392,15 +397,15 @@ export async function updateVideoPermissions(videoId: number, visibility: VideoV
             include: { allowedUsers: { select: { userId: true } } },
         });
     } catch (error) {
-        if (isPrismaError(error, "P2025")) return failure("Video not found")
-        if (isPrismaError(error, "P2003")) return failure(UNKNOWN_ALLOWED_USER)
+        if (isPrismaError(error, "P2025")) return failure(t("server.common.videoNotFound"))
+        if (isPrismaError(error, "P2003")) return failure(t("server.video.unknownAllowedUser"))
         throw error
     }
 
     log.info("Video permissions updated", { event: "video.permissions_updated", userId: actor.id, videoId, visibility })
     revalidateVideoLists()
     revalidatePath(ROUTES.video(video.publicId))
-    return { message: 'Video permissions updated', video: updatedVideo };
+    return { message: t("server.video.permissionsUpdated"), video: updatedVideo };
 }
 
 /** Validates and stores an uploaded video under `<workspace-uuid>/<video-uuid>` with an initial manifest, creates the DB record, enqueues processing jobs, and cleans up files/rows on failure. */
@@ -413,6 +418,7 @@ export async function uploadVideo(
     allowedUsers?: string[],
     tags?: string,
 ) {
+    const { t } = await getServerTranslations()
     const details = uploadDetailsSchema.safeParse({ title, description, folder: folderID })
     if (!details.success) return failure(zodError(details.error))
     const { maxUploadSizeMb } = await getSiteSettings()
@@ -424,7 +430,7 @@ export async function uploadVideo(
     const actor = await getActor()
     const context = await getWorkspaceContext(actor)
     if (!context || !canCreateInWorkspace(actor, context.current.role, Permission.VIDEO_CREATE)) {
-        return failure('You do not have permission to upload videos in this workspace')
+        return failure(t("server.video.noUploadPermission"))
     }
     const ownerId = actor.id;
     const workspaceId = context.current.id;
@@ -432,13 +438,13 @@ export async function uploadVideo(
     const folder = folderID
         ? await db.folder.findFirst({ where: { id: +folderID, workspaceId } })
         : null;
-    if (folderID && !folder) return failure('That folder is not in this workspace')
-    if (folder && !(await isFolderMember(ownerId, folder.id))) return failure('You are not a member of that folder')
+    if (folderID && !folder) return failure(t("server.video.folderNotInWorkspace"))
+    if (folder && !(await isFolderMember(ownerId, folder.id))) return failure(t("server.video.notFolderMember"))
 
-    const invalid = visibilityError(visibility, folder?.id)
+    const invalid = visibilityError(visibility, folder?.id, t)
     if (invalid) return failure(invalid)
     const userIds = allowedUserIdsFor(visibility, allowedUsers)
-    const unknown = await allowedUsersError(userIds)
+    const unknown = await allowedUsersError(userIds, t)
     if (unknown) return failure(unknown)
 
     await initializeMinio();
@@ -489,7 +495,7 @@ export async function uploadVideo(
     } catch (error) {
         await rm(storedFolder, { recursive: true, force: true }).catch(() => undefined)
         await rm(jsonpath, { force: true }).catch(() => undefined)
-        if (isPrismaError(error, "P2003")) return failure(UNKNOWN_ALLOWED_USER)
+        if (isPrismaError(error, "P2003")) return failure(t("server.video.unknownAllowedUser"))
         throw error
     }
 
@@ -501,7 +507,7 @@ export async function uploadVideo(
         await rm(storedFolder, { recursive: true, force: true }).catch(() => undefined)
         await rm(jsonpath, { force: true }).catch(() => undefined)
         log.error("Could not store the upload", { err: error })
-        return failure("Could not store the upload")
+        return failure(t("server.video.storeFailed"))
     }
 
     const tagNames = collectVideoTags(tags, description)
@@ -522,7 +528,7 @@ export async function uploadVideo(
     revalidateVideoLists()
 
     return {
-        message: 'Video uploaded',
+        message: t("server.video.uploaded"),
         video
     }
 }
