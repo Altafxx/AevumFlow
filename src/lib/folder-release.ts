@@ -48,8 +48,13 @@ export async function removeStoredVideo(path: string) {
     const storageKey = videoStorageKey(path)
     if (!storageKey || storageKey.includes("..") || storageKey.startsWith("/")) return
 
-    await rm(join(process.cwd(), "data", "vod", storageKey), { recursive: true, force: true }).catch(() => undefined)
-    await rm(join(process.cwd(), "data", "json", `${storageKey}.json`), { force: true }).catch(() => undefined)
+    const warnRemove = (target: string) => (err: unknown) => {
+        log.warn("Could not remove stored video artifact", { target, err })
+    }
+    const vodDir = join(process.cwd(), "data", "vod", storageKey)
+    const jsonFile = join(process.cwd(), "data", "json", `${storageKey}.json`)
+    await rm(vodDir, { recursive: true, force: true }).catch(warnRemove(vodDir))
+    await rm(jsonFile, { force: true }).catch(warnRemove(jsonFile))
     const gif = previewGifFile(storageKey)
-    if (gif) await rm(gif, { force: true }).catch(() => undefined)
+    if (gif) await rm(gif, { force: true }).catch(warnRemove(gif))
 }

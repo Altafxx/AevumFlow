@@ -183,6 +183,8 @@ export async function acceptWorkspaceInvite(rawToken: string) {
         }
     }
 
+    class InviteAlreadyUsedError extends Error {}
+
     try {
         await db.$transaction(async (tx) => {
             const existing = await tx.workspaceMember.findUnique({
@@ -199,10 +201,13 @@ export async function acceptWorkspaceInvite(rawToken: string) {
                     where: { id: invite.id, acceptedAt: null },
                     data: { acceptedAt: new Date() },
                 })
-                if (claimed.count === 0) throw new Error("invite already used")
+                if (claimed.count === 0) throw new InviteAlreadyUsedError()
             }
         })
     } catch (error) {
+        if (error instanceof InviteAlreadyUsedError) {
+            return failure(t("server.workspace.inviteInvalid"))
+        }
         log.error("Could not accept invite", { err: error })
         return failure(t("server.workspace.inviteInvalid"))
     }

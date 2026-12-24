@@ -178,9 +178,12 @@ export async function uploadAccountAvatar(formData: FormData): Promise<{ ok: tru
         revalidatePath(ROUTES.landing)
         return { ok: true, image }
     } catch (error) {
-        if (!(error instanceof Error)) return { error: t("server.account.avatarUploadFailed") }
-        const known = AVATAR_ERRORS[error.message]
-        return { error: known ? t(known) : error.message }
+        if (error instanceof Error) {
+            const known = AVATAR_ERRORS[error.message]
+            if (known) return { error: t(known) }
+        }
+        log.error("Avatar upload failed", { userId: actor.id, err: error })
+        return { error: t("server.account.avatarUploadFailed") }
     }
 }
 

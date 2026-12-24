@@ -364,4 +364,36 @@ describe.each(QUEUE_BACKENDS)("video-queue failure handling (%s backend)", (back
         })
         expect((await queue.claimNextJob(queue.ProcessingJobType.ENCODE))?.id).toBe(job!.id)
     })
+
+    it("never hands the same pending job to two concurrent claimNextJob callers", async () => {
+        const { video } = await createVideoWithUpload(`race-${backend}`)
+        await queue.enqueueVideoJobs(video.id)
+
+        const [first, second] = await Promise.all([
+            queue.claimNextJob(queue.ProcessingJobType.ENCODE, "worker-a"),
+            queue.claimNextJob(queue.ProcessingJobType.ENCODE, "worker-b"),
+        ])
+
+        const claimed = [first, second].filter((j): j is NonNullable<typeof j> => j !== null)
+        expect(claimed).toHaveLength(1)
+        expect(claimed[0].videoId).toBe(video.id)
+    })
+
+    it("keeps processing subsequent jobs after an earlier job fails", async () => {
+        const { video: first } = await createVideoWithUpload(`fail-first-${backend}`)
+        const { video: second } = await createVideoWithUpload(`ok-second-${backend}`)
+        await queue.enqueueVideoJobs(first.id, [queue.ProcessingJobType.ENCODE])
+        await queue.enqueueVideoJobs(second.id, [queue.ProcessingJobType.ENCODE])
+
+        const job1 = await queue.claimNextJob(queue.ProcessingJobType.ENCODE)
+        expect(job1?.videoId).toBe(first.id)
+        await queue.completeJob(job1!, queue.ProcessingJobStatus.FAILED, "ffmpeg crashed")
+
+        const job2 = await queue.claimNextJob(queue.ProcessingJobType.ENCODE)
+        expect(job2?.videoId).toBe(second.id)
+        await queue.completeJob(job2!, queue.ProcessingJobStatus.COMPLETED)
+
+        expect((await db.video.findUniqueOrThrow({ where: { id: first.id } })).isReady).toBe(false)
+        expect((await db.video.findUniqueOrThrow({ where: { id: second.id } })).isReady).toBe(true)
+    })
 })

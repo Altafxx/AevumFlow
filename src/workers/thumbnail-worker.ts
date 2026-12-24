@@ -1,7 +1,6 @@
 import Ffmpeg from 'fluent-ffmpeg';
 import { join } from 'path';
-import { Client } from 'minio';
-import defaultConfig from '../lib/default-config';
+import { minioClient } from '@/lib/minio-client';
 import { generateGifPreview } from '../lib/thumbnail-preview';
 import { mkdir, unlink } from 'fs/promises';
 import { tmpdir } from 'os';
@@ -13,17 +12,6 @@ import { probeDurationSeconds, thumbnailTimemarkSeconds } from '@/lib/thumbnail-
 import type { VideoJob } from '@/workers/resolution-worker';
 
 const log = createLogger('worker-thumbnail');
-
-// Initialize Minio client in the worker
-const config = defaultConfig();
-
-const minioClient = new Client({
-    endPoint: config.minio.endPoint,
-    port: config.minio.port,
-    useSSL: config.minio.useSSL,
-    accessKey: config.minio.accessKey,
-    secretKey: config.minio.secretKey,
-});
 
 /** Generates a hover GIF preview and WebP thumbnail for a video, uploads the thumbnail to MinIO, and updates the video record. */
 export async function processVideoThumbnail(data: VideoJob, onProgress?: (stage: string) => void) {
