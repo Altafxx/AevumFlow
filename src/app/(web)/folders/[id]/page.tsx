@@ -1,4 +1,4 @@
-import { fetchFolderPage } from "@/app/action/video"
+import { fetchFolderPage } from "@/app/action/video-reads"
 import { Button } from "@/components/ui/button"
 import { VideoGrid } from "@/components/video-grid"
 import { ROUTES } from "@/lib/routes"

@@ -10,7 +10,7 @@ import { z } from "zod";
 import { fetchMaxUploadSizeMb } from "@/app/action/settings";
 import { createUploadFormSchema, uploadFormSchema } from "@/lib/schemas/video";
 import { DEFAULT_MAX_UPLOAD_SIZE_MB } from "@/lib/upload-limit";
-import { uploadVideo } from "@/app/action/video";
+import { uploadVideo } from "@/app/action/video-upload";
 import { fetchFolders } from "@/app/action/folder";
 import { useRouter } from 'next/navigation'
 import { useI18n } from "@/components/i18n-provider";
@@ -18,7 +18,7 @@ import { AllowedUserIdsField, VisibilityChoice } from "@/components/visibility-c
 import { DEFAULT_VIDEO_VISIBILITY, VideoVisibility } from "@/lib/video-visibility";
 import { ensurePlaceholderThumbnail } from "@/lib/draw-placeholder-thumbnail";
 import { beginActiveUpload, hasActiveUpload, subscribeActiveUploads } from "@/lib/active-upload";
-import { fetchWorkspaceNav } from "@/app/action/workspace";
+import { fetchWorkspaceNav } from "@/app/action/workspace-settings";
 import { titleFromFileName } from "@/components/upload/upload-helpers";
 import { UploadDropZone } from "@/components/upload/upload-drop-zone";
 import { NO_FOLDER, UploadDetailsFields, UploadFolder } from "@/components/upload/upload-details-fields";

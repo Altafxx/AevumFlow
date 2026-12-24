@@ -4,7 +4,7 @@ import { ROUTES } from "@/lib/routes"
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-import { acceptWorkspaceInvite } from "@/app/action/workspace"
+import { acceptWorkspaceInvite } from "@/app/action/workspace-invites"
 import { Button } from "@/components/ui/button"
 import { useI18n } from "@/components/i18n-provider"
 

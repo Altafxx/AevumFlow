@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { X } from "lucide-react";
-import { fetchExploreVideos } from "../../action/video";
+import { fetchExploreVideos } from "../../action/video-reads";
 import { getSiteSettings } from "@/lib/site-settings";
 import { VideoGrid } from "@/components/video-grid";
 import { ROUTES } from "@/lib/routes";

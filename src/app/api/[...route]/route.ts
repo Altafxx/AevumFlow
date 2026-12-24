@@ -1,4 +1,4 @@
-import { fetchExploreVideos } from '@/app/action/video'
+import { fetchExploreVideos } from '@/app/action/video-reads'
 import { fetchVideoByIDWithAuth } from '@/lib/video-queries'
 import { fetchFolders } from '@/app/action/folder'
 import { Hono } from 'hono'

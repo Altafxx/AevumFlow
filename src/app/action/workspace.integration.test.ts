@@ -40,7 +40,9 @@ type TestUser = { id: string; email: string }
 
 let testDb: { root: string; cleanup: () => void }
 let db: Db
-let invites: typeof import("@/app/action/workspace")
+let invites: typeof import("@/app/action/workspace-invites")
+    & typeof import("@/app/action/workspace-members")
+    & typeof import("@/app/action/workspace-settings")
 let folders: typeof import("@/app/action/folder")
 let lib: typeof import("@/lib/workspace")
 
@@ -48,7 +50,11 @@ beforeAll(async () => {
     testDb = createTestDatabase()
     vi.spyOn(process, "cwd").mockReturnValue(testDb.root)
     db = (await import("@/lib/db-client")).db
-    invites = await import("@/app/action/workspace")
+    invites = {
+        ...(await import("@/app/action/workspace-invites")),
+        ...(await import("@/app/action/workspace-members")),
+        ...(await import("@/app/action/workspace-settings")),
+    }
     folders = await import("@/app/action/folder")
     lib = await import("@/lib/workspace")
 }, 120_000)

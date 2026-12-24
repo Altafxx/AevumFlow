@@ -53,7 +53,10 @@ type Person = { id: string; email: string; workspaceId: string }
 
 let testDb: { root: string; cleanup: () => void }
 let db: Db
-let videos: typeof import("@/app/action/video")
+let videos: typeof import("@/app/action/video-reads") &
+    typeof import("@/app/action/video-edit") &
+    typeof import("@/app/action/video-trash") &
+    typeof import("@/app/action/video-upload")
 let videoQueries: typeof import("@/lib/video-queries")
 let workspaces: typeof import("@/lib/workspace")
 let api: typeof import("@/app/api/[...route]/route")
@@ -64,7 +67,12 @@ beforeAll(async () => {
     testDb = createTestDatabase()
     vi.spyOn(process, "cwd").mockReturnValue(testDb.root)
     db = (await import("@/lib/db-client")).db
-    videos = await import("@/app/action/video")
+    videos = {
+        ...(await import("@/app/action/video-reads")),
+        ...(await import("@/app/action/video-edit")),
+        ...(await import("@/app/action/video-trash")),
+        ...(await import("@/app/action/video-upload")),
+    }
     videoQueries = await import("@/lib/video-queries")
     workspaces = await import("@/lib/workspace")
     api = await import("@/app/api/[...route]/route")

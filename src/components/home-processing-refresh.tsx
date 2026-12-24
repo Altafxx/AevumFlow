@@ -1,6 +1,6 @@
 "use client"
 
-import { fetchHomeVideoStatuses } from "@/app/action/video"
+import { fetchHomeVideoStatuses } from "@/app/action/video-reads"
 import { useRouter } from "next/navigation"
 import { useEffect, useRef } from "react"
 

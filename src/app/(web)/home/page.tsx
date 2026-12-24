@@ -1,5 +1,5 @@
 import { ROUTES } from "@/lib/routes"
-import { fetchWorkspaceHome } from "@/app/action/video"
+import { fetchWorkspaceHome } from "@/app/action/video-reads"
 import { VideoGrid } from "@/components/video-grid"
 import { getServerTranslations } from "@/lib/i18n/server"
 import { getSiteSettings } from "@/lib/site-settings"

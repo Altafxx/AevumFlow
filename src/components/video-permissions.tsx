@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { updateVideoPermissions } from "@/app/action/video";
+import { updateVideoPermissions } from "@/app/action/video-edit";
 import { VideoVisibility } from "@/lib/video-visibility";
 import { AllowedUserIdsField, VISIBILITY_ICONS, VisibilityChoice } from "@/components/visibility-choice";
 import { useI18n } from "@/components/i18n-provider";

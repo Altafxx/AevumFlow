@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
-import { fetchWorkspaceSettings } from "@/app/action/workspace"
+import { fetchWorkspaceSettings } from "@/app/action/workspace-settings"
 import { WorkspaceManager } from "@/components/workspace-manager"
 import { getServerTranslations } from "@/lib/i18n/server"
 import { ROUTES } from "@/lib/routes"

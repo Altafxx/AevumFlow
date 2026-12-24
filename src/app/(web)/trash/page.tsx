@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
-import { fetchTrashedVideos } from "@/app/action/video"
+import { fetchTrashedVideos } from "@/app/action/video-trash"
 import { TrashList } from "@/components/trash-list"
 import { ROUTES } from "@/lib/routes"
 import { getServerTranslations } from "@/lib/i18n/server"

@@ -8,7 +8,7 @@ import {
     permanentlyDeleteVideo,
     restoreVideo,
     type TrashedVideoItem,
-} from "@/app/action/video"
+} from "@/app/action/video-trash"
 import { formatBytes } from "@/components/admin/v1/format"
 import { Button } from "@/components/ui/button"
 import {

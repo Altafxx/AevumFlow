@@ -1,7 +1,8 @@
 "use client"
 import { ROUTES } from "@/lib/routes"
 
-import { deleteVideo, updateVideoDetails } from "@/app/action/video"
+import { updateVideoDetails } from "@/app/action/video-edit"
+import { deleteVideo } from "@/app/action/video-trash"
 import { Button } from "@/components/ui/button"
 import {
     Dialog,

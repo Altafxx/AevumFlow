@@ -10,7 +10,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { fetchWorkspaceNav } from "@/app/action/workspace";
+import { fetchWorkspaceNav } from "@/app/action/workspace-settings";
 import { WORKSPACE_CHANGED_EVENT, WorkspaceSwitcher } from "@/components/workspace-switcher";
 import { useMenu } from "@/hooks/use-menu";
 

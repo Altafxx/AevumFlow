@@ -8,7 +8,7 @@ import { hasSuperAdmin } from "@/lib/setup";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
-import { fetchWorkspaceNav } from "@/app/action/workspace";
+import { fetchWorkspaceNav } from "@/app/action/workspace-settings";
 import { getServerTranslations } from "@/lib/i18n/server";
 
 //eslint-disable-next-line @typescript-eslint/no-unused-vars
