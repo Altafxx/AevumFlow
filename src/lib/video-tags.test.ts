@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { collectVideoTags, extractHashtags, formatTagsInput, normalizeTag, parseTagsInput } from "./video-tags"
+import { collectVideoTags, extractHashtags, formatTagsInput, invalidTagTokens, normalizeTag, parseTagsInput } from "./video-tags"
 
 describe("video-tags", () => {
     it("normalizes single tags and rejects invalid ones", () => {
@@ -26,5 +26,12 @@ describe("video-tags", () => {
 
     it("formats tags with leading #", () => {
         expect(formatTagsInput(["tutorial", "nextjs"])).toBe("#tutorial #nextjs")
+    })
+
+    it("reports invalid tokens and supports an uncapped count", () => {
+        expect(invalidTagTokens("#ok bad!tag, # -dash #fine")).toEqual(["bad!tag", "-dash"])
+        const many = Array.from({ length: 12 }, (_, index) => `#t${index}`).join(" ")
+        expect(collectVideoTags(many, "")).toHaveLength(10)
+        expect(collectVideoTags(many, "", Number.POSITIVE_INFINITY)).toHaveLength(12)
     })
 })

@@ -20,6 +20,7 @@ import { useRouter } from 'next/navigation'
 import Link from "next/link";
 import { Label } from "@/components/ui/label";
 import { AllowedUserIdsField, VisibilityChoice } from "@/components/visibility-choice";
+import { TagsField } from "@/components/tags-field";
 import { DEFAULT_VIDEO_VISIBILITY, VideoVisibility } from "@/lib/video-visibility";
 import { DEFAULT_FOLDER_VISIBILITY, FOLDER_VISIBILITY_OPTIONS, FolderVisibility } from "@/lib/folder-visibility";
 import { ensurePlaceholderThumbnail } from "@/lib/draw-placeholder-thumbnail";
@@ -109,6 +110,7 @@ export default function Upload() {
 
     const videoRef = form.register("video");
     const selectedFolder = useWatch({ control: form.control, name: "folder" }) ?? "";
+    const watchedDescription = useWatch({ control: form.control, name: "description" }) ?? "";
     const { errors } = useFormState({ control: form.control, name: "video" });
     const videoError = errors.video?.message;
 
@@ -358,17 +360,13 @@ export default function Upload() {
                             name="tags"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Tags</FormLabel>
-                                    <FormControl>
-                                        <Input
-                                            placeholder="#tutorial #demo"
-                                            disabled={isUploading}
-                                            {...field}
-                                        />
-                                    </FormControl>
-                                    <p className="text-xs text-muted-foreground">
-                                        Use #tags separated by spaces or commas (up to 10). #tags in the description are also added.
-                                    </p>
+                                    <TagsField
+                                        id="upload-tags"
+                                        value={field.value ?? ""}
+                                        onChange={field.onChange}
+                                        description={watchedDescription}
+                                        disabled={isUploading}
+                                    />
                                     <FormMessage />
                                 </FormItem>
                             )}

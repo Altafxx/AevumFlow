@@ -17,6 +17,7 @@ export type AdminVideo = {
     createdAt: string
     folderName: string | null
     ownerName: string | null
+    tags: string[]
 }
 
 export type AdminFolder = {

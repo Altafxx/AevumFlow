@@ -21,6 +21,7 @@ import { toast } from "sonner"
 import { ownerVideoSchema } from "@/lib/schemas/video"
 import { zodError } from "@/lib/schemas/result"
 import { formatTagsInput } from "@/lib/video-tags"
+import { TagsField } from "@/components/tags-field"
 
 /** Renders edit and trash-delete icon buttons with dialogs on the video watch page, backed by `updateVideoDetails` and `deleteVideo`. */
 export function VideoManage({
@@ -137,18 +138,12 @@ export function VideoManage({
                                 onChange={(event) => setNextDescription(event.target.value)}
                             />
                         </div>
-                        <div className="flex flex-col gap-2">
-                            <Label htmlFor="video-tags">Tags</Label>
-                            <Input
-                                id="video-tags"
-                                placeholder="#tutorial #demo"
-                                value={nextTags}
-                                onChange={(event) => setNextTags(event.target.value)}
-                            />
-                            <p className="text-xs text-muted-foreground">
-                                Use #tags separated by spaces or commas (up to 10).
-                            </p>
-                        </div>
+                        <TagsField
+                            id="video-tags"
+                            value={nextTags}
+                            onChange={setNextTags}
+                            description={nextDescription}
+                        />
                         <DialogFooter>
                             <Button type="button" variant="outline" onClick={() => setEditOpen(false)} disabled={isSaving}>
                                 Cancel

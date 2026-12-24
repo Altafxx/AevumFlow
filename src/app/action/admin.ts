@@ -20,6 +20,8 @@ import { zodError } from "@/lib/schemas/result"
 import { adminVideoSchema } from "@/lib/schemas/video"
 import { isPrismaError } from "@/lib/prisma-errors"
 import { isUserBanned, parseBanDuration } from "@/lib/user-ban"
+import { collectVideoTags } from "@/lib/video-tags"
+import { syncVideoTags } from "@/lib/video-tags-db"
 import { visibilityError, VideoVisibility } from "@/lib/video-visibility"
 
 function ownerLabel(owner: { name: string | null; email: string | null } | null) {
@@ -55,6 +57,10 @@ export async function fetchAdminDirectory(): Promise<{ directory: AdminDirectory
             include: {
                 folder: { select: { name: true } },
                 owner: { select: { name: true, email: true } },
+                tags: {
+                    include: { tag: { select: { name: true } } },
+                    orderBy: { tag: { name: "asc" } },
+                },
             },
         }),
         db.folder.findMany({
@@ -103,6 +109,7 @@ export async function fetchAdminDirectory(): Promise<{ directory: AdminDirectory
             createdAt: video.createdAt.toISOString(),
             folderName: video.folder?.name ?? null,
             ownerName: ownerLabel(video.owner),
+            tags: video.tags.map((entry) => entry.tag.name),
         })),
         folders: folders.map((folder) => ({
             id: folder.id,
@@ -351,12 +358,12 @@ export async function updateUserProfile(
     return { ok: true as const }
 }
 
-/** Updates a video's title, description, and visibility scope (super admin only), clearing Private allowed users when switching away from Private, and revalidates affected pages. */
-export async function updateAdminVideo(videoId: number, title: string, description: string, visibility: VideoVisibility) {
+/** Updates a video's title, description, visibility scope, and `#tags` (super admin only), clearing Private allowed users when switching away from Private, and revalidates affected pages. */
+export async function updateAdminVideo(videoId: number, title: string, description: string, visibility: VideoVisibility, tags?: string) {
     const actor = await requireSuperAdmin()
     if (!actor) return { error: "Only the super admin can change videos" }
 
-    const parsed = adminVideoSchema.safeParse({ title, description, visibility })
+    const parsed = adminVideoSchema.safeParse({ title, description, visibility, tags })
     if (!parsed.success) return { error: zodError(parsed.error) }
     const nextTitle = parsed.data.title
     const nextDescription = parsed.data.description
@@ -379,6 +386,10 @@ export async function updateAdminVideo(videoId: number, title: string, descripti
     } catch (error) {
         if (isPrismaError(error, "P2025")) return { error: "Video not found" }
         throw error
+    }
+
+    if (tags !== undefined) {
+        await syncVideoTags(videoId, collectVideoTags(tags, nextDescription))
     }
 
     revalidatePath(ROUTES.admin)

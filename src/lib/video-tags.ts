@@ -9,35 +9,43 @@ export function normalizeTag(raw: string): string | null {
 }
 
 /** Extracts normalized `#hashtag` names from free-form text such as a video description. */
-export function extractHashtags(text: string | null | undefined): string[] {
+export function extractHashtags(text: string | null | undefined, limit = MAX_VIDEO_TAGS): string[] {
     if (!text) return []
     const seen = new Set<string>()
     for (const match of text.matchAll(HASHTAG_IN_TEXT)) {
         const tag = normalizeTag(match[1] ?? "")
         if (tag) seen.add(tag)
-        if (seen.size >= MAX_VIDEO_TAGS) break
+        if (seen.size >= limit) break
     }
     return [...seen]
 }
 
-/** Parses a space- or comma-separated `#tags` input into unique normalized tag names (up to `MAX_VIDEO_TAGS`). */
-export function parseTagsInput(input: string | null | undefined): string[] {
+/** Parses a space- or comma-separated `#tags` input into unique normalized tag names (up to `limit`). */
+export function parseTagsInput(input: string | null | undefined, limit = MAX_VIDEO_TAGS): string[] {
     if (!input) return []
     const seen = new Set<string>()
     for (const token of input.split(/[\s,]+/)) {
         const tag = normalizeTag(token)
         if (tag) seen.add(tag)
-        if (seen.size >= MAX_VIDEO_TAGS) break
+        if (seen.size >= limit) break
     }
     return [...seen]
 }
 
-/** Combines explicit tags from the tags field with any `#hashtags` found in the description, deduplicated up to `MAX_VIDEO_TAGS`. */
-export function collectVideoTags(tagsInput?: string | null, description?: string | null): string[] {
+/** Returns the non-empty tokens in a tags input that are not valid tags, so the UI can say why they were skipped. */
+export function invalidTagTokens(input: string | null | undefined): string[] {
+    if (!input) return []
+    return input
+        .split(/[\s,]+/)
+        .filter((token) => token.replace(/^#+/, "").length > 0 && normalizeTag(token) === null)
+}
+
+/** Combines explicit tags from the tags field with any `#hashtags` found in the description, deduplicated up to `limit`. */
+export function collectVideoTags(tagsInput?: string | null, description?: string | null, limit = MAX_VIDEO_TAGS): string[] {
     const seen = new Set<string>()
-    for (const tag of [...parseTagsInput(tagsInput), ...extractHashtags(description)]) {
+    for (const tag of [...parseTagsInput(tagsInput, limit), ...extractHashtags(description, limit)]) {
         seen.add(tag)
-        if (seen.size >= MAX_VIDEO_TAGS) break
+        if (seen.size >= limit) break
     }
     return [...seen]
 }
