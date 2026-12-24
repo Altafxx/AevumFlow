@@ -45,6 +45,7 @@ function resolveFormat(raw = process.env.LOG_FORMAT): LogFormat {
     return process.env.NODE_ENV === "production" ? "json" : "pretty"
 }
 
+/** Recursively serializes log metadata, expanding `Error` instances, capping nesting at depth 4, and redacting sensitive keys. */
 function serializeValue(value: unknown, depth = 0): unknown {
     if (value instanceof Error) {
         return {
@@ -97,6 +98,7 @@ export type Logger = {
     child: (bindings: LogMeta, childScope?: string) => Logger
 }
 
+/** Creates a scoped structured logger that filters by `LOG_LEVEL`, formats as JSON or pretty text via `LOG_FORMAT`, and redacts sensitive metadata keys. */
 export function createLogger(scope?: string, baseBindings: LogMeta = {}): Logger {
     const emit = (level: Exclude<LogLevel, "silent">, message: string, meta?: LogMeta | Error | unknown) => {
         if (LEVEL_RANK[level] < LEVEL_RANK[resolveLevel()]) return

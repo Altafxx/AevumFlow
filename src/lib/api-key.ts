@@ -22,6 +22,7 @@ export type ApiKeyRecord = {
     expiresAt: string | null
 }
 
+/** Generates a new `af_`-prefixed URL-safe random API key secret. */
 export function generateApiKey() {
     const token = randomBytes(32)
         .toString("base64")
@@ -31,10 +32,12 @@ export function generateApiKey() {
     return `${KEY_PREFIX}${token}`
 }
 
+/** Returns the hex-encoded SHA-256 hash stored in the database for an API key secret. */
 export function hashApiKey(secret: string) {
     return createHash("sha256").update(secret).digest("hex")
 }
 
+/** Checks whether a string matches the expected `af_` API key format before hitting the database. */
 export function isApiKeyShape(secret: string) {
     return /^af_[A-Za-z0-9_-]{40,128}$/.test(secret)
 }
@@ -89,6 +92,7 @@ function usableWorkspaceKeyWhere(workspaceId: string, now = new Date()) {
     }
 }
 
+/** Lists all non-revoked personal API keys for a user, newest first (excludes workspace keys). */
 export async function listApiKeysForUser(userId: string) {
     const rows = await db.apiKey.findMany({
         where: { userId, workspaceId: null, revokedAt: null },
@@ -98,6 +102,7 @@ export async function listApiKeysForUser(userId: string) {
     return rows.map(toRecord)
 }
 
+/** Lists all non-revoked API keys belonging to a workspace, newest first. */
 export async function listApiKeysForWorkspace(workspaceId: string) {
     const rows = await db.apiKey.findMany({
         where: { workspaceId, revokedAt: null },
@@ -109,6 +114,10 @@ export async function listApiKeysForWorkspace(workspaceId: string) {
 
 export type ApiKeyExpiryInput = ApiKeyWriteInput
 
+/**
+ * Creates a personal API key for `userId`, enforcing the 10 active (non-revoked, non-expired) key
+ * limit inside a transaction. Returns the plaintext secret once alongside the saved record.
+ */
 export async function createApiKeyForUser(userId: string, rawName: string, input?: ApiKeyExpiryInput | boolean) {
     const parsed = readApiKeyWrite(rawName, input)
     if ("error" in parsed) return parsed
@@ -148,6 +157,7 @@ export async function createApiKeyForUser(userId: string, rawName: string, input
     }
 }
 
+/** Soft-revokes a personal API key owned by `userId` by setting `revokedAt`. */
 export async function revokeApiKeyForUser(userId: string, id: string) {
     const result = await db.apiKey.updateMany({
         where: { id, userId, workspaceId: null, revokedAt: null },
@@ -157,6 +167,7 @@ export async function revokeApiKeyForUser(userId: string, id: string) {
     return { message: "API key revoked" as const }
 }
 
+/** Validates and updates the name, expiry, and allowed origin of a user's active personal API key. */
 export async function updateApiKeyForUser(userId: string, id: string, rawName: string, input: ApiKeyExpiryInput) {
     const parsed = readApiKeyWrite(rawName, input)
     if ("error" in parsed) return parsed
@@ -172,6 +183,10 @@ export async function updateApiKeyForUser(userId: string, id: string, rawName: s
     }
 }
 
+/**
+ * Creates a workspace-scoped API key, enforcing the 10 active key limit per workspace inside a
+ * transaction. Returns the plaintext secret once alongside the saved record.
+ */
 export async function createApiKeyForWorkspace(
     workspaceId: string,
     creatorUserId: string,
@@ -217,6 +232,7 @@ export async function createApiKeyForWorkspace(
     }
 }
 
+/** Soft-revokes a workspace API key by setting `revokedAt`. */
 export async function revokeApiKeyForWorkspace(workspaceId: string, id: string) {
     const result = await db.apiKey.updateMany({
         where: { id, workspaceId, revokedAt: null },
@@ -226,6 +242,7 @@ export async function revokeApiKeyForWorkspace(workspaceId: string, id: string) 
     return { message: "API key revoked" as const }
 }
 
+/** Validates and updates the name, expiry, and allowed origin of an active workspace API key. */
 export async function updateApiKeyForWorkspace(workspaceId: string, id: string, rawName: string, input: ApiKeyExpiryInput) {
     const parsed = readApiKeyWrite(rawName, input)
     if ("error" in parsed) return parsed
@@ -245,6 +262,10 @@ export type ApiKeyViewer =
     | { kind: "user"; userId: string; role: string; apiKeyId: string; allowedOrigin: string | null }
     | { kind: "workspace"; workspaceId: string; apiKeyId: string; allowedOrigin: string | null }
 
+/**
+ * Authenticates a raw API key secret, returning a user or workspace viewer or null if malformed,
+ * revoked, or expired. Throttles `lastUsedAt` database writes to at most once per minute.
+ */
 export async function viewerForApiKey(secret: string): Promise<ApiKeyViewer | null> {
     if (!isApiKeyShape(secret)) return null
     const row = await db.apiKey.findUnique({

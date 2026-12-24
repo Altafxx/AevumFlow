@@ -20,6 +20,7 @@ export const HOME_HOVER_OPTIONS: { value: HomeHoverPreview; label: string; descr
     },
 ]
 
+/** Type guard checking whether a string is a valid home hover-preview mode (`"zoom"`, `"gif"`, or `"video"`). */
 export function isHomeHoverPreview(value: string): value is HomeHoverPreview {
     return (HOME_HOVER_PREVIEWS as readonly string[]).includes(value)
 }

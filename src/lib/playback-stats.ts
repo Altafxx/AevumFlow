@@ -3,11 +3,13 @@ import { db } from "@/lib/db-client"
 
 const VIEW_WINDOW_MS = 30 * 60 * 1000
 
+/** Whether a request URI (ignoring the query string) targets `master.m3u8`, the only request that counts as a view. */
 export function isMasterPlaylist(originalUri: string) {
     const path = originalUri.split("?")[0] ?? originalUri
     return path.endsWith("/master.m3u8")
 }
 
+/** Builds the view-dedupe identity: the API key, else the user, else a truncated SHA-256 hash of the IP (never the raw IP). */
 export function playbackViewerKey(input: {
     apiKeyId?: string | null
     userId?: string | null
@@ -19,6 +21,10 @@ export function playbackViewerKey(input: {
     return `ip:${createHash("sha256").update(ip).digest("hex").slice(0, 16)}`
 }
 
+/**
+ * Counts one view per viewer per video per 30 minutes: in a transaction, refreshes the dedupe row and increments the
+ * video's `viewCount` (and the API key's `useCount` when present); repeats inside the window are ignored.
+ */
 export async function recordPlayback(input: {
     videoId: number
     viewerKey: string

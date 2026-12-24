@@ -14,6 +14,7 @@ const STANDARD_TIERS = [
     { shortSide: 360, name: '360p', bitrate: 1000 },
 ] as const;
 
+/** Rounds a pixel dimension to the nearest even number (minimum 2), as libx264/yuv420p requires. */
 export function roundToEven(value: number): number {
     return Math.max(2, Math.round(value / 2) * 2);
 }
@@ -59,6 +60,7 @@ export function getResolutions(originalWidth: number, originalHeight: number): R
         });
 }
 
+/** Names the source rendition by its short edge: a standard tier name, "4k" for anything 2160+, otherwise `<short>p`. */
 export function getOriginalResolutionName(originalWidth: number, originalHeight: number): string {
     const shortSide = Math.min(originalWidth, originalHeight);
     const exact = STANDARD_TIERS.find((tier) => tier.shortSide === shortSide);
@@ -67,6 +69,7 @@ export function getOriginalResolutionName(originalWidth: number, originalHeight:
     return `${shortSide}p`;
 }
 
+/** Returns the target bitrate (kbps) for a short edge, using the nearest lower standard tier and 1000 below 360p. */
 export function getBitrateForResolution(shortSide: number): number {
     const exact = STANDARD_TIERS.find((tier) => tier.shortSide === shortSide);
     if (exact) return exact.bitrate;

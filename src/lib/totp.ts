@@ -4,6 +4,7 @@ const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
 const STEP_SECONDS = 30
 const DIGITS = 6
 
+/** Encodes raw bytes into an unpadded RFC 4648 Base32 string. */
 export function encodeBase32(bytes: Uint8Array): string {
     let bits = 0
     let value = 0
@@ -22,6 +23,7 @@ export function encodeBase32(bytes: Uint8Array): string {
     return output
 }
 
+/** Decodes a Base32 string (ignoring whitespace, hyphens, and `=` padding) into raw bytes; throws on invalid characters. */
 export function decodeBase32(input: string): Buffer {
     const cleaned = input.toUpperCase().replace(/[\s=-]+/g, "")
     let bits = 0
@@ -40,10 +42,12 @@ export function decodeBase32(input: string): Buffer {
     return Buffer.from(bytes)
 }
 
+/** Generates a cryptographically random Base32-encoded TOTP secret (default 160 bits). */
 export function generateTotpSecret(byteLength = 20): string {
     return encodeBase32(randomBytes(byteLength))
 }
 
+/** Builds an `otpauth://totp/...` URI compatible with standard 6-digit, 30-second SHA-1 authenticator apps. */
 export function buildOtpAuthUri({
     secret,
     accountName,
@@ -64,6 +68,7 @@ export function buildOtpAuthUri({
     return `otpauth://totp/${label}?${params.toString()}`
 }
 
+/** Computes the 6-digit RFC 6238 TOTP code for a Base32 secret at the given timestamp. */
 export function generateTotpCode(secret: string, timeMs = Date.now()): string {
     const key = decodeBase32(secret)
     const counter = Math.floor(timeMs / 1000 / STEP_SECONDS)
@@ -82,6 +87,7 @@ export function generateTotpCode(secret: string, timeMs = Date.now()): string {
     return String(binary % 10 ** DIGITS).padStart(DIGITS, "0")
 }
 
+/** Verifies a 6-digit TOTP code in constant time across `±window` 30-second steps around `timeMs`. */
 export function verifyTotpCode(secret: string, code: string, window = 1, timeMs = Date.now()): boolean {
     const normalized = code.replace(/\s+/g, "")
     if (!/^\d{6}$/.test(normalized)) return false

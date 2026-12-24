@@ -16,6 +16,7 @@ const MIME_BY_EXT: Record<string, AvatarFormat["mime"]> = {
     ".gif": "image/gif",
 }
 
+/** Sniffs the image format (JPEG, PNG, GIF, or WebP) from magic bytes, returning null for unsupported or truncated data. */
 export function detectAvatarFormat(bytes: Uint8Array): AvatarFormat | null {
     if (bytes.length < 12) return null
     // JPEG: FF D8 FF
@@ -68,12 +69,14 @@ function safeUserId(userId: string): string | null {
     return trimmed
 }
 
+/** Returns the directory where user avatar files are stored, honoring `AVATAR_STORAGE_DIR` when set. */
 export function avatarDir(): string {
     const base = process.env.AVATAR_STORAGE_DIR?.trim()
     if (base) return path.resolve(base)
     return path.join(process.cwd(), "data", "previews", "avatars")
 }
 
+/** Removes all stored avatar files for a user across any file extension; ignores missing directories or invalid IDs. */
 export async function deleteAvatarFiles(userId: string): Promise<void> {
     const safe = safeUserId(userId)
     if (!safe) return
@@ -92,6 +95,7 @@ export async function deleteAvatarFiles(userId: string): Promise<void> {
     )
 }
 
+/** Validates size and image magic bytes, deletes any prior avatar for the user, and writes the new file to `avatarDir()`. */
 export async function saveAvatarFile(userId: string, bytes: Uint8Array): Promise<AvatarFormat> {
     const safe = safeUserId(userId)
     if (!safe) {
@@ -115,6 +119,7 @@ export async function saveAvatarFile(userId: string, bytes: Uint8Array): Promise
     return format
 }
 
+/** Reads a user's stored avatar bytes and MIME type from `avatarDir()`, or returns null if none exists or the ID is invalid. */
 export async function readAvatarFile(userId: string): Promise<{ bytes: Buffer; mime: AvatarFormat["mime"] } | null> {
     const safe = safeUserId(userId)
     if (!safe) return null

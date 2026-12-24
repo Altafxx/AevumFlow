@@ -16,6 +16,10 @@ function generateSixDigitCode(): string {
     return String(randomInt(0, 1_000_000)).padStart(6, "0")
 }
 
+/**
+ * Generates and stores a pending TOTP secret (`totpEnabled: false`) for the user
+ * and returns the secret, `otpauth://` URI, and QR code data URL for authenticator enrollment.
+ */
 export async function beginTotpSetup(userId: string): Promise<
     | { ok: true; secret: string; otpauthUri: string; qrDataUrl: string }
     | { error: string }
@@ -39,6 +43,7 @@ export async function beginTotpSetup(userId: string): Promise<
     return { ok: true, secret, otpauthUri, qrDataUrl }
 }
 
+/** Verifies a 6-digit code against the user's pending TOTP secret and activates TOTP (`totpEnabled: true`). */
 export async function confirmTotpSetup(userId: string, code: string): Promise<{ ok: true } | { error: string }> {
     const user = await db.user.findUnique({
         where: { id: userId },
@@ -58,6 +63,7 @@ export async function confirmTotpSetup(userId: string, code: string): Promise<{ 
     return { ok: true }
 }
 
+/** Disables TOTP and clears the stored secret after verifying the user's current password (if one is set). */
 export async function disableTotp(userId: string, currentPassword: string): Promise<{ ok: true } | { error: string }> {
     const user = await db.user.findUnique({
         where: { id: userId },
@@ -76,6 +82,7 @@ export async function disableTotp(userId: string, currentPassword: string): Prom
     return { ok: true }
 }
 
+/** Enables email-based 2FA for the user, requiring a saved email address and active SMTP delivery. */
 export async function enableEmailTwoFactor(userId: string): Promise<{ ok: true } | { error: string }> {
     const user = await db.user.findUnique({
         where: { id: userId },
@@ -94,6 +101,7 @@ export async function enableEmailTwoFactor(userId: string): Promise<{ ok: true }
     return { ok: true }
 }
 
+/** Disables email-based 2FA and clears pending login challenges after verifying the user's current password (if one is set). */
 export async function disableEmailTwoFactor(userId: string, currentPassword: string): Promise<{ ok: true } | { error: string }> {
     const user = await db.user.findUnique({
         where: { id: userId },
@@ -113,6 +121,7 @@ export async function disableEmailTwoFactor(userId: string, currentPassword: str
     return { ok: true }
 }
 
+/** Replaces any pending login 2FA challenge with a fresh 10-minute 6-digit code and emails it to the user. */
 export async function sendLoginTwoFactorEmail(userId: string): Promise<{ ok: true } | { error: string }> {
     const user = await db.user.findUnique({
         where: { id: userId },
@@ -148,6 +157,10 @@ export async function sendLoginTwoFactorEmail(userId: string): Promise<{ ok: tru
     }
 }
 
+/**
+ * Verifies a 6-digit login 2FA email code in constant time, incrementing failed attempts (max 5)
+ * and deleting all challenges for the user on success.
+ */
 export async function verifyLoginTwoFactorEmail(userId: string, code: string): Promise<boolean> {
     const normalized = code.replace(/\s+/g, "")
     if (!/^\d{6}$/.test(normalized)) return false

@@ -3,6 +3,10 @@ import { getActor } from "@/lib/access"
 import { watchViewerFor } from "@/lib/workspace"
 import { canWatchVideo } from "@/lib/watch-access"
 
+/**
+ * Loads a video by public ID with its folder, versions, owner, and workspace, returning null when it does not exist or the
+ * current actor fails `canWatchVideo` (including trashed videos).
+ */
 export async function fetchVideoByIDWithAuth(publicId: string) {
     const actor = await getActor()
     const video = await db.video.findUnique({

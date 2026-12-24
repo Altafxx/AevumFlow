@@ -8,6 +8,10 @@ function ownerLabel(owner: { name: string | null; email: string | null } | null)
     return owner?.name || owner?.email || null
 }
 
+/**
+ * Builds personal statistics for the signed-in user: their own videos (including trashed), folders, storage, views, and
+ * personal (non-workspace) API keys. Returns null for guests or roles without own statistics.
+ */
 export async function fetchOwnUsageStatistics(): Promise<UsageStatistics | null> {
     const actor = await getActor()
     if (!actor.id || !hasOwnStatistics(actor.role)) return null

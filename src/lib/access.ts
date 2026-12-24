@@ -7,6 +7,7 @@ export type Actor =
     | { id: string; role: Role }
     | { id: null; role: null }
 
+/** Resolves the current signed-in actor and fresh site role from the NextAuth session and database, or `{ id: null, role: null }` when unauthenticated. */
 export async function getActor(): Promise<Actor> {
     const session = await getServerSession(authOptions)
     const sessionId = session?.user?.id ?? null
@@ -22,6 +23,7 @@ export async function getActor(): Promise<Actor> {
     return { id: null, role: null }
 }
 
+/** Loads the current actor and reports whether they are signed in and hold the required site `permission`. */
 export async function requirePermission(permission: Permission) {
     const actor = await getActor()
     const allowed = actor.id != null && roleHasPermission(actor.role, permission)

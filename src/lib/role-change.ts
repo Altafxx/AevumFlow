@@ -4,6 +4,10 @@ import { createLogger } from "@/lib/logger"
 const log = createLogger("role-change")
 import { Role, canChangeUserRole, isRole } from "@/lib/permission-map"
 
+/**
+ * Updates another user's site role inside a transaction while preserving the single `SUPER_ADMIN`
+ * invariant and role-ceiling rules. Promoting a user to `SUPER_ADMIN` demotes the acting super admin to `ADMIN`.
+ */
 export async function changeUserRole(input: {
     actorId: string
     userId: string
@@ -45,6 +49,7 @@ export async function changeUserRole(input: {
     }
 }
 
+/** Parses a raw string into a valid site `Role`, or returns null if unrecognized. */
 export function parseRole(value: string): Role | null {
     return isRole(value) ? value : null
 }

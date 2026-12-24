@@ -11,6 +11,10 @@ export {
     trashExpiresAt,
 } from "@/lib/trash-retention"
 
+/**
+ * Permanently deletes a video's DB records (versions, then the video) and its stored files. Returns false if the video
+ * was already deleted concurrently, in which case files are left alone.
+ */
 export async function purgeVideoPermanently(video: { id: number; path: string }) {
     try {
         await db.videoVersion.deleteMany({ where: { videoId: video.id } })

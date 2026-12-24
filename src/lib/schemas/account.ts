@@ -30,6 +30,7 @@ export const userProfileDetailsSchema = z.object({
     dateOfBirth: dateOfBirthSchema,
 })
 
+/** Joins non-empty trimmed name parts into a single display name. */
 export function fullNameFromParts(parts: { firstName?: string | null; middleName?: string | null; lastName?: string | null }) {
     return [parts.firstName, parts.middleName, parts.lastName]
         .map((part) => part?.trim() ?? "")

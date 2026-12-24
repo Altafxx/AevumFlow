@@ -1,5 +1,6 @@
 export const API_KEY_EXPIRY_MONTHS = 3
 
+/** Advances a UTC date by `months` calendar months, clamping to the last day of the target month on overflow. */
 export function addCalendarMonths(date: Date, months: number) {
     const next = new Date(date.getTime())
     const day = next.getUTCDate()
@@ -8,16 +9,19 @@ export function addCalendarMonths(date: Date, months: number) {
     return next
 }
 
+/** Returns the default API key expiry date (3 calendar months from `from`). */
 export function defaultApiKeyExpiry(from = new Date()) {
     return addCalendarMonths(from, API_KEY_EXPIRY_MONTHS)
 }
 
+/** Returns true if `expiresAt` is a valid timestamp at or before `now` (null means no expiry). */
 export function isApiKeyExpired(expiresAt: Date | string | null, now = new Date()) {
     if (!expiresAt) return false
     const time = expiresAt instanceof Date ? expiresAt.getTime() : new Date(expiresAt).getTime()
     return Number.isFinite(time) && time <= now.getTime()
 }
 
+/** Formats a local `Date` as a `YYYY-MM-DD` string for HTML date inputs. */
 export function toDateInputValue(date: Date) {
     const year = date.getFullYear()
     const month = String(date.getMonth() + 1).padStart(2, "0")

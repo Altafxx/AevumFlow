@@ -12,6 +12,7 @@ export type WatchTarget = {
     trashedAt?: Date | null
 }
 
+/** Narrows a raw site role string to a `Role`, or null when missing or unrecognized (treated as no watch permission). */
 export function watchRole(role: string | null | undefined): Role | null {
     return role && isRole(role) ? role : null
 }

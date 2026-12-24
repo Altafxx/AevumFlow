@@ -29,11 +29,13 @@ export type WorkspaceContext = {
     workspaces: WorkspaceSummary[]
 }
 
+/** Builds the default display name for a user's personal workspace from their name or email prefix. */
 export function personalWorkspaceName(user: { name?: string | null; email?: string | null }) {
     const label = user.name?.trim() || user.email?.trim().split("@")[0] || "My"
     return `${label}'s workspace`
 }
 
+/** Creates a personal workspace owned by `userId` with an initial `OWNER` membership, or returns null if the user does not exist. */
 export async function createPersonalWorkspace(userId: string) {
     const user = await db.user.findUnique({ where: { id: userId }, select: { name: true, email: true } })
     if (!user) return null
@@ -76,6 +78,7 @@ export async function getWorkspaceContext(actor: Actor): Promise<WorkspaceContex
     return { current, workspaces }
 }
 
+/** Persists the selected workspace ID in an httpOnly cookie (checked against membership on read). */
 export async function setCurrentWorkspaceCookie(workspaceId: string) {
     ;(await cookies()).set(WORKSPACE_COOKIE, workspaceId, {
         httpOnly: true,
@@ -86,16 +89,19 @@ export async function setCurrentWorkspaceCookie(workspaceId: string) {
     })
 }
 
+/** Removes the current workspace selection cookie. */
 export async function clearCurrentWorkspaceCookie() {
     ;(await cookies()).delete(WORKSPACE_COOKIE)
 }
 
+/** Returns the IDs of all workspaces the user belongs to, or an empty array when signed out. */
 export async function memberWorkspaceIds(userId: string | null) {
     if (!userId) return []
     const memberships = await db.workspaceMember.findMany({ where: { userId }, select: { workspaceId: true } })
     return memberships.map((membership) => membership.workspaceId)
 }
 
+/** Prisma filter matching folders accessible to `userId` based on folder privacy (`WORKSPACE`, `PRIVATE` creator, or `INVITATION` member). */
 export function accessibleFolderWhere(userId: string): Prisma.FolderWhereInput {
     return {
         OR: [
@@ -106,6 +112,7 @@ export function accessibleFolderWhere(userId: string): Prisma.FolderWhereInput {
     }
 }
 
+/** In-memory equivalent of `accessibleFolderWhere`: checks whether a workspace member can access a folder under its privacy setting. */
 export function canAccessFolder(
     userId: string,
     folder: { visibility: FolderVisibility; ownerId: string | null; members: readonly { userId: string }[] },
@@ -115,6 +122,7 @@ export function canAccessFolder(
     return folder.members.some((member) => member.userId === userId)
 }
 
+/** Returns the IDs of all folders the user can access across workspaces they belong to. */
 export async function memberFolderIds(userId: string | null) {
     if (!userId) return []
     const folders = await db.folder.findMany({
@@ -133,6 +141,7 @@ export async function watchViewerFor(actor: Actor): Promise<VisibilityViewer> {
     return { id: actor.id, role: actor.role, workspaceIds, folderIds }
 }
 
+/** Returns true if `userId` belongs to the folder's workspace and satisfies the folder's privacy rules. */
 export async function isFolderMember(userId: string | null, folderId: number) {
     if (!userId) return false
     const folder = await db.folder.findFirst({
@@ -166,6 +175,7 @@ export function canDeleteFolder(actor: Actor, folder: { ownerId: string | null }
     return folder.ownerId === actor.id || role === WorkspaceRole.OWNER
 }
 
+/** Looks up a user's role in a specific workspace, or returns null if they are not a member. */
 export async function workspaceRoleFor(userId: string | null, workspaceId: string): Promise<WorkspaceRole | null> {
     if (!userId) return null
     const membership = await db.workspaceMember.findUnique({
@@ -195,6 +205,7 @@ export function canManageWorkspaceItem(
     return workspaceRoleHas(role, "CONTENT_MANAGE_ANY")
 }
 
+/** Resolves the actor's role in the item's workspace and checks whether they can manage it with `permission`. */
 export async function canManageItem(
     actor: Actor,
     item: { ownerId: string | null; workspaceId: string },
@@ -204,6 +215,10 @@ export async function canManageItem(
     return canManageWorkspaceItem(actor, item, role, permission)
 }
 
+/**
+ * Deletes a workspace and all of its folders, videos, and versions from the database, then removes
+ * stored VOD, JSON, GIF, and MinIO thumbnail files. Refuses if any video in the workspace is still processing.
+ */
 export async function deleteWorkspaceAndContent(workspaceId: string): Promise<{ error: string } | { ok: true; videoIds: number[] }> {
     const workspace = await db.workspace.findUnique({
         where: { id: workspaceId },

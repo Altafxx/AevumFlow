@@ -6,10 +6,12 @@ import { promisify } from "util"
 
 const execFileAsync = promisify(execFile)
 
+/** Returns the on-disk path to the generated WebP placeholder thumbnail (`data/placeholder/thumbnail.webp`). */
 export function storedPlaceholderThumbnailPath() {
     return path.join(process.cwd(), "data", "placeholder", "thumbnail.webp")
 }
 
+/** Reports whether the placeholder thumbnail file currently exists on disk. */
 export async function placeholderThumbnailExists() {
     try {
         await access(storedPlaceholderThumbnailPath())
@@ -29,6 +31,7 @@ function isPng(bytes: Buffer) {
     return bytes.length > 8 && bytes[0] === 0x89 && bytes.toString("ascii", 1, 4) === "PNG"
 }
 
+/** Atomically writes the placeholder thumbnail as WebP (converting PNG input via FFmpeg), skipping if it already exists and `overwrite` is false. */
 export async function storePlaceholderThumbnail(bytes: Buffer, overwrite: boolean) {
     const target = storedPlaceholderThumbnailPath()
     if (!overwrite && await placeholderThumbnailExists()) return

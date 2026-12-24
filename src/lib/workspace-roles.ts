@@ -31,10 +31,12 @@ const WORKSPACE_ROLE_RANK: Record<WorkspaceRole, number> = {
     [WorkspaceRole.OWNER]: 3,
 }
 
+/** Type guard checking whether a string is a valid `WorkspaceRole` enum value. */
 export function isWorkspaceRole(value: string): value is WorkspaceRole {
     return (WORKSPACE_ROLES as readonly string[]).includes(value)
 }
 
+/** Returns true if the given workspace role grants `permission` (false for null/undefined). */
 export function workspaceRoleHas(role: WorkspaceRole | null | undefined, permission: WorkspacePermission) {
     return role ? WORKSPACE_ROLE_PERMISSIONS[role].includes(permission) : false
 }
@@ -56,11 +58,13 @@ export function canChangeWorkspaceRole(actorRole: WorkspaceRole, targetRole: Wor
     return WORKSPACE_ROLE_RANK[nextRole] <= WORKSPACE_ROLE_RANK[actorRole]
 }
 
+/** Returns true if an actor with `MEMBER_MANAGE` outranks the target member and may remove them. */
 export function canRemoveWorkspaceMember(actorRole: WorkspaceRole, targetRole: WorkspaceRole) {
     if (!workspaceRoleHas(actorRole, "MEMBER_MANAGE")) return false
     return WORKSPACE_ROLE_RANK[targetRole] < WORKSPACE_ROLE_RANK[actorRole]
 }
 
+/** Formats a workspace role for UI display, defaulting to `"Viewer"` when unset. */
 export function formatWorkspaceRole(role: WorkspaceRole | null | undefined) {
     switch (role) {
         case WorkspaceRole.OWNER:

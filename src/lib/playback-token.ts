@@ -19,11 +19,16 @@ function decode(value: string) {
     return Buffer.from(padded + pad, "base64")
 }
 
+/** Extracts the storage key (the part between `/video/` and `.json`) from a playback path; empty string if absent. */
 export function videoFileKey(path: string) {
     const match = path.match(/\/video\/(.+?)\.json/)
     return match?.[1] ?? ""
 }
 
+/**
+ * Issues an `afp.`-prefixed HMAC-signed playback token (signed with NEXTAUTH_SECRET) binding the viewer, optional workspace,
+ * and the video's storage key, valid for 4 hours.
+ */
 export function createPlaybackToken(userId: string | null, path: string, workspaceId: string | null = null) {
     const fileKey = videoFileKey(path)
     const body = encode(Buffer.from(JSON.stringify({
@@ -36,6 +41,7 @@ export function createPlaybackToken(userId: string | null, path: string, workspa
     return `${PREFIX}${body}.${sig}`
 }
 
+/** Verifies a playback token's signature (timing-safe), shape, and expiry; returns its user, workspace, and file key, or null. */
 export function verifyPlaybackToken(token: string) {
     if (!token.startsWith(PREFIX)) return null
     const rest = token.slice(PREFIX.length)

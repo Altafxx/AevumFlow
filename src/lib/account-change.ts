@@ -91,6 +91,10 @@ async function clearExpired(userId: string) {
     })
 }
 
+/**
+ * Builds the `AccountSettingsView` for a user after pruning expired change challenges,
+ * deriving the current email/password verification steps and username cooldown timestamp.
+ */
 export async function accountSettingsFor(userId: string): Promise<AccountSettingsView | null> {
     await clearExpired(userId)
     const user = await db.user.findUnique({
@@ -161,6 +165,7 @@ export async function accountSettingsFor(userId: string): Promise<AccountSetting
     }
 }
 
+/** Toggles the signed-in user's `isPrivate` profile flag and returns the refreshed account settings view. */
 export async function updateAccountPrivacy(isPrivate: boolean): Promise<Result> {
     const user = await signedInUser()
     if (!user) return { error: "Sign in to update your privacy settings" }
@@ -174,6 +179,7 @@ export async function updateAccountPrivacy(isPrivate: boolean): Promise<Result> 
     return settings ? { ok: true, settings } : { error: "Account not found" }
 }
 
+/** Returns the `AccountSettingsView` for the currently signed-in user, or null when unauthenticated. */
 export async function getAccountSettings() {
     const actor = await getActor()
     if (!actor.id) return null
@@ -189,6 +195,7 @@ async function signedInUser() {
     })
 }
 
+/** Validates and updates the signed-in user's name parts, derived full display name, and optional date of birth. */
 export async function updateAccountProfileDetails(input: {
     firstName: string
     middleName?: string
@@ -219,6 +226,10 @@ export async function updateAccountProfileDetails(input: {
     return settings ? { ok: true, settings } : { error: "Account not found" }
 }
 
+/**
+ * Changes the signed-in user's username, enforcing a 24-hour change cooldown, uniqueness,
+ * and a 7-day hold (`previousUsername`) on recently released usernames.
+ */
 export async function updateAccountUsername(rawUsername: string): Promise<Result> {
     const user = await signedInUser()
     if (!user) return { error: "Sign in to update your username" }
@@ -305,6 +316,10 @@ async function recentChallenge(userId: string, purpose: string) {
     return null
 }
 
+/**
+ * Generates a salted 6-digit 10-minute challenge code, stores its hash, and emails it to `input.to`.
+ * Enforces a 60-second resend cooldown and deletes the challenge row if email delivery fails.
+ */
 async function issueCode(input: {
     userId: string
     purpose: string
@@ -351,6 +366,10 @@ async function issueCode(input: {
     return { ok: true as const }
 }
 
+/**
+ * Verifies a 6-digit challenge code in constant time, deleting expired challenges
+ * and incrementing or invalidating after 5 failed attempts.
+ */
 async function verifyCode(userId: string, purpose: string, code: string): Promise<{ error: string } | { ok: true; target: string | null }> {
     const normalized = code.trim()
     if (!/^\d{6}$/.test(normalized)) return { error: "Enter the 6-digit code" as const }
@@ -399,6 +418,7 @@ async function currentPasswordMatches(hashedPassword: string | null, currentPass
     return compare(currentPassword, hashedPassword)
 }
 
+/** Validates and updates the signed-in user's display name. */
 export async function updateAccountName(name: string): Promise<Result> {
     const user = await signedInUser()
     if (!user) return { error: "Sign in to change your account" }
@@ -412,6 +432,7 @@ export async function updateAccountName(name: string): Promise<Result> {
     return settings ? { ok: true, settings } : { error: "Could not update the name" }
 }
 
+/** Emails a verification code to the user's current address to start an email change, clearing any prior new-email steps. */
 export async function sendCurrentEmailCode(): Promise<Result> {
     const user = await signedInUser()
     if (!user) return { error: "Sign in to change your account" }
@@ -435,6 +456,7 @@ export async function sendCurrentEmailCode(): Promise<Result> {
     return settings ? { ok: true, settings } : { error: "Could not send the code" }
 }
 
+/** Verifies the current-email challenge code and creates a 15-minute unlock challenge allowing a new email to be entered. */
 export async function verifyCurrentEmailCode(code: string): Promise<Result> {
     const user = await signedInUser()
     if (!user) return { error: "Sign in to change your account" }
@@ -461,6 +483,10 @@ async function emailAvailable(userId: string, email: string) {
     return true
 }
 
+/**
+ * Validates availability of the requested new email and sends it a verification code.
+ * Requires the current-email unlock challenge when the account already has an email.
+ */
 export async function sendNewEmailCode(email: string): Promise<Result> {
     const user = await signedInUser()
     if (!user) return { error: "Sign in to change your account" }
@@ -493,6 +519,7 @@ export async function sendNewEmailCode(email: string): Promise<Result> {
     return settings ? { ok: true, settings } : { error: "Could not send the code" }
 }
 
+/** Verifies the new-email challenge code, updates `email` and `emailVerified`, and clears all email-change challenges. */
 export async function verifyNewEmailCode(code: string): Promise<Result> {
     const user = await signedInUser()
     if (!user) return { error: "Sign in to change your account" }
@@ -525,6 +552,10 @@ export async function verifyNewEmailCode(code: string): Promise<Result> {
     return settings ? { ok: true, settings } : { error: "Could not change the email" }
 }
 
+/**
+ * Updates the signed-in user's email directly using their current password.
+ * Blocked when email-change codes are enabled and SMTP is configured.
+ */
 export async function updateEmailWithPassword(email: string, currentPassword: string): Promise<Result> {
     const user = await signedInUser()
     if (!user) return { error: "Sign in to change your account" }
@@ -555,6 +586,7 @@ export async function updateEmailWithPassword(email: string, currentPassword: st
     return settings ? { ok: true, settings } : { error: "Could not change the email" }
 }
 
+/** Emails a verification code to the signed-in user's address to authorize a password change, clearing any prior unlock. */
 export async function sendPasswordCode(): Promise<Result> {
     const user = await signedInUser()
     if (!user) return { error: "Sign in to change your account" }
@@ -578,6 +610,7 @@ export async function sendPasswordCode(): Promise<Result> {
     return settings ? { ok: true, settings } : { error: "Could not send the code" }
 }
 
+/** Verifies the password-change email code and creates a 15-minute unlock challenge allowing a new password to be saved. */
 export async function verifyPasswordCode(code: string): Promise<Result> {
     const user = await signedInUser()
     if (!user) return { error: "Sign in to change your account" }
@@ -595,6 +628,7 @@ export async function verifyPasswordCode(code: string): Promise<Result> {
     return settings ? { ok: true, settings } : { error: "Could not confirm the code" }
 }
 
+/** Validates the new password, saves its bcrypt hash, and clears pending password-change challenges. */
 async function savePassword(userId: string, password: string, confirmation: string): Promise<Result> {
     const invalid = passwordError(password, confirmation)
     if (invalid) return fail(userId, invalid)
@@ -610,6 +644,7 @@ async function savePassword(userId: string, password: string, confirmation: stri
     return settings ? { ok: true, settings } : { error: "Could not update the password" }
 }
 
+/** Updates the signed-in user's password after confirming an active password-unlock email challenge. */
 export async function updatePasswordAfterCode(password: string, confirmation: string): Promise<Result> {
     const user = await signedInUser()
     if (!user) return { error: "Sign in to change your account" }
@@ -623,6 +658,10 @@ export async function updatePasswordAfterCode(password: string, confirmation: st
     return savePassword(user.id, password, confirmation)
 }
 
+/**
+ * Updates the signed-in user's password after checking `currentPassword`.
+ * Blocked when password-change email codes are required and the account has an email.
+ */
 export async function updatePasswordWithCurrent(currentPassword: string, password: string, confirmation: string): Promise<Result> {
     const user = await signedInUser()
     if (!user) return { error: "Sign in to change your account" }
@@ -633,6 +672,7 @@ export async function updatePasswordWithCurrent(currentPassword: string, passwor
     return savePassword(user.id, password, confirmation)
 }
 
+/** Clears the pending new-email verification challenge so the user can enter a different address. */
 export async function restartNewEmail(): Promise<Result> {
     const user = await signedInUser()
     if (!user) return { error: "Sign in to change your account" }
@@ -643,6 +683,7 @@ export async function restartNewEmail(): Promise<Result> {
     return settings ? { ok: true, settings } : { error: "Could not change the email" }
 }
 
+/** Cancels an in-progress email change by deleting all email-change challenges for the signed-in user. */
 export async function cancelEmailChange(): Promise<Result> {
     const user = await signedInUser()
     if (!user) return { error: "Sign in to change your account" }
@@ -653,6 +694,7 @@ export async function cancelEmailChange(): Promise<Result> {
     return settings ? { ok: true, settings } : { error: "Could not cancel the email change" }
 }
 
+/** Cancels an in-progress password change by deleting all password-change challenges for the signed-in user. */
 export async function cancelPasswordReset(): Promise<Result> {
     const user = await signedInUser()
     if (!user) return { error: "Sign in to change your account" }

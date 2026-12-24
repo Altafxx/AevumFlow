@@ -2,6 +2,7 @@ import { z } from "zod"
 import { DEFAULT_MAX_UPLOAD_SIZE_MB, mbToBytes } from "@/lib/upload-limit"
 import { VIDEO_VISIBILITIES } from "@/lib/video-visibility"
 
+/** Whether a value is a `File`, or a File-like object (name, size, type, arrayBuffer) on runtimes without a global `File`. */
 export function isUploadedFile(value: unknown): value is File {
     if (typeof File === "function" && value instanceof File) return true
     if (typeof value !== "object" || value === null) return false
@@ -20,6 +21,7 @@ export const uploadDetailsSchema = z.object({
     folder: z.string().optional(),
 })
 
+/** Server-side schema for an uploaded video file: non-empty, a `video/*` type, and within the configured max upload size. */
 export function createUploadFileSchema(maxUploadSizeMb = DEFAULT_MAX_UPLOAD_SIZE_MB) {
     const maxBytes = mbToBytes(maxUploadSizeMb)
     return z.custom<File>(isUploadedFile, {
@@ -32,6 +34,7 @@ export function createUploadFileSchema(maxUploadSizeMb = DEFAULT_MAX_UPLOAD_SIZE
 
 export const uploadFileSchema = createUploadFileSchema(DEFAULT_MAX_UPLOAD_SIZE_MB)
 
+/** Client upload form schema: upload details plus a `FileList` whose first file is a video within the max upload size. */
 export function createUploadFormSchema(maxUploadSizeMb = DEFAULT_MAX_UPLOAD_SIZE_MB) {
     const maxBytes = mbToBytes(maxUploadSizeMb)
     return uploadDetailsSchema.extend({

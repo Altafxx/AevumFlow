@@ -38,6 +38,7 @@ export async function deleteFolderAndReleaseVideos(folderId: number): Promise<{ 
     return { ok: true as const, folderPublicId: folder.publicId, videoPublicIds: folder.Video.map((video) => video.publicId) }
 }
 
+/** Deletes a video's local VOD directory, JSON manifest, and preview GIF from disk; ignores unsafe paths and missing files. */
 export async function removeStoredVideo(path: string) {
     const storageKey = videoStorageKey(path)
     if (!storageKey || storageKey.includes("..") || storageKey.startsWith("/")) return

@@ -2,6 +2,7 @@ import { readdir, stat } from "fs/promises"
 import { join } from "path"
 import { previewGifFile, videoStorageKey } from "@/lib/video-preview-files"
 
+/** Recursively sums file sizes under a path; missing or unreadable paths count as 0. */
 async function pathBytes(target: string): Promise<number> {
     try {
         const info = await stat(target)
@@ -15,6 +16,7 @@ async function pathBytes(target: string): Promise<number> {
     }
 }
 
+/** Bytes a video uses on local storage: its `data/vod` directory, `data/json` manifest, and preview GIF (MinIO thumbnails are not counted). */
 export async function videoStorageBytes(videoPath: string) {
     const storageKey = videoStorageKey(videoPath)
     if (!storageKey) return 0
@@ -27,6 +29,7 @@ export async function videoStorageBytes(videoPath: string) {
     return vod + manifest + previewGif
 }
 
+/** Measures local storage for many videos in parallel, keyed by video ID. */
 export async function videoStorageMap(videos: { id: number; path: string }[]) {
     const entries = await Promise.all(videos.map(async (video) => {
         return [video.id, await videoStorageBytes(video.path)] as const

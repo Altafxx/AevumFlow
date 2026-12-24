@@ -5,6 +5,7 @@ import path from "node:path"
 // so the host default climbs out to data/.
 export const DEFAULT_DATABASE_URL = "file:../data/sqlite/data.db"
 
+/** Resolves a SQLite `file:` URL to an absolute path, anchoring relative URLs to `prisma/` and defaulting to `DEFAULT_DATABASE_URL` when unset. */
 export function resolveDatabaseUrl(raw = process.env.DATABASE_URL) {
     const value = raw || DEFAULT_DATABASE_URL
     const location = value.replace(/^file:/, "").split("?")[0]

@@ -4,6 +4,7 @@ import { headers } from "next/headers"
 const SESSION_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000 // 30 days (NextAuth default)
 const TOUCH_INTERVAL_MS = 5 * 60 * 1000 // 5 minutes
 
+/** Extracts truncated User-Agent and client IP from incoming Next.js request headers, falling back to nulls outside a request context. */
 async function readRequestMetadata(): Promise<{ userAgent: string | null; ipAddress: string | null }> {
     try {
         const h = await headers()
@@ -17,6 +18,7 @@ async function readRequestMetadata(): Promise<{ userAgent: string | null; ipAddr
     }
 }
 
+/** Creates a new tracked 30-day session row for the user with request metadata and returns its ID. */
 export async function createUserSession(userId: string, now = new Date()): Promise<string> {
     const { userAgent, ipAddress } = await readRequestMetadata()
     const created = await db.userSession.create({
@@ -58,6 +60,7 @@ export async function validateAndTouchUserSession(sessionId: string, userId: str
     return true
 }
 
+/** Lists non-revoked, unexpired sessions for a user ordered by most recently seen, flagging `currentSessionId`. */
 export async function listActiveUserSessions(userId: string, currentSessionId: string | null, now = new Date()) {
     const rows = await db.userSession.findMany({
         where: {
@@ -87,6 +90,7 @@ export async function listActiveUserSessions(userId: string, currentSessionId: s
     }))
 }
 
+/** Revokes a single active session owned by the user and returns whether a row was updated. */
 export async function revokeUserSessionById(userId: string, sessionId: string, now = new Date()): Promise<boolean> {
     const result = await db.userSession.updateMany({
         where: { id: sessionId, userId, revokedAt: null },
@@ -95,6 +99,7 @@ export async function revokeUserSessionById(userId: string, sessionId: string, n
     return result.count > 0
 }
 
+/** Revokes all active sessions for the user except `currentSessionId` (or all if null) and returns the count revoked. */
 export async function revokeOtherUserSessions(userId: string, currentSessionId: string | null, now = new Date()): Promise<number> {
     const result = await db.userSession.updateMany({
         where: {

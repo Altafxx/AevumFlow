@@ -50,6 +50,7 @@ function readFlag(name: string) {
     return process.env[name]?.trim().toLowerCase()
 }
 
+/** Parses a mailbox string (`"Name <addr>"` or bare address) into separate display name and email address parts. */
 export function splitMailbox(value: string) {
     const trimmed = value.trim()
     const wrapped = trimmed.match(/^(.*)<([^<>]+)>\s*$/)
@@ -70,10 +71,12 @@ function senderName(value: string): { ok: true; name: string } | { ok: false; er
     return { ok: true, name }
 }
 
+/** Formats a display name and email address into a mailbox header string. */
 export function formatMailbox(name: string, address: string) {
     return name ? `${name} <${address}>` : address
 }
 
+/** Validates and normalizes raw SMTP fields (host, port 1–65535, From address, and optional display name). */
 export function parseSmtpSettings(input: {
     host: string
     port: number
@@ -116,6 +119,7 @@ export function parseSmtpSettings(input: {
     }
 }
 
+/** Reads fallback SMTP configuration from `SMTP_*` environment variables and validates it. */
 function readEnvSmtpConfig(): { ok: true; settings: SmtpSettings } | { ok: false; error: string } {
     const host = process.env.SMTP_HOST?.trim() ?? ""
     const mailbox = splitMailbox(process.env.SMTP_FROM?.trim() || process.env.SMTP_USER?.trim() || "")
@@ -141,6 +145,7 @@ function readEnvSmtpConfig(): { ok: true; settings: SmtpSettings } | { ok: false
     })
 }
 
+/** Loads saved SMTP settings from `siteSettings` (id 1), falling back to environment variables if no DB host is set. */
 async function loadSmtpConfig(): Promise<{ ok: true; settings: SmtpSettings } | { ok: false; error: string }> {
     const row = await db.siteSettings.findUnique({ where: { id: 1 } })
     if (row?.smtpHost?.trim()) {
@@ -160,6 +165,7 @@ async function loadSmtpConfig(): Promise<{ ok: true; settings: SmtpSettings } | 
     return readEnvSmtpConfig()
 }
 
+/** Returns whether SMTP delivery is enabled in `siteSettings` (defaults to true when no row exists). */
 export async function isSmtpEnabled() {
     const row = await db.siteSettings.findUnique({
         where: { id: 1 },
@@ -168,6 +174,7 @@ export async function isSmtpEnabled() {
     return row?.smtpEnabled ?? true
 }
 
+/** Resolves the active SMTP configuration, returning an error if SMTP is disabled or misconfigured. */
 export async function resolveSmtpConfig(): Promise<{ ok: true; settings: SmtpSettings } | { ok: false; error: string }> {
     if (!await isSmtpEnabled()) {
         return { ok: false, error: "Email delivery is turned off." }
@@ -175,10 +182,12 @@ export async function resolveSmtpConfig(): Promise<{ ok: true; settings: SmtpSet
     return loadSmtpConfig()
 }
 
+/** Returns whether SMTP is both enabled and validly configured for sending mail. */
 export async function mailDeliveryAvailable() {
     return (await smtpConfigurationError()) === null
 }
 
+/** Returns the admin-safe SMTP view (omitting the password and exposing `passwordSet` instead), even when SMTP is disabled. */
 export async function getSmtpAdminView(): Promise<SmtpAdminView> {
     const [config, enabled] = await Promise.all([loadSmtpConfig(), isSmtpEnabled()])
     if (!config.ok) return { ...EMPTY_ADMIN_VIEW, enabled }
@@ -196,6 +205,7 @@ export async function getSmtpAdminView(): Promise<SmtpAdminView> {
     }
 }
 
+/** Validates submitted SMTP settings, preserving the previously saved password when the password field is left blank. */
 export async function composeSmtpSettings(input: {
     host: string
     port: number
@@ -224,17 +234,20 @@ export async function composeSmtpSettings(input: {
     })
 }
 
+/** Returns the current SMTP configuration error message, or null when mail delivery is ready. */
 export async function smtpConfigurationError() {
     const config = await resolveSmtpConfig()
     return config.ok ? null : config.error
 }
 
+/** Formats an SMTP error for display, redacting the SMTP password and truncating to 300 characters. */
 export function mailErrorMessage(error: unknown, pass?: string) {
     const message = error instanceof Error ? error.message : "Could not send the email."
     const redacted = pass && pass.length > 0 ? message.split(pass).join("******") : message
     return redacted.slice(0, 300)
 }
 
+/** Sends a single email using the provided SMTP settings and always closes the Nodemailer transport. */
 export async function deliverMail(settings: SmtpSettings, message: MailMessage) {
     const options: SMTPTransport.Options = {
         host: settings.host,
@@ -271,6 +284,7 @@ export async function deliverMail(settings: SmtpSettings, message: MailMessage) 
     }
 }
 
+/** Resolves the active SMTP configuration and delivers `message`; throws if SMTP is disabled or misconfigured. */
 export async function sendMail(message: MailMessage) {
     const config = await resolveSmtpConfig()
     if (!config.ok) {

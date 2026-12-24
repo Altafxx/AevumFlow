@@ -8,6 +8,7 @@ export const MAX_ACTIVE_API_KEYS = 10
 
 export const apiKeyNameSchema = z.string().trim().min(1, "Enter a name for this key").max(60, "Name must be 60 characters or fewer").refine((name) => !/[\u0000-\u001F]/.test(name), "Name cannot include line breaks")
 
+/** Builds a Zod schema validating an API key expiry timestamp that is in the future and within 10 years. */
 export function apiKeyExpirySchema(now = new Date()) {
     const latest = addCalendarMonths(now, MAX_EXPIRY_MONTHS).getTime()
     return z.string().trim().min(1, "Choose an expiry date").superRefine((value, context) => {
@@ -32,6 +33,7 @@ export type ApiKeyWriteInput = {
     allowedOrigin?: string | null
 }
 
+/** Validates and normalizes an optional `http://` or `https://` allowed origin to its canonical `URL.origin` (blank input becomes null). */
 export function normalizeAllowedOrigin(raw: string | null | undefined): { value: string | null } | { error: string } {
     if (raw == null) return { value: null }
     const trimmed = raw.trim()
@@ -47,6 +49,7 @@ export function normalizeAllowedOrigin(raw: string | null | undefined): { value:
     }
 }
 
+/** Checks whether a request's `Origin` or `Referer` header matches an API key's `allowedOrigin` (always true when unrestricted). */
 export function requestOriginMatches(
     allowedOrigin: string | null | undefined,
     originHeader: string | null | undefined,
@@ -65,6 +68,7 @@ export function requestOriginMatches(
     return false
 }
 
+/** Parses and validates API key create/update fields, applying the default 3-month expiry when no expiry option is provided. */
 export function readApiKeyWrite(
     name: string,
     input?: ApiKeyWriteInput | boolean,

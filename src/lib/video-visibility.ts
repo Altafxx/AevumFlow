@@ -17,10 +17,12 @@ export const VIDEO_VISIBILITY_OPTIONS: { value: VideoVisibility; label: string; 
     { value: VideoVisibility.PRIVATE, label: "Private", description: "Only the uploader." },
 ]
 
+/** Whether a value is one of the four video scopes (Public, Workspace, Folder, Private). */
 export function isVideoVisibility(value: unknown): value is VideoVisibility {
     return typeof value === "string" && (VIDEO_VISIBILITIES as readonly string[]).includes(value)
 }
 
+/** Returns the user-facing label for a video scope, falling back to the raw value. */
 export function formatVideoVisibility(value: VideoVisibility) {
     return VIDEO_VISIBILITY_OPTIONS.find((option) => option.value === value)?.label ?? value
 }

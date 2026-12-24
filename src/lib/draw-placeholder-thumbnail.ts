@@ -5,6 +5,7 @@ import { placeholderThumbnailUrl } from "@/lib/placeholder-thumbnail-path"
 
 const LABEL = "AevumFlow"
 
+/** Renders the branded 1280x720 placeholder thumbnail on an offscreen canvas using the page's loaded font and encodes it as WebP (or PNG fallback). */
 export async function drawPlaceholderThumbnail() {
     await document.fonts.ready
 
@@ -55,6 +56,7 @@ export async function drawPlaceholderThumbnail() {
     return png
 }
 
+/** Draws a fresh placeholder thumbnail in the browser and uploads it to the server via `savePlaceholderThumbnail`. */
 async function saveDrawnThumbnail() {
     const blob = await drawPlaceholderThumbnail()
     const body = new FormData()
@@ -63,10 +65,12 @@ async function saveDrawnThumbnail() {
     if ("error" in saved && saved.error) throw new Error(saved.error)
 }
 
+/** Generates and uploads a new placeholder thumbnail, overwriting any existing one on the server. */
 export async function createPlaceholderThumbnail() {
     await saveDrawnThumbnail()
 }
 
+/** Checks whether the server already has a placeholder thumbnail and generates one only if missing. */
 export async function ensurePlaceholderThumbnail() {
     const existing = await fetch(placeholderThumbnailUrl, { method: "HEAD", cache: "no-store" })
     if (existing.ok) return

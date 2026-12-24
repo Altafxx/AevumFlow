@@ -7,6 +7,7 @@ import {
     type TranslationKey,
 } from "@/lib/i18n/messages"
 
+/** Reads the active `Locale` from the request's locale cookie, defaulting to `"en"` outside a request context. */
 export async function getServerLocale(): Promise<Locale> {
     try {
         const store = await cookies()
@@ -16,6 +17,7 @@ export async function getServerLocale(): Promise<Locale> {
     }
 }
 
+/** Returns the current request's `locale` and a bound `t` translator function for Server Components and actions. */
 export async function getServerTranslations() {
     const locale = await getServerLocale()
     const t = (key: TranslationKey, params?: Record<string, string | number>) =>

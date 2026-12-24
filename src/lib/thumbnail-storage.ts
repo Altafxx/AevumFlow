@@ -5,6 +5,7 @@ import { createLogger } from "@/lib/logger"
 
 const log = createLogger("thumbnail-storage")
 
+/** Returns the private MinIO bucket name for video thumbnails (`MINIO_BUCKET`, defaulting to `"thumbnails"`). */
 export function thumbnailBucket() {
     return process.env.MINIO_BUCKET?.trim() || "thumbnails"
 }
@@ -26,6 +27,7 @@ async function prepareThumbnailBucket() {
     if (policy) await minioClient.setBucketPolicy(bucket, "").catch(() => undefined)
 }
 
+/** Ensures the private thumbnail bucket exists and has no public policy, caching the setup promise across calls and retrying on failure. */
 export async function initializeMinio() {
     state.thumbnailBucketReady ??= prepareThumbnailBucket().catch((error) => {
         state.thumbnailBucketReady = undefined
@@ -40,6 +42,7 @@ export function thumbnailObjectName(thumbnail: string | null | undefined) {
     return key ? `${key}.webp` : null
 }
 
+/** Streams a video's WebP thumbnail from the private MinIO bucket, or returns null when the key is invalid or missing. */
 export async function readThumbnail(thumbnail: string | null | undefined): Promise<Readable | null> {
     const objectName = thumbnailObjectName(thumbnail)
     if (!objectName) return null

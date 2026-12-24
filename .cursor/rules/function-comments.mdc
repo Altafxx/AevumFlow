@@ -1,0 +1,12 @@
+---
+description: Require brief JSDoc comments explaining exported and non-trivial helper functions in src/
+globs: src/**/*.{ts,tsx}
+alwaysApply: false
+---
+
+# Function comments
+
+- Add a short JSDoc comment (`/** ... */`) above every exported function, server action, route handler, and non-trivial helper function in `src/` when creating or editing it.
+- Explain **what** the function does and any important invariants, side effects, or edge cases — avoid restating the implementation line by line.
+- Keep comments concise (1–2 sentences) and update them whenever the function's behavior changes.
+- Skip trivial one-line callbacks and obvious inline React event handlers.

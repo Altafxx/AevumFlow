@@ -9,6 +9,7 @@ import { emailSchema } from "@/lib/schemas/account"
 const VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000
 const RESEND_COOLDOWN_MS = 60 * 1000
 
+/** Trims, lowercases, and validates an email address against `emailSchema`, returning null if invalid. */
 export function normalizeEmail(value: string) {
     const parsed = emailSchema.safeParse(value || "")
     return parsed.success ? parsed.data : null
@@ -55,6 +56,10 @@ function verificationMessage(email: string, rawToken: string) {
     return { email, text, html }
 }
 
+/**
+ * Creates a hashed 24-hour verification token and emails the verification link to an unverified user,
+ * respecting a 60-second resend cooldown and pruning prior tokens on success. Throws if SMTP is misconfigured or delivery fails.
+ */
 export async function issueVerificationEmail(email: string) {
     const configError = await smtpConfigurationError()
     if (configError) {
@@ -115,6 +120,7 @@ export async function issueVerificationEmail(email: string) {
     return { sent: true as const, reason: "sent" as const }
 }
 
+/** Checks whether a raw verification token exists and is unexpired without consuming it. */
 export async function previewVerificationToken(raw: string) {
     if (!isRawToken(raw)) return "invalid" as const
 
@@ -127,6 +133,10 @@ export async function previewVerificationToken(raw: string) {
     return "valid" as const
 }
 
+/**
+ * Atomically verifies a raw email token, marks the user's `emailVerified` timestamp, and deletes all tokens for that email.
+ * Expired tokens are deleted and reported as `"expired"`.
+ */
 export async function consumeVerificationToken(raw: string) {
     if (!isRawToken(raw)) return "invalid" as const
 

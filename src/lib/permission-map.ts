@@ -41,6 +41,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
 
 const ANONYMOUS_PERMISSIONS: readonly Permission[] = [Permission.VIDEO_READ, Permission.FOLDER_READ]
 
+/** Checks whether a site role grants `permission`, falling back to read-only anonymous permissions when unset. */
 export function roleHasPermission(role: Role | null | undefined, permission: Permission) {
     const permissions = role && ROLE_PERMISSIONS[role] ? ROLE_PERMISSIONS[role] : ANONYMOUS_PERMISSIONS
     return permissions.includes(permission)
@@ -53,22 +54,27 @@ const ROLE_RANK: Record<Role, number> = {
     [Role.SUPER_ADMIN]: 3,
 }
 
+/** Type guard checking whether a string is a valid site `Role` enum value. */
 export function isRole(value: string): value is Role {
     return (ROLES as readonly string[]).includes(value)
 }
 
+/** Returns true if the role is a staff role (`SUPER_ADMIN` or `ADMIN`) with access to `/admin`. */
 export function isStaffRole(role: Role | null | undefined) {
     return role === Role.SUPER_ADMIN || role === Role.ADMIN
 }
 
+/** Returns true if the role can view personal `/statistics` (signed-in `USER` and staff roles, excluding guests/viewers). */
 export function hasOwnStatistics(role: Role | null | undefined) {
     return role === Role.USER || isStaffRole(role)
 }
 
+/** Returns true if the role is `SUPER_ADMIN`. */
 export function isSuperAdminRole(role: Role | null | undefined) {
     return role === Role.SUPER_ADMIN
 }
 
+/** Returns all site roles at or below `role`, ordered from lowest to highest rank. */
 export function rolesUpTo(role: Role): Role[] {
     const ceiling = ROLE_RANK[role]
     return [...ROLES].sort((left, right) => ROLE_RANK[left] - ROLE_RANK[right]).filter((item) => ROLE_RANK[item] <= ceiling)
@@ -81,6 +87,7 @@ export function canChangeUserRole(actorRole: Role, targetRole: Role, nextRole: R
     return ROLE_RANK[nextRole] <= ROLE_RANK[actorRole]
 }
 
+/** Formats a site role for UI display, defaulting to `"Guest"` when unset. */
 export function formatRole(role: Role | null | undefined) {
     switch (role) {
         case Role.SUPER_ADMIN:

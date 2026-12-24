@@ -56,10 +56,15 @@ function resetMessage(rawToken: string) {
     return { text, html }
 }
 
+/** Returns whether password reset emails can be sent (SMTP enabled and configured). */
 export async function passwordResetAvailable() {
     return mailDeliveryAvailable()
 }
 
+/**
+ * Sends a one-time 1-hour password reset link if the email belongs to an account and passes the 60-second resend cooldown.
+ * Always returns `{ ok: true }` for unknown emails or delivery failures so account existence is not revealed.
+ */
 export async function requestPasswordReset(email: string): Promise<{ error: string } | { ok: true }> {
     if (!await passwordResetAvailable()) {
         return { error: "Email delivery is not available." }
@@ -110,6 +115,7 @@ export async function requestPasswordReset(email: string): Promise<{ error: stri
     return { ok: true }
 }
 
+/** Checks whether a raw password-reset token is valid or expired without consuming it. */
 export async function previewPasswordResetToken(raw: string) {
     if (!isRawToken(raw)) return "invalid" as const
 
@@ -121,6 +127,10 @@ export async function previewPasswordResetToken(raw: string) {
     return "valid" as const
 }
 
+/**
+ * Validates the new password and atomically consumes the reset token, updates the user's password hash,
+ * and clears any pending password reset tokens and account-change challenges.
+ */
 export async function resetPasswordWithToken(raw: string, password: string, confirmation: string) {
     const parsed = passwordChangeSchema.safeParse({ password, confirmation })
     if (!parsed.success) return { error: zodError(parsed.error) }

@@ -17,10 +17,12 @@ export const FOLDER_VISIBILITY_OPTIONS: { value: FolderVisibility; label: string
     { value: FolderVisibility.INVITATION, label: "Invitation", description: "Only you and invited members of this workspace." },
 ]
 
+/** Type guard checking whether an unknown value is a valid `FolderVisibility` enum value. */
 export function isFolderVisibility(value: unknown): value is FolderVisibility {
     return typeof value === "string" && (FOLDER_VISIBILITIES as readonly string[]).includes(value)
 }
 
+/** Returns the human-readable UI label for a folder privacy setting. */
 export function formatFolderVisibility(value: FolderVisibility) {
     return FOLDER_VISIBILITY_OPTIONS.find((option) => option.value === value)?.label ?? value
 }

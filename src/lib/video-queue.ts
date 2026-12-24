@@ -36,10 +36,15 @@ const queueKey = (type: ProcessingJobType) => `${KEY_PREFIX}:queue:${type}`
 const processingKey = (type: ProcessingJobType) => `${KEY_PREFIX}:processing:${type}`
 const ACTIVE_STAGES_KEY = `${KEY_PREFIX}:active`
 
+/** Reports which queue backend is active: Valkey when configured, otherwise the SQLite DB queue. */
 export function queueBackendName(): "valkey" | "sqlite" {
     return isValkeyEnabled() ? "valkey" : "sqlite"
 }
 
+/**
+ * Upserts PENDING thumbnail and encode jobs for a video (resetting any previous run) and pushes them onto Valkey when enabled.
+ * The DB row is the source of truth; a failed Valkey push is logged and later recovered by `syncPendingJobsToValkey`.
+ */
 export async function enqueueVideoJobs(videoId: number) {
     const valkey = getValkeyClient()
     for (const type of [ProcessingJobType.THUMBNAIL, ProcessingJobType.ENCODE]) {
@@ -98,6 +103,10 @@ export async function syncPendingJobsToValkey(type: ProcessingJobType) {
     }
 }
 
+/**
+ * Requeues jobs of a type left RUNNING by an interrupted worker: moves Valkey processing entries back to the queue front,
+ * resets RUNNING DB rows to PENDING, and resyncs Valkey. Returns the number of jobs requeued.
+ */
 export async function resetStaleRunningJobs(type: ProcessingJobType) {
     const valkey = getValkeyClient()
     let requeued = 0
@@ -128,6 +137,10 @@ export async function resetStaleRunningJobs(type: ProcessingJobType) {
     return Math.max(requeued, result.count)
 }
 
+/**
+ * Atomically claims the next PENDING job of a type (from the Valkey list when enabled, else the oldest DB row), marking it
+ * RUNNING and incrementing attempts. Stale or invalid Valkey entries are dropped; returns null when the queue is empty.
+ */
 export async function claimNextJob(type: ProcessingJobType): Promise<ClaimedJob | null> {
     const valkey = getValkeyClient()
     if (valkey) {
@@ -214,6 +227,7 @@ export async function claimNextJob(type: ProcessingJobType): Promise<ClaimedJob 
     }
 }
 
+/** Records a running job's current stage label in the DB and, when `meta` is given, in Valkey's active-stages hash. */
 export async function updateJobStage(jobId: number, stage: string, meta?: { videoId: number; type: ProcessingJobType }) {
     const valkey = getValkeyClient()
     if (valkey && meta) {
@@ -229,6 +243,10 @@ export async function updateJobStage(jobId: number, stage: string, meta?: { vide
     })
 }
 
+/**
+ * Marks a claimed job COMPLETED or FAILED, clears its Valkey bookkeeping, updates the video's ready state after encoding,
+ * and revalidates its pages. Deletes the uploaded source file once encoding succeeded and the thumbnail job has finished.
+ */
 export async function completeJob(
     job: ClaimedJob,
     status: typeof ProcessingJobStatus.COMPLETED | typeof ProcessingJobStatus.FAILED,
@@ -286,6 +304,10 @@ export async function completeJob(
     }
 }
 
+/**
+ * Summarizes currently running jobs (from Valkey's active-stages hash, falling back to the DB) with per-video stage labels
+ * and a primary video, preferring an encode job.
+ */
 export async function readVideoQueueActivity() {
     const valkey = getValkeyClient()
     let runningJobs: { videoId: number; type: ProcessingJobType; stage: string | null }[] = []
@@ -334,6 +356,7 @@ export async function readVideoQueueActivity() {
     }
 }
 
+/** Derives the uploaded source file location under `data/vod` from a video's playback path; null if the path is unrecognized. */
 export function sourceFileForVideo(video: { id: number; path: string; filename: string }): VideoJob | null {
     const match = video.path.match(/^\/video\/(?:(.+)\/)?([^/]+)\.json\/master\.m3u8$/)
     if (!match) return null
@@ -348,6 +371,7 @@ export function sourceFileForVideo(video: { id: number; path: string; filename: 
     }
 }
 
+/** Asks the app's internal revalidate endpoint to refresh Explore, Home, and the video page; failures are only logged. */
 async function revalidateVideo(publicId: string) {
     const baseUrl = (process.env.APP_INTERNAL_URL?.trim() || "http://127.0.0.1:3000").replace(/\/+$/, "")
     for (const page of [ROUTES.explore, ROUTES.home, ROUTES.video(publicId)]) {

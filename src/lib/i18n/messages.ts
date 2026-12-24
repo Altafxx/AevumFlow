@@ -10,10 +10,12 @@ export const LOCALE_LABELS: Record<Locale, { short: string; name: string }> = {
     ms: { short: "BM", name: "Bahasa Melayu" },
 }
 
+/** Type guard checking whether a value is one of the supported locale codes (`"en"` or `"ms"`). */
 export function isLocale(value: unknown): value is Locale {
     return typeof value === "string" && (SUPPORTED_LOCALES as readonly string[]).includes(value)
 }
 
+/** Normalizes a locale string or BCP 47 tag (such as `"ms-MY"`) to a supported `Locale`, falling back to `DEFAULT_LOCALE`. */
 export function resolveLocale(value: unknown): Locale {
     if (typeof value !== "string") return DEFAULT_LOCALE
     const normalized = value.trim().toLowerCase()
@@ -104,6 +106,7 @@ const ms: Record<TranslationKey, string> = {
 
 export const MESSAGES: Record<Locale, Record<TranslationKey, string>> = { en, ms }
 
+/** Looks up a message by key for the given locale (falling back to `DEFAULT_LOCALE`) and interpolates `{token}` placeholders. */
 export function translate(
     locale: Locale,
     key: TranslationKey,

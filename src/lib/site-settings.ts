@@ -28,6 +28,10 @@ const DEFAULT_SETTINGS: SiteSettings = {
     maxUploadSizeMb: DEFAULT_MAX_UPLOAD_SIZE_MB,
 }
 
+/**
+ * Loads the singleton site settings row (creating it with defaults and env worker concurrency if missing)
+ * and clamps numeric limits to valid ranges.
+ */
 export async function getSiteSettings(): Promise<SiteSettings> {
     const row = await db.siteSettings.findUnique({ where: { id: 1 } })
     if (!row) {

@@ -46,6 +46,7 @@ export type ThumbnailPreviewRequest =
         method?: 'symlink' | 'copy';
     };
 
+/** Dispatches a hover-preview request to either GIF generation or lowest-resolution video preview creation. */
 export async function createThumbnailPreview(request: ThumbnailPreviewRequest) {
     if (request.kind === 'gif') {
         await generateGifPreview(request);
@@ -56,6 +57,7 @@ export async function createThumbnailPreview(request: ThumbnailPreviewRequest) {
     return { kind: 'video' as const, ...preview };
 }
 
+/** Samples frames from a video via FFmpeg with a generated palette and writes a looping animated GIF to `outputPath`. */
 export async function generateGifPreview(options: {
     videoPath: string;
     outputPath: string;
@@ -100,6 +102,7 @@ export async function generateGifPreview(options: {
     });
 }
 
+/** Picks the lowest-height encoded `.mp4` rendition from a directory listing, ignoring `raw.mp4` and `preview.mp4`. */
 export function pickLowestResolutionFile(fileNames: string[]): string | null {
     let best: { name: string; height: number } | null = null;
 
@@ -114,6 +117,7 @@ export function pickLowestResolutionFile(fileNames: string[]): string | null {
     return best?.name ?? null;
 }
 
+/** Creates `preview.mp4` from the lowest encoded rendition in `renditionDirectory`, defaulting to a relative symlink with copy fallback. */
 export async function createLowestResolutionPreview(options: {
     renditionDirectory: string;
     outputPath: string;
@@ -135,6 +139,7 @@ export async function createLowestResolutionPreview(options: {
     };
 }
 
+/** Places a preview file at `outputPath` by symlinking or copying, falling back to a copy when the filesystem rejects symlinks. */
 async function placePreviewFile(
     sourcePath: string,
     outputPath: string,
