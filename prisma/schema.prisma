@@ -33,6 +33,8 @@ model Video {
   ownerId      String? // User who uploaded/owns the video
   workspaceId  String
   viewCount    Int            @default(0)
+  // Local bytes (vod, manifest, preview GIF) cached at encode completion. Null until measured.
+  storageBytes Float?
   trashedAt    DateTime?
   createdAt    DateTime       @default(now())
   folder       Folder?        @relation(fields: [folderID], references: [id])
@@ -46,6 +48,9 @@ model Video {
 
   @@index([workspaceId])
   @@index([trashedAt])
+  @@index([visibility, trashedAt, createdAt])
+  @@index([folderID])
+  @@index([ownerId])
 }
 
 enum ProcessingJobType {
@@ -391,6 +396,7 @@ model PlaybackDedupe {
   video     Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
 
   @@id([videoId, viewerKey])
+  @@index([countedAt])
 }
 
 model VerificationToken {

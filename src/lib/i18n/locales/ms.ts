@@ -56,6 +56,11 @@ export const ms: Record<TranslationKey, string> = {
     "common.videoCount.other": "{count} video",
     "common.justNow": "Baru sahaja",
 
+    "pagination.label": "Pemberian halaman",
+    "pagination.previous": "Sebelumnya",
+    "pagination.next": "Seterusnya",
+    "pagination.page": "Halaman {page}",
+
     "footer.tagline": "Muat naik, kodkan dan kongsi video daripada pelayan anda sendiri.",
     "footer.product": "Produk",
     "footer.guides": "Panduan",

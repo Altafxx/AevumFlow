@@ -54,6 +54,11 @@ export const en = {
     "common.videoCount.other": "{count} videos",
     "common.justNow": "Just now",
 
+    "pagination.label": "Pagination",
+    "pagination.previous": "Previous",
+    "pagination.next": "Next",
+    "pagination.page": "Page {page}",
+
     "footer.tagline": "Upload, encode, and share videos from your own server.",
     "footer.product": "Product",
     "footer.guides": "Guides",

@@ -13,32 +13,41 @@ import {
 import { Permission, roleHasPermission } from "@/lib/permission-map";
 import { normalizeTag } from "@/lib/video-tags";
 import { visibleVideoWhere, VideoVisibility } from "@/lib/video-visibility";
+import { pageRange, splitPage } from "@/lib/pagination";
 
-/** Public videos from every workspace, optionally filtered by a `#tag` name. */
-export async function fetchExploreVideos(tag?: string) {
+const FOLDER_PREVIEW_SIZE = 12
+const newestFirst = [{ createdAt: 'desc' as const }, { id: 'desc' as const }]
+
+/** One page of public videos from every workspace, newest first, optionally filtered by a `#tag` name. */
+export async function fetchExploreVideos(tag?: string, page = 1) {
     const actor = await getActor()
-    if (!roleHasPermission(actor.role, Permission.VIDEO_READ)) return []
+    if (!roleHasPermission(actor.role, Permission.VIDEO_READ)) return { items: [], hasNext: false }
 
     const normalizedTag = tag ? normalizeTag(tag) : null
-    if (tag && !normalizedTag) return []
+    if (tag && !normalizedTag) return { items: [], hasNext: false }
 
-    return await db.video.findMany({
+    const rows = await db.video.findMany({
         where: {
             visibility: VideoVisibility.PUBLIC,
             trashedAt: null,
             ...(normalizedTag ? { tags: { some: { tag: { name: normalizedTag } } } } : {}),
         },
-        orderBy: { createdAt: 'desc' },
+        orderBy: newestFirst,
+        ...pageRange(page),
         include: {
             workspace: { select: { id: true, name: true } },
             owner: { select: { id: true, name: true } },
             tags: { include: { tag: { select: { name: true } } }, orderBy: { tag: { name: 'asc' } } },
         },
     })
+    return splitPage(rows)
 }
 
-/** Watchable videos in the current workspace grouped by openable folders, plus locked folder entries for the workspace Owner. */
-export async function fetchWorkspaceHome() {
+/**
+ * The current workspace's home: one page of watchable loose videos (not in an openable folder), the folders the viewer can open
+ * with a short preview and total count each, and locked folder entries for the workspace Owner.
+ */
+export async function fetchWorkspaceHome(page = 1) {
     const actor = await getActor()
     if (!actor.id || !roleHasPermission(actor.role, Permission.VIDEO_READ)) return null
     const context = await getWorkspaceContext(actor)
@@ -47,11 +56,8 @@ export async function fetchWorkspaceHome() {
     const workspaceId = context.current.id
 
     const viewer = await watchViewerFor(actor)
-    const [videos, folders] = await Promise.all([
-        db.video.findMany({
-            where: { AND: [{ workspaceId }, visibleVideoWhere(viewer)] },
-            orderBy: { createdAt: 'desc' },
-        }),
+    const visible = { AND: [{ workspaceId }, visibleVideoWhere(viewer)] }
+    const [folders, folderCounts] = await Promise.all([
         db.folder.findMany({
             where: folderListWhere(workspaceId, actorId, context.current.role),
             orderBy: { updatedAt: 'desc' },
@@ -65,35 +71,65 @@ export async function fetchWorkspaceHome() {
                 members: { where: { userId: actorId }, select: { userId: true } },
             },
         }),
+        db.video.groupBy({ by: ['folderID'], where: visible, _count: { _all: true } }),
     ])
 
-    const openFolderIds = new Set(folders.filter((folder) => canAccessFolder(actorId, folder)).map((folder) => folder.id))
-    const mappedFolders = folders.map((folder) => {
-        const folderVideos = openFolderIds.has(folder.id) ? videos.filter((video) => video.folderID === folder.id) : []
-        const latestActivity = folderVideos[0]?.createdAt.getTime() ?? folder.updatedAt.getTime()
+    const openFolders = folders.filter((folder) => canAccessFolder(actorId, folder))
+    const openFolderIds = openFolders.map((folder) => folder.id)
+    const countByFolder = new Map(folderCounts.flatMap((row) => (row.folderID == null ? [] : [[row.folderID, row._count._all] as const])))
+    const previews = await Promise.all(openFolders.map((folder) => db.video.findMany({
+        where: { AND: [visible, { folderID: folder.id }] },
+        orderBy: newestFirst,
+        take: FOLDER_PREVIEW_SIZE,
+    })))
+
+    const looseWhere = {
+        AND: [visible, { OR: [{ folderID: null }, { folderID: { notIn: openFolderIds } }] }],
+    }
+    const [looseRows, looseTotal] = await Promise.all([
+        db.video.findMany({ where: looseWhere, orderBy: newestFirst, ...pageRange(page) }),
+        db.video.count({ where: looseWhere }),
+    ])
+    const loose = splitPage(looseRows)
+
+    const mappedFolders = openFolders.map((folder, index) => {
+        const videos = previews[index]
         return {
             folder: {
                 id: folder.id,
                 publicId: folder.publicId,
                 name: folder.name,
-                locked: !openFolderIds.has(folder.id),
-                videos: folderVideos,
+                locked: false,
+                videoCount: countByFolder.get(folder.id) ?? 0,
+                videos,
             },
-            latestActivity,
+            latestActivity: videos[0]?.createdAt.getTime() ?? folder.updatedAt.getTime(),
         }
     })
+    const lockedFolders = folders
+        .filter((folder) => !canAccessFolder(actorId, folder))
+        .map((folder) => ({
+            id: folder.id,
+            publicId: folder.publicId,
+            name: folder.name,
+            locked: true,
+            videoCount: 0,
+            videos: [],
+        }))
     mappedFolders.sort((left, right) => right.latestActivity - left.latestActivity)
 
     return {
         workspace: { id: workspaceId, name: context.current.name, role: context.current.role },
         canUpload: canCreateInWorkspace(actor, context.current.role, Permission.VIDEO_CREATE),
-        videos: videos.filter((video) => video.folderID == null || !openFolderIds.has(video.folderID)),
-        folders: mappedFolders.map((entry) => entry.folder),
+        looseTotal,
+        videos: loose.items,
+        hasNext: loose.hasNext,
+        folders: [...mappedFolders.map((entry) => entry.folder), ...lockedFolders],
     }
 }
 
-/** A folder and its watchable videos, only for people with access to that folder (the workspace Owner cannot open a locked one). */
-export async function fetchFolderPage(publicId: string) {
+/** One page of a folder's watchable videos, only for people with access to that folder (the workspace Owner cannot open a locked one). */
+export async function fetchFolderPage(publicId: string, page = 1) {
     const actor = await getActor()
     if (!actor.id || !roleHasPermission(actor.role, Permission.VIDEO_READ)) return null
 
@@ -107,15 +143,18 @@ export async function fetchFolderPage(publicId: string) {
         watchViewerFor(actor),
         workspaceRoleFor(actor.id, folder.workspaceId),
     ])
-    const videos = await db.video.findMany({
+    const rows = await db.video.findMany({
         where: { AND: [{ folderID: folder.id }, visibleVideoWhere(viewer)] },
-        orderBy: { createdAt: 'desc' },
+        orderBy: newestFirst,
+        ...pageRange(page),
     })
+    const { items, hasNext } = splitPage(rows)
 
     return {
         folder: { id: folder.id, publicId: folder.publicId, name: folder.name },
         canUpload: canCreateInWorkspace(actor, role, Permission.VIDEO_CREATE),
-        videos,
+        videos: items,
+        hasNext,
     }
 }
 

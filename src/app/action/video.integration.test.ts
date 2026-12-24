@@ -170,12 +170,52 @@ describe("explore", () => {
         await video(owner, "folder", { visibility: VideoVisibility.FOLDER, folderID: closed.id })
         await video(owner, "private", { visibility: VideoVisibility.PRIVATE })
 
-        const anonymous = await videos.fetchExploreVideos()
+        const anonymous = (await videos.fetchExploreVideos()).items
         expect(titles(anonymous)).toEqual(["other-public", "public-in-folder", "public-root"])
         expect(anonymous.find((item) => item.title === "other-public")?.workspace.id).toBe(other.workspaceId)
 
         signIn(owner)
-        expect(titles(await videos.fetchExploreVideos())).toEqual(["other-public", "public-in-folder", "public-root"])
+        expect(titles((await videos.fetchExploreVideos()).items)).toEqual(["other-public", "public-in-folder", "public-root"])
+    })
+})
+
+describe("paged lists", () => {
+    it("pages explore, home loose videos, and folder pages, with folder previews and counts", async () => {
+        const owner = await person("owner")
+        const member = await person("member")
+        await join_(owner.workspaceId, member, WorkspaceRole.MEMBER)
+        const big = await folder(owner, "big", [owner, member])
+        for (let index = 0; index < 13; index++) {
+            await video(owner, `big-${String(index).padStart(2, "0")}`, { visibility: VideoVisibility.FOLDER, folderID: big.id })
+        }
+        const elsewhere = await person("elsewhere")
+        for (let index = 0; index < 25; index++) {
+            await video(owner, `loose-${String(index).padStart(2, "0")}`, { visibility: VideoVisibility.WORKSPACE })
+            await video(elsewhere, `public-${String(index).padStart(2, "0")}`, { visibility: VideoVisibility.PUBLIC })
+        }
+
+        const explorePage1 = await videos.fetchExploreVideos(undefined, 1)
+        expect(explorePage1.items).toHaveLength(24)
+        expect(explorePage1.hasNext).toBe(true)
+        const explorePage2 = await videos.fetchExploreVideos(undefined, 2)
+        expect(explorePage2.items).toHaveLength(1)
+        expect(explorePage2.hasNext).toBe(false)
+
+        signIn(member, owner.workspaceId)
+        const home = await videos.fetchWorkspaceHome()
+        expect(home!.looseTotal).toBe(25)
+        expect(home!.videos).toHaveLength(24)
+        expect(home!.hasNext).toBe(true)
+        expect(home!.folders).toEqual([expect.objectContaining({ name: "big", locked: false, videoCount: 13 })])
+        expect(home!.folders[0]!.videos).toHaveLength(12)
+
+        const homePage2 = await videos.fetchWorkspaceHome(2)
+        expect(homePage2!.videos).toHaveLength(1)
+        expect(homePage2!.hasNext).toBe(false)
+
+        const folderPage = await videos.fetchFolderPage(big.publicId)
+        expect(folderPage!.videos).toHaveLength(13)
+        expect(folderPage!.hasNext).toBe(false)
     })
 })
 
@@ -216,7 +256,7 @@ describe("workspace home", () => {
 
         signIn(owner)
         const home = await videos.fetchWorkspaceHome()
-        expect(home!.folders).toEqual([{ id: adminsFolder.id, publicId: adminsFolder.publicId, name: "admins", locked: true, videos: [] }])
+        expect(home!.folders).toEqual([{ id: adminsFolder.id, publicId: adminsFolder.publicId, name: "admins", locked: true, videoCount: 0, videos: [] }])
         expect(home!.videos).toEqual([])
         expect(await videos.fetchFolderPage(adminsFolder.publicId)).toBeNull()
 

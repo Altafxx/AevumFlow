@@ -3,7 +3,9 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 
-vi.mock("@/lib/db-client", () => ({ db: {} }))
+const dbMock = vi.hoisted(() => ({ video: { updateMany: vi.fn(async () => ({ count: 1 })) } }))
+
+vi.mock("@/lib/db-client", () => ({ db: dbMock }))
 
 let root: string
 let files: typeof import("./video-preview-files")
@@ -69,14 +71,22 @@ describe("storage usage", () => {
         expect(await usage.videoStorageBytes("not-a-path")).toBe(0)
     })
 
-    it("maps each video id to its bytes", async () => {
+    it("uses cached bytes and measures and caches only the videos without a value", async () => {
         put("data/vod/ws-m/a/file", 10)
-        const map = await usage.videoStorageMap([
-            { id: 1, path: "/video/ws-m/a.json/master.m3u8" },
-            { id: 2, path: "/video/ws-m/b.json/master.m3u8" },
+        put("data/vod/ws-m/c/file", 99)
+        const map = await usage.cachedVideoStorageMap([
+            { id: 1, path: "/video/ws-m/a.json/master.m3u8", storageBytes: null },
+            { id: 2, path: "/video/ws-m/b.json/master.m3u8", storageBytes: null },
+            { id: 3, path: "/video/ws-m/c.json/master.m3u8", storageBytes: 5 },
         ])
         expect(map.get(1)).toBe(10)
         expect(map.get(2)).toBe(0)
+        expect(map.get(3)).toBe(5)
+        expect(dbMock.video.updateMany).toHaveBeenCalledWith({
+            where: { id: 1, storageBytes: null },
+            data: { storageBytes: 10 },
+        })
+        expect(dbMock.video.updateMany).not.toHaveBeenCalledWith(expect.objectContaining({ where: { id: 3, storageBytes: null } }))
     })
 })
 

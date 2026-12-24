@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { clearTables, createTestDatabase } from "@/test-utils/test-db"
 import { installMockValkey as installValkeyMock, QUEUE_BACKENDS, selectQueueBackend } from "@/test-utils/mock-valkey"
@@ -79,6 +79,22 @@ describe("video-queue", () => {
         // Thumbnail finishes: now upload file is cleaned up
         await queue.completeJob(thumbJob!, queue.ProcessingJobStatus.COMPLETED)
         expect(existsSync(uploadPath)).toBe(false)
+    })
+
+    it("caches local storage bytes once encoding and thumbnailing have both finished, without the upload", async () => {
+        const { video, uploadPath } = await createVideoWithUpload("bytes")
+        writeFileSync(join(dirname(uploadPath), "720p.mp4"), Buffer.alloc(100))
+        await queue.enqueueVideoJobs(video.id)
+        const thumbJob = await queue.claimNextJob(queue.ProcessingJobType.THUMBNAIL)
+        const encodeJob = await queue.claimNextJob(queue.ProcessingJobType.ENCODE)
+
+        await queue.completeJob(encodeJob!, queue.ProcessingJobStatus.COMPLETED)
+        expect((await db.video.findUniqueOrThrow({ where: { id: video.id } })).storageBytes).toBeNull()
+
+        await queue.completeJob(thumbJob!, queue.ProcessingJobStatus.COMPLETED)
+        const cached = await db.video.findUniqueOrThrow({ where: { id: video.id } })
+        expect(cached.storageBytes).toBe(100)
+        expect(() => JSON.stringify(cached)).not.toThrow()
     })
 
     it("re-queues interrupted RUNNING jobs on worker startup", async () => {

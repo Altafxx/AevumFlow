@@ -1,7 +1,7 @@
 import { createHash } from "crypto"
 import { db } from "@/lib/db-client"
 
-const VIEW_WINDOW_MS = 30 * 60 * 1000
+export const VIEW_WINDOW_MS = 30 * 60 * 1000
 
 /** Whether a request URI (ignoring the query string) targets `master.m3u8`, the only request that counts as a view. */
 export function isMasterPlaylist(originalUri: string) {

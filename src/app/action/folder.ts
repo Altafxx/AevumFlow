@@ -369,3 +369,6 @@ export async function removeFolderMember(folderId: number, userId: string) {
     revalidatePath(ROUTES.home)
     return { ok: true as const }
 }
+
+/** The folders page data, as returned by `fetchFoldersWithStats`. */
+export type FoldersPageData = Awaited<ReturnType<typeof fetchFoldersWithStats>>

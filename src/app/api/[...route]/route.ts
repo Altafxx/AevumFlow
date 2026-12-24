@@ -3,6 +3,7 @@ import { fetchVideoByIDWithAuth } from '@/lib/video-queries'
 import { fetchFolders } from '@/app/action/folder'
 import { Hono } from 'hono'
 import { createLogger } from '@/lib/logger'
+import { parsePage } from "@/lib/pagination"
 
 const log = createLogger('api')
 import { handle } from '@hono/vercel'
@@ -17,9 +18,9 @@ app.onError((error, c) => {
 })
 
 app.get('/videos', async (c) => {
-    const videos = await fetchExploreVideos()
+    const { items } = await fetchExploreVideos(undefined, parsePage(c.req.query("page")))
 
-    return c.json(videos)
+    return c.json(items)
 })
 
 app.get('/videos/:id', async (c) => {

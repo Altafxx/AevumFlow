@@ -3,6 +3,7 @@ import { access } from "fs/promises"
 import { db } from "@/lib/db-client"
 import { getSiteSettings } from "@/lib/site-settings"
 import { purgeExpiredTrashedVideos } from "@/lib/trash"
+import { pruneStaleRows } from "@/lib/row-retention"
 import { closeValkey } from "@/lib/valkey"
 import {
     claimNextJob,
@@ -120,6 +121,8 @@ export async function startWorker(type: ProcessingJobType) {
                 lastTrashPurgeAt = Date.now()
                 const purged = await purgeExpiredTrashedVideos()
                 if (purged > 0) log.info("Purged expired trashed videos", { jobType: type, purged })
+                const pruned = await pruneStaleRows()
+                if (pruned.playbackDedupes + pruned.userSessions > 0) log.info("Pruned stale rows", { jobType: type, ...pruned })
             }
             const concurrency = await desiredConcurrency(type)
             if (concurrency !== lastConcurrency) {

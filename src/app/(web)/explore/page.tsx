@@ -3,19 +3,26 @@ import { X } from "lucide-react";
 import { fetchExploreVideos } from "../../action/video-reads";
 import { getSiteSettings } from "@/lib/site-settings";
 import { VideoGrid } from "@/components/video-grid";
+import { PaginationNav } from "@/components/pagination-nav";
 import { ROUTES } from "@/lib/routes";
 import { normalizeTag } from "@/lib/video-tags";
+import { parsePage } from "@/lib/pagination";
 import { getServerTranslations } from "@/lib/i18n/server";
 
-/** Public explore page listing Public-scope videos from all workspaces, newest first, with optional `?tag=` filtering. */
-export default async function ExplorePage({ searchParams }: { searchParams: Promise<{ tag?: string }> }) {
-  const { tag } = await searchParams;
+/** Public explore page listing Public-scope videos from all workspaces, newest first, one page at a time, with optional `?tag=` filtering. */
+export default async function ExplorePage({ searchParams }: { searchParams: Promise<{ tag?: string; page?: string }> }) {
+  const { tag, page: pageParam } = await searchParams;
   const activeTag = tag ? normalizeTag(tag) : null;
-  const [videos, settings, { t }] = await Promise.all([
-    fetchExploreVideos(activeTag ?? undefined),
+  const page = parsePage(pageParam);
+  const [{ items: videos, hasNext }, settings, { t }] = await Promise.all([
+    fetchExploreVideos(activeTag ?? undefined, page),
     getSiteSettings(),
     getServerTranslations(),
   ]);
+
+  const pageHref = (next: number) => (activeTag
+    ? `${ROUTES.explore}?tag=${encodeURIComponent(activeTag)}&page=${next}`
+    : `${ROUTES.explore}?page=${next}`);
 
   return (
     <main className="relative isolate mx-auto w-full max-w-7xl pb-24 pt-10 sm:pt-14">
@@ -59,6 +66,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
             </div>
           }
         />
+        <PaginationNav page={page} hasNext={hasNext} hrefFor={pageHref} />
       </section>
     </main>
   );

@@ -6,6 +6,7 @@ import { join } from "node:path"
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { clearTables, createTestDatabase } from "@/test-utils/test-db"
 import { VideoVisibility } from "@/lib/video-visibility"
+import { ADMIN_DIRECTORY_PAGE_SIZE } from "@/components/admin/v1/types"
 import { ProcessingJobStatus, ProcessingJobType } from "@/generated/prisma/enums"
 
 const state = vi.hoisted(() => ({
@@ -40,6 +41,7 @@ type Db = typeof import("@/lib/db-client")["db"]
 let testDb: { root: string; cleanup: () => void }
 let db: Db
 let admin: typeof import("@/app/action/admin-reads") &
+    typeof import("@/app/action/admin-directory") &
     typeof import("@/app/action/admin-users") &
     typeof import("@/app/action/admin-content")
 let ownUsage: typeof import("@/lib/own-usage")
@@ -53,6 +55,7 @@ beforeAll(async () => {
     db = (await import("@/lib/db-client")).db
     admin = {
         ...(await import("@/app/action/admin-reads")),
+        ...(await import("@/app/action/admin-directory")),
         ...(await import("@/app/action/admin-users")),
         ...(await import("@/app/action/admin-content")),
     }
@@ -90,7 +93,7 @@ async function folder(owner: { id: string; workspaceId: string }, name: string, 
     return db.folder.create({ data: { name, path: `/${owner.workspaceId}/${slug}`, ownerId: owner.id, workspaceId: owner.workspaceId } })
 }
 
-async function video(owner: { id: string; workspaceId: string }, key: string, extra: { folderID?: number; viewCount?: number; isProcessing?: boolean; visibility?: VideoVisibility } = {}) {
+async function video(owner: { id: string; workspaceId: string }, key: string, extra: { folderID?: number; viewCount?: number; isProcessing?: boolean; visibility?: VideoVisibility; trashedAt?: Date } = {}) {
     return db.video.create({
         data: {
             title: key,
@@ -149,6 +152,27 @@ describe("admin access", () => {
         expect(directory.videos).toEqual([expect.objectContaining({ folderName: "Trips", ownerName: "user", visibility: VideoVisibility.WORKSPACE, inFolder: true })])
         expect(directory.users.map((item) => item.email)).toEqual(["admin@example.test", "root@example.test", "user@example.test"])
         expect(directory.users.every((item) => typeof item.username === "string" && item.username.length > 0)).toBe(true)
+    })
+
+    it("pages the directory tables and counts totals in the database", async () => {
+        const { admin: staffAdmin, user } = await staff()
+        for (let index = 0; index < ADMIN_DIRECTORY_PAGE_SIZE + 2; index++) {
+            await video(user, `ws/page-${index}`)
+        }
+        await video(user, "ws/gone", { trashedAt: new Date() })
+        signIn(staffAdmin)
+
+        const { directory } = await admin.fetchAdminDirectory()
+        expect(directory.videos).toHaveLength(ADMIN_DIRECTORY_PAGE_SIZE)
+        expect(directory.counts.videos).toBe(ADMIN_DIRECTORY_PAGE_SIZE + 2)
+        expect(directory.counts.trashed).toBe(1)
+        expect(directory.trashed.map((item) => item.title)).toEqual(["ws/gone"])
+
+        const rest = await admin.fetchAdminDirectoryPage("videos", directory.videos.length)
+        expect(rest).toHaveLength(2)
+        const ids = new Set([...directory.videos, ...rest].map((item) => item.id))
+        expect(ids.size).toBe(ADMIN_DIRECTORY_PAGE_SIZE + 2)
+        expect(await admin.fetchAdminDirectoryPage("videos", ADMIN_DIRECTORY_PAGE_SIZE + 2)).toEqual([])
     })
 
     it("shows the processing queue in upload order with the running job", async () => {

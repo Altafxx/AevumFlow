@@ -16,6 +16,7 @@ AevumFlow keeps site-wide roles separate from workspace roles:
 
 ## Managing Users, Folders & Videos
 
+- **Paging** — Videos, Folders, Users, and Trash load 50 rows at a time. Use **Load more** under a table for the next page. Totals come from database counts.
 - **Users tab** (`/admin/users`) — View every account's display name, `@username`, email, video/folder counts, site role, and verification status. Super Admins can update a user's name and email; only the account owner can change their username or date of birth. Staff can ban or unban accounts strictly below their own role (never themselves or the Super Admin), either permanently or for **1h**, **24h**, **7d**, or **30d**, with an optional reason. Banning immediately revokes active sessions, blocks sign-in, and disables the user's personal API keys while leaving workspace API keys intact.
 - **Banned tab** (`/admin/banned`) — Lists currently banned accounts with their ban reason and expiry, and lets staff unban accounts below their role.
 - **Folders tab** — Shows each folder's workspace, path, and privacy mode (**Workspace wide**, **Invitation**, or **Private**). Deleting a folder moves its videos to the workspace root and converts Folder-scope videos to Private without moving files or changing playback URLs.

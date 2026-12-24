@@ -5,15 +5,10 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { AdminTabs } from "./admin-tabs"
-import { FolderVisibility } from "@/lib/folder-visibility"
-import { VideoVisibility } from "@/lib/video-visibility"
-import { FoldersTableV1 } from "./folders-table"
 import type { AdminDirectory } from "./types"
 import { isSuperAdminRole, type Role } from "@/lib/permission-map"
 import { BannedUsersTableV1 } from "./banned-users-table"
-import { UsersTableV1 } from "./users-table"
-import { VideosTableV1 } from "./videos-table"
-import { TrashTableV1 } from "./trash-table"
+import { PagedAdminTable } from "./paged-admin-table"
 import { NowEncoding, QueueLive, QueuePanel, QueueTabBadge } from "./queue-panel"
 import { TableSection } from "./resource-table"
 import { SiteSettingsForm } from "./settings-form"
@@ -56,47 +51,40 @@ export async function AdminPanelV1({
 }) {
     const { t, locale } = await getServerTranslations()
     const canManage = isSuperAdminRole(actorRole)
-    const activeVideos = directory.videos.filter((video) => !video.trashedAt)
-    const trashedVideos = directory.videos.filter((video) => Boolean(video.trashedAt))
-    const publicVideos = activeVideos.filter((video) => video.visibility === VideoVisibility.PUBLIC).length
-    const notReady = activeVideos.filter((video) => !video.isProcessing && !video.isReady).length
-    const foldersWith = (visibility: FolderVisibility) => directory.folders.filter((folder) => folder.visibility === visibility).length
+    const { counts, bannedUsers } = directory
     const folderParts = [
-        [foldersWith(FolderVisibility.WORKSPACE), "admin.totals.foldersWorkspace"],
-        [foldersWith(FolderVisibility.INVITATION), "admin.totals.foldersInvitation"],
-        [foldersWith(FolderVisibility.PRIVATE), "admin.totals.foldersPrivate"],
+        [counts.foldersWorkspace, "admin.totals.foldersWorkspace"],
+        [counts.foldersInvitation, "admin.totals.foldersInvitation"],
+        [counts.foldersPrivate, "admin.totals.foldersPrivate"],
     ] as const
-    const folderDetail = directory.folders.length === 0
+    const folderDetail = counts.folders === 0
         ? t("admin.totals.noneYet")
         : `${folderParts.filter(([count]) => count > 0).map(([count, key]) => t(key, { count })).join(", ")}.`
-    const unverified = directory.users.filter((user) => !user.emailVerified).length
-    const bannedUsers = directory.users.filter((user) => Boolean(user.bannedAt))
-
     const userDetailParts = [
-        unverified > 0 ? t("admin.totals.unverified", { count: unverified }) : t("admin.totals.allVerified"),
+        counts.unverifiedUsers > 0 ? t("admin.totals.unverified", { count: counts.unverifiedUsers }) : t("admin.totals.allVerified"),
         bannedUsers.length > 0 ? t("admin.totals.banned", { count: bannedUsers.length }) : null,
     ].filter(Boolean)
 
     const videoDetailParts = [
-        t("admin.totals.public", { count: publicVideos }),
-        notReady > 0 ? t("admin.totals.notReady", { count: notReady }) : null,
-        trashedVideos.length > 0 ? t("admin.totals.inTrash", { count: trashedVideos.length }) : null,
+        t("admin.totals.public", { count: counts.publicVideos }),
+        counts.notReady > 0 ? t("admin.totals.notReady", { count: counts.notReady }) : null,
+        counts.trashed > 0 ? t("admin.totals.inTrash", { count: counts.trashed }) : null,
     ].filter(Boolean)
 
     const totals = [
         {
             label: t("admin.totals.videos"),
-            value: activeVideos.length.toLocaleString(locale),
+            value: counts.videos.toLocaleString(locale),
             detail: `${videoDetailParts.join(", ")}.`,
         },
         {
             label: t("admin.totals.folders"),
-            value: directory.folders.length.toLocaleString(locale),
+            value: counts.folders.toLocaleString(locale),
             detail: folderDetail,
         },
         {
             label: t("admin.totals.users"),
-            value: directory.users.length.toLocaleString(locale),
+            value: counts.users.toLocaleString(locale),
             detail: `${userDetailParts.join(", ")}.`,
         },
     ]
@@ -128,15 +116,15 @@ export async function AdminPanelV1({
                     <TabsList className="h-auto flex-wrap justify-start">
                         <TabsTrigger value="videos" className="gap-2">
                             {t("admin.tab.videos")}
-                            <Badge variant="secondary">{activeVideos.length}</Badge>
+                            <Badge variant="secondary">{counts.videos}</Badge>
                         </TabsTrigger>
                         <TabsTrigger value="folders" className="gap-2">
                             {t("admin.tab.folders")}
-                            <Badge variant="secondary">{directory.folders.length}</Badge>
+                            <Badge variant="secondary">{counts.folders}</Badge>
                         </TabsTrigger>
                         <TabsTrigger value="users" className="gap-2">
                             {t("admin.tab.users")}
-                            <Badge variant="secondary">{directory.users.length}</Badge>
+                            <Badge variant="secondary">{counts.users}</Badge>
                         </TabsTrigger>
                         <TabsTrigger value="banned" className="gap-2">
                             {t("admin.tab.banned")}
@@ -148,7 +136,7 @@ export async function AdminPanelV1({
                         </TabsTrigger>
                         <TabsTrigger value="trash" className="gap-2">
                             {t("admin.tab.trash")}
-                            <Badge variant="secondary">{trashedVideos.length}</Badge>
+                            <Badge variant="secondary">{counts.trashed}</Badge>
                         </TabsTrigger>
                         <TabsTrigger value="settings">{t("admin.tab.settings")}</TabsTrigger>
                     </TabsList>
@@ -159,7 +147,7 @@ export async function AdminPanelV1({
                                 ? t("admin.section.videosManage")
                                 : t("admin.section.videosView")}
                         >
-                            <VideosTableV1 videos={activeVideos} canManage={canManage} />
+                            <PagedAdminTable kind="videos" initialRows={directory.videos} total={counts.videos} canManage={canManage} actorRole={actorRole} />
                         </TableSection>
                     </TabsContent>
 
@@ -169,7 +157,7 @@ export async function AdminPanelV1({
                                 ? t("admin.section.foldersManage")
                                 : t("admin.section.foldersView")}
                         >
-                            <FoldersTableV1 folders={directory.folders} canManage={canManage} />
+                            <PagedAdminTable kind="folders" initialRows={directory.folders} total={counts.folders} canManage={canManage} actorRole={actorRole} />
                         </TableSection>
                     </TabsContent>
 
@@ -179,7 +167,7 @@ export async function AdminPanelV1({
                                 ? t("admin.section.usersManage")
                                 : t("admin.section.usersView")}
                         >
-                            <UsersTableV1 users={directory.users} actorRole={actorRole} />
+                            <PagedAdminTable kind="users" initialRows={directory.users} total={counts.users} canManage={canManage} actorRole={actorRole} />
                         </TableSection>
                     </TabsContent>
 
@@ -201,7 +189,7 @@ export async function AdminPanelV1({
                                 ? t("admin.section.trashManage")
                                 : t("admin.section.trashView")}
                         >
-                            <TrashTableV1 videos={trashedVideos} canManage={canManage} />
+                            <PagedAdminTable kind="trash" initialRows={directory.trashed} total={counts.trashed} canManage={canManage} actorRole={actorRole} />
                         </TableSection>
                     </TabsContent>
 

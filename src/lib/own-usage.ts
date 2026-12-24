@@ -2,7 +2,7 @@ import type { UsageStatistics } from "@/components/admin/v1/types"
 import { getActor } from "@/lib/access"
 import { db } from "@/lib/db-client"
 import { hasOwnStatistics } from "@/lib/permission-map"
-import { videoStorageMap } from "@/lib/storage-usage"
+import { cachedVideoStorageMap } from "@/lib/storage-usage";
 
 function ownerLabel(owner: { name: string | null; email: string | null } | null) {
     return owner?.name || owner?.email || null
@@ -43,7 +43,7 @@ export async function fetchOwnUsageStatistics(): Promise<UsageStatistics | null>
         }),
     ])
 
-    const storage = await videoStorageMap(videos.map((video) => ({ id: video.id, path: video.path })))
+    const storage = await cachedVideoStorageMap(videos)
     const folderStorage = new Map<number, number>()
     const folderVideoCount = new Map<number, number>()
     for (const video of videos) {

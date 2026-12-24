@@ -53,6 +53,8 @@ Staff means admin and super admin. Both can open **Admin** and the site-wide **S
 
 `/` introduces the site. Signing in without another destination opens `/home`, which lists the current workspace's videos you can watch, grouped by folder. `/workspace/content` (linked from **Workspace settings**) is a dedicated page for the current workspace's accessible videos and folders, with a folder shelf to filter the video list. **Explore** (`/explore`) lists only **Public** videos from every workspace, with each video's workspace name. Clicking a video's `#tag` or visiting `/explore?tag=<tag>` filters Explore to Public videos with that tag.
 
+Explore, Home, and folder pages show 24 videos at a time, with Next and Previous links (`?page=2`, and so on). Home shows the loose videos one page at a time, and each folder section previews its 12 newest videos with the folder's full count; **Open folder** shows the rest.
+
 ## Explore and a video
 
 A new upload shows a placeholder thumbnail while it is processing, then its own thumbnail. Hover follows the style chosen in setup or Admin → Settings. A video that does not have a GIF or muted preview yet keeps the zoom.
@@ -129,7 +131,7 @@ The super admin can disable someone else's key from site-wide Statistics.
 
 Users open **Statistics** from the bar or the account menu. Admins and the super admin open their own statistics from the account menu. The bar link for staff is the site-wide page, described below. A personal page shows only your videos, your folders, your storage, your views, and your API keys.
 
-The tables can change page size, sort a column, and sort by more than one column with Shift-click. The refresh icon beside the title reloads the latest rows. Storage counts the local video files, preview files, and manifests.
+The tables can change page size, sort a column, and sort by more than one column with Shift-click. The refresh icon beside the title reloads the latest rows. Storage counts the local video files, preview files, and manifests. Each video's size is cached when processing finishes, so these pages do not scan the disk on every load.
 
 ## Settings
 
@@ -172,6 +174,8 @@ Passwords are not shown. The pen edits the name and email, and that edit is limi
 An admin can set a guest or a user to guest, user, or admin. An admin cannot change another admin or the super admin.
 
 The super admin can set lower accounts and can hand over the super admin role. Confirm that dialog only when you mean to become an admin and give the other account full control.
+
+Admin tables load 50 rows at a time. Use **Load more** under a table for the next 50, and the totals above each tab are counted in the database, not from the rows on screen.
 
 Staff can also **ban** or **unban** accounts strictly below their own role (never themselves or the super admin), with an optional reason and either a permanent ban or a temporary duration (**1 hour**, **24 hours**, **7 days**, or **30 days**). Banning immediately revokes all active sessions (including video playback on devices that were already signed in), blocks sign-in, and disables the user's personal API keys while leaving workspace API keys intact. Active bans are listed on the **Banned** tab (`/admin/banned`), where staff can also unban accounts.
 

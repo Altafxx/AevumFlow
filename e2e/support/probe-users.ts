@@ -68,7 +68,7 @@ const superAdmins = db.prepare('SELECT COUNT(*) AS n FROM "User" WHERE role = ?'
 process.stdout.write(JSON.stringify({ superAdmins }))
 `
 
-function runInApp(script: string, env: Record<string, string>) {
+export function runInApp(script: string, env: Record<string, string>) {
     const flags = Object.keys(env).flatMap((name) => ["-e", name])
     const childEnv: NodeJS.ProcessEnv = { ...process.env, ...env }
     delete childEnv.DATABASE_URL

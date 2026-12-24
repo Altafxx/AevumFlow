@@ -1,7 +1,7 @@
 import type { UsageStatistics } from "@/components/admin/v1/types"
 import { getActor } from "@/lib/access"
 import { db } from "@/lib/db-client"
-import { videoStorageMap } from "@/lib/storage-usage"
+import { cachedVideoStorageMap } from "@/lib/storage-usage";
 import { getWorkspaceContext } from "@/lib/workspace"
 import { workspaceRoleHas } from "@/lib/workspace-roles"
 
@@ -37,7 +37,7 @@ export async function fetchWorkspaceUsageStatistics(): Promise<{ workspaceName: 
         }),
     ])
 
-    const storage = await videoStorageMap(videos.map((video) => ({ id: video.id, path: video.path })))
+    const storage = await cachedVideoStorageMap(videos)
     const folderStorage = new Map<number, number>()
     const memberStorage = new Map<string, number>()
     const memberVideos = new Map<string, number>()

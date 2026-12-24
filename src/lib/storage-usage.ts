@@ -1,5 +1,6 @@
 import { readdir, stat } from "fs/promises"
 import { join } from "path"
+import { db } from "@/lib/db-client"
 import { previewGifFile, videoStorageKey } from "@/lib/video-preview-files"
 
 /** Recursively sums file sizes under a path; missing or unreadable paths count as 0. */
@@ -29,10 +30,26 @@ export async function videoStorageBytes(videoPath: string) {
     return vod + manifest + previewGif
 }
 
-/** Measures local storage for many videos in parallel, keyed by video ID. */
-export async function videoStorageMap(videos: { id: number; path: string }[]) {
+/** Measures a video's local bytes and caches them on its row; called once encoding and thumbnailing have finished. */
+export async function refreshVideoStorage(videoId: number, videoPath: string) {
+    const bytes = await videoStorageBytes(videoPath)
+    await db.video.updateMany({ where: { id: videoId }, data: { storageBytes: bytes } })
+    return bytes
+}
+
+/**
+ * Returns each video's cached storage bytes keyed by ID. A video with no cached value yet is measured once and cached, so
+ * admin and statistics pages stop walking the disk on every request.
+ */
+export async function cachedVideoStorageMap(videos: { id: number; path: string; storageBytes: number | null }[]) {
     const entries = await Promise.all(videos.map(async (video) => {
-        return [video.id, await videoStorageBytes(video.path)] as const
+        if (video.storageBytes != null) return [video.id, video.storageBytes] as const
+        const bytes = await videoStorageBytes(video.path)
+        await db.video.updateMany({
+            where: { id: video.id, storageBytes: null },
+            data: { storageBytes: bytes },
+        })
+        return [video.id, bytes] as const
     }))
     return new Map(entries)
 }

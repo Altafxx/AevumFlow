@@ -9,7 +9,7 @@ const log = createLogger("action:video");
 import { revalidatePath } from "next/cache";
 import { getActor } from "@/lib/access";
 import { purgeExpiredTrashedVideos, purgeVideoPermanently } from "@/lib/trash";
-import { videoStorageMap } from "@/lib/storage-usage";
+import { cachedVideoStorageMap } from "@/lib/storage-usage";
 import { workspaceRoleHas } from "@/lib/workspace-roles";
 import { canManageItem, getWorkspaceContext } from "@/lib/workspace";
 import { Permission } from "@/lib/permission-map";
@@ -137,7 +137,7 @@ export async function fetchTrashedVideos(): Promise<{ workspaceName: string; vid
         orderBy: { trashedAt: "desc" },
     })
 
-    const storage = await videoStorageMap(videos.map((video) => ({ id: video.id, path: video.path })))
+    const storage = await cachedVideoStorageMap(videos)
 
     return {
         workspaceName: context.current.name,

@@ -1,4 +1,6 @@
 import { fetchFolderPage } from "@/app/action/video-reads"
+import { PaginationNav } from "@/components/pagination-nav"
+import { parsePage } from "@/lib/pagination"
 import { Button } from "@/components/ui/button"
 import { VideoGrid } from "@/components/video-grid"
 import { ROUTES } from "@/lib/routes"
@@ -11,11 +13,12 @@ import { notFound } from "next/navigation"
 export const dynamic = "force-dynamic"
 
 /** Folder detail page showing watchable videos inside a folder; returns 404 if the folder does not exist or the viewer lacks access. */
-export default async function FolderDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function FolderDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ page?: string }> }) {
     const { id } = await params
     if (!id.trim()) notFound()
+    const page = parsePage((await searchParams).page)
 
-    const [data, settings, { t }] = await Promise.all([fetchFolderPage(id), getSiteSettings(), getServerTranslations()])
+    const [data, settings, { t }] = await Promise.all([fetchFolderPage(id, page), getSiteSettings(), getServerTranslations()])
     if (!data) notFound()
 
     return (
@@ -55,6 +58,7 @@ export default async function FolderDetailPage({ params }: { params: Promise<{ i
                     hoverPreview={settings.homeHoverPreview}
                     empty={<p className="py-12 text-center text-muted-foreground">{t("media.folders.detailEmpty")}</p>}
                 />
+                <PaginationNav page={page} hasNext={data.hasNext} hrefFor={(next) => `${ROUTES.folder(data.folder.publicId)}?page=${next}`} />
             </div>
         </main>
     )

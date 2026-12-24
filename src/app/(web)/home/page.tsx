@@ -1,26 +1,29 @@
 import { ROUTES } from "@/lib/routes"
 import { fetchWorkspaceHome } from "@/app/action/video-reads"
 import { VideoGrid } from "@/components/video-grid"
+import { PaginationNav } from "@/components/pagination-nav"
 import { getServerTranslations } from "@/lib/i18n/server"
 import { getSiteSettings } from "@/lib/site-settings"
+import { parsePage } from "@/lib/pagination"
 import { FolderClosed, Lock, Upload } from "lucide-react"
 import Link from "next/link"
 import { redirect } from "next/navigation"
 
 export const dynamic = "force-dynamic"
 
-/** Signed-in workspace home page showing watchable videos grouped by folder; redirects guests or unauthenticated users to `/explore`. */
-export default async function HomePage() {
-    const [home, settings, { t }] = await Promise.all([fetchWorkspaceHome(), getSiteSettings(), getServerTranslations()])
+/** Signed-in workspace home page showing watchable videos grouped by folder (a preview of each) and the loose videos one page at a time; redirects guests or unauthenticated users to `/explore`. */
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
+    const page = parsePage((await searchParams).page)
+    const [home, settings, { t }] = await Promise.all([fetchWorkspaceHome(page), getSiteSettings(), getServerTranslations()])
     if (!home) redirect(ROUTES.explore)
 
     const videoCount = (count: number) =>
         t(count === 1 ? "common.videoCount.one" : "common.videoCount.other", { count })
 
     const openFolders = home.folders.filter((folder) => !folder.locked)
-    const filledFolders = openFolders.filter((folder) => folder.videos.length > 0)
+    const filledFolders = openFolders.filter((folder) => folder.videoCount > 0)
     const lockedFolders = home.folders.filter((folder) => folder.locked)
-    const nothingYet = home.videos.length === 0 && filledFolders.length === 0
+    const nothingYet = home.looseTotal === 0 && filledFolders.length === 0
 
     return (
         <main className="relative isolate mx-auto w-full max-w-7xl pb-24 pt-10 sm:pt-14">
@@ -41,7 +44,7 @@ export default async function HomePage() {
                         >
                             <FolderClosed size={14} aria-hidden className="shrink-0 text-muted-foreground" />
                             <span className="truncate">{folder.name}</span>
-                            <span className="text-muted-foreground tabular-nums">{folder.videos.length}</span>
+                            <span className="text-muted-foreground tabular-nums">{folder.videoCount}</span>
                         </Link>
                     ))}
                     <Link
@@ -83,15 +86,16 @@ export default async function HomePage() {
                 )
             ) : null}
 
-            {home.videos.length > 0 ? (
+            {home.looseTotal > 0 ? (
                 <section className="mt-12" aria-labelledby="loose-videos">
                     <div className="mb-5 flex items-baseline gap-3">
                         <h2 id="loose-videos" className="text-lg font-semibold">
                             {filledFolders.length > 0 ? t("home.notInFolder") : t("home.videos")}
                         </h2>
-                        <span className="text-sm text-muted-foreground">{videoCount(home.videos.length)}</span>
+                        <span className="text-sm text-muted-foreground">{videoCount(home.looseTotal)}</span>
                     </div>
                     <VideoGrid videos={home.videos} hoverPreview={settings.homeHoverPreview} />
+                    <PaginationNav page={page} hasNext={home.hasNext} hrefFor={(next) => `${ROUTES.home}?page=${next}`} />
                 </section>
             ) : null}
 
@@ -104,7 +108,7 @@ export default async function HomePage() {
                                     {folder.name}
                                 </Link>
                             </h2>
-                            <span className="shrink-0 text-sm text-muted-foreground">{videoCount(folder.videos.length)}</span>
+                            <span className="shrink-0 text-sm text-muted-foreground">{videoCount(folder.videoCount)}</span>
                         </div>
                         <Link
                             href={ROUTES.folder(folder.publicId)}

@@ -10,6 +10,7 @@ import { INTERNAL_TOKEN_HEADER, internalRequestToken } from "@/lib/internal-requ
 import { ROUTES } from "@/lib/routes"
 import { getValkeyClient, isValkeyEnabled } from "@/lib/valkey"
 import { removeEncodeOutputs } from "@/lib/encode-outputs"
+import { refreshVideoStorage } from "@/lib/storage-usage"
 import { ACTIVE_STAGES_KEY, processingKey, queueKey } from "@/lib/video-queue-keys"
 import { MAX_JOB_ATTEMPTS } from "@/lib/worker-limits"
 import type { VideoJob } from "@/workers/resolution-worker"
@@ -294,7 +295,7 @@ export async function completeJob(
         if (source) await removeEncodeOutputs(source)
         await db.video.updateMany({
             where: { id: job.videoId },
-            data: { isProcessing: false, isReady: ready },
+            data: { isProcessing: false, isReady: ready, storageBytes: null },
         })
         await revalidateVideo(job.video.publicId)
     } else if (status === ProcessingJobStatus.COMPLETED) {
@@ -314,6 +315,9 @@ export async function completeJob(
                 log.error("Could not remove upload file for video", { videoId: job.videoId, err })
             })
         }
+        await refreshVideoStorage(job.videoId, job.video.path).catch((err) => {
+            log.error("Could not cache video storage", { videoId: job.videoId, err })
+        })
     }
 }
 

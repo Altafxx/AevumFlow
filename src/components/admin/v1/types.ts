@@ -75,10 +75,35 @@ export type VideoQueueJob = {
     retryable: boolean
 }
 
+/** Rows per admin table page; "Load more" fetches the next page. */
+export const ADMIN_DIRECTORY_PAGE_SIZE = 50
+
+/** Admin tables that page through the database with "Load more". */
+export type AdminDirectoryKind = "videos" | "folders" | "users" | "trash"
+
+/** Totals for the admin directory, computed in the database. */
+export type AdminDirectoryCounts = {
+    videos: number
+    publicVideos: number
+    notReady: number
+    trashed: number
+    folders: number
+    foldersWorkspace: number
+    foldersInvitation: number
+    foldersPrivate: number
+    users: number
+    unverifiedUsers: number
+    banned: number
+}
+
+/** First page of each admin table, the banned accounts, and totals. */
 export type AdminDirectory = {
     videos: AdminVideo[]
+    trashed: AdminVideo[]
     folders: AdminFolder[]
     users: AdminUser[]
+    bannedUsers: AdminUser[]
+    counts: AdminDirectoryCounts
 }
 
 export type UsageVideo = {

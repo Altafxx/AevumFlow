@@ -2,117 +2,14 @@
 import { ROUTES } from "@/lib/routes"
 import { getServerTranslations } from "@/lib/i18n/server"
 
-import type { AdminDirectory, UsageStatistics, VideoQueueJob } from "@/components/admin/v1/types"
+import type { UsageStatistics, VideoQueueJob } from "@/components/admin/v1/types"
 import { ProcessingJobStatus, ProcessingJobType } from "@/generated/prisma/enums"
 import { readVideoQueueActivity, sourceFileForVideo } from "@/lib/video-queue"
 import { uploadSourceExists } from "@/lib/encode-outputs"
 import { db } from "@/lib/db-client"
 import { type Role } from "@/lib/permission-map"
-import { purgeExpiredTrashedVideos } from "@/lib/trash"
-import { videoStorageMap } from "@/lib/storage-usage"
-import { isUserBanned } from "@/lib/user-ban"
+import { cachedVideoStorageMap } from "@/lib/storage-usage"
 import { ownerLabel, requireStaff } from "@/lib/admin-guards"
-
-/** Purges expired trash and returns all videos, folders, and users for the staff-only `/admin` directory. */
-export async function fetchAdminDirectory(): Promise<{ directory: AdminDirectory; actorRole: Role }> {
-    const actor = await requireStaff(ROUTES.admin)
-    await purgeExpiredTrashedVideos()
-
-    const [videos, folders, users] = await Promise.all([
-        db.video.findMany({
-            orderBy: { createdAt: "desc" },
-            include: {
-                folder: { select: { name: true } },
-                owner: { select: { name: true, email: true } },
-                tags: {
-                    include: { tag: { select: { name: true } } },
-                    orderBy: { tag: { name: "asc" } },
-                },
-            },
-        }),
-        db.folder.findMany({
-            orderBy: { createdAt: "desc" },
-            include: {
-                owner: { select: { name: true, email: true } },
-                workspace: { select: { name: true } },
-                _count: { select: { Video: true, members: true } },
-            },
-        }),
-        db.user.findMany({
-            orderBy: { email: "asc" },
-            select: {
-                id: true,
-                name: true,
-                firstName: true,
-                middleName: true,
-                lastName: true,
-                username: true,
-                dateOfBirth: true,
-                email: true,
-                emailVerified: true,
-                bannedAt: true,
-                banExpiresAt: true,
-                banReason: true,
-                role: true,
-                _count: { select: { videos: true, folders: true } },
-            },
-        }),
-    ])
-
-    return {
-        actorRole: actor.role,
-        directory: {
-        videos: videos.map((video) => ({
-            id: video.id,
-            publicId: video.publicId,
-            title: video.title,
-            description: video.description,
-            filename: video.filename,
-            visibility: video.visibility,
-            inFolder: video.folderID != null,
-            isProcessing: video.isProcessing,
-            isReady: video.isReady,
-            trashedAt: video.trashedAt ? video.trashedAt.toISOString() : null,
-            createdAt: video.createdAt.toISOString(),
-            folderName: video.folder?.name ?? null,
-            ownerName: ownerLabel(video.owner),
-            tags: video.tags.map((entry) => entry.tag.name),
-        })),
-        folders: folders.map((folder) => ({
-            id: folder.id,
-            publicId: folder.publicId,
-            name: folder.name,
-            path: folder.path,
-            visibility: folder.visibility,
-            memberCount: folder._count.members,
-            createdAt: folder.createdAt.toISOString(),
-            videoCount: folder._count.Video,
-            ownerName: ownerLabel(folder.owner),
-            workspaceName: folder.workspace.name,
-        })),
-        users: users.map((user) => {
-            const activeBan = isUserBanned(user)
-            return {
-                id: user.id,
-                name: user.name,
-                firstName: user.firstName,
-                middleName: user.middleName,
-                lastName: user.lastName,
-                username: user.username,
-                dateOfBirth: user.dateOfBirth ? user.dateOfBirth.toISOString().slice(0, 10) : null,
-                email: user.email,
-                videoCount: user._count.videos,
-                folderCount: user._count.folders,
-                emailVerified: user.emailVerified != null,
-                bannedAt: activeBan && user.bannedAt ? user.bannedAt.toISOString() : null,
-                banExpiresAt: activeBan && user.banExpiresAt ? user.banExpiresAt.toISOString() : null,
-                banReason: activeBan ? user.banReason : null,
-                role: user.role,
-            }
-        }),
-        },
-    }
-}
 
 /** Lists processing videos (with live worker state and stage) followed by untrashed videos with a FAILED job and its failed stage, for the staff-only `/admin/queue` tab. */
 export async function fetchVideoQueue(): Promise<VideoQueueJob[]> {
@@ -222,7 +119,7 @@ export async function fetchUsageStatistics(): Promise<{ stats: UsageStatistics; 
         }),
     ])
 
-    const storage = await videoStorageMap(videos.map((video) => ({ id: video.id, path: video.path })))
+    const storage = await cachedVideoStorageMap(videos)
     const folderStorage = new Map<number, number>()
     const userStorage = new Map<string, number>()
     const workspaceStorage = new Map<string, number>()
