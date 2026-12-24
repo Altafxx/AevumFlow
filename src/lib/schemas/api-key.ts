@@ -1,6 +1,8 @@
 import { z } from "zod"
 import { addCalendarMonths, defaultApiKeyExpiry } from "@/lib/api-key-expiry"
 import { zodError } from "@/lib/schemas/result"
+import { localizeFormError } from "@/lib/i18n/form-errors"
+import type { Locale } from "@/lib/i18n/messages"
 
 const MAX_EXPIRY_MONTHS = 12 * 10
 
@@ -34,18 +36,18 @@ export type ApiKeyWriteInput = {
 }
 
 /** Validates and normalizes an optional `http://` or `https://` allowed origin to its canonical `URL.origin` (blank input becomes null). */
-export function normalizeAllowedOrigin(raw: string | null | undefined): { value: string | null } | { error: string } {
+export function normalizeAllowedOrigin(raw: string | null | undefined, locale: Locale = "en"): { value: string | null } | { error: string } {
     if (raw == null) return { value: null }
     const trimmed = raw.trim()
     if (!trimmed) return { value: null }
     try {
         const parsed = new URL(trimmed)
         if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-            return { error: "Enter a valid http(s) origin, like https://example.com" }
+            return { error: localizeFormError("Enter a valid http(s) origin, like https://example.com", locale) }
         }
         return { value: parsed.origin }
     } catch {
-        return { error: "Enter a valid http(s) origin, like https://example.com" }
+        return { error: localizeFormError("Enter a valid http(s) origin, like https://example.com", locale) }
     }
 }
 
@@ -73,9 +75,10 @@ export function readApiKeyWrite(
     name: string,
     input?: ApiKeyWriteInput | boolean,
     now = new Date(),
+    locale: Locale = "en",
 ): { name: string; expiresAt: Date | null; allowedOrigin: string | null } | { error: string } {
     const parsedName = apiKeyNameSchema.safeParse(name)
-    if (!parsedName.success) return { error: zodError(parsedName.error) }
+    if (!parsedName.success) return { error: zodError(parsedName.error, locale) }
 
     if (typeof input === "boolean") {
         return input
@@ -83,7 +86,7 @@ export function readApiKeyWrite(
             : { name: parsedName.data, expiresAt: defaultApiKeyExpiry(now), allowedOrigin: null }
     }
 
-    const parsedOrigin = normalizeAllowedOrigin(input?.allowedOrigin)
+    const parsedOrigin = normalizeAllowedOrigin(input?.allowedOrigin, locale)
     if ("error" in parsedOrigin) return parsedOrigin
 
     if (input?.disableExpiry) return { name: parsedName.data, expiresAt: null, allowedOrigin: parsedOrigin.value }
@@ -91,10 +94,10 @@ export function readApiKeyWrite(
         if (!input || !("expiresAt" in input)) {
             return { name: parsedName.data, expiresAt: defaultApiKeyExpiry(now), allowedOrigin: parsedOrigin.value }
         }
-        return { error: "Choose an expiry date" }
+        return { error: localizeFormError("Choose an expiry date", locale) }
     }
 
     const parsedExpiry = apiKeyExpirySchema(now).safeParse(input.expiresAt)
-    if (!parsedExpiry.success) return { error: zodError(parsedExpiry.error) }
+    if (!parsedExpiry.success) return { error: zodError(parsedExpiry.error, locale) }
     return { name: parsedName.data, expiresAt: parsedExpiry.data, allowedOrigin: parsedOrigin.value }
 }

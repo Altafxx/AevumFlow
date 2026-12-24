@@ -147,7 +147,7 @@ Do not use **Send code** unless you intend to email that account.
 
 The **EN / BM** switch changes the interface between English and Bahasa Melayu. Signed-out visitors find it in the top bar. Signed-in users find it in the account menu. The choice is remembered in the browser and carries over to the sign-in page, which has no top bar of its own.
 
-BM covers every page: sign-in, registration and password reset, first-run setup, invites, Home, Explore, Upload, the video page and player controls, Folders, Trash, profiles, Settings, Workspace Settings, API keys, Statistics, and the Admin panel, plus browser tab titles and the messages returned after an action. A few things stay in English: emails, form-rule messages checked in the browser (for example password length), raw errors from the mail server, and your own content such as video titles and workspace names.
+BM covers every page: sign-in, registration and password reset, first-run setup, invites, Home, Explore, Upload, the video page and player controls, Folders, Trash, profiles, Settings, Workspace Settings, API keys, Statistics, and the Admin panel, plus browser tab titles, form-rule messages (for example password length), and the messages returned after an action. A few things stay in English: emails, raw errors from the mail server, and your own content such as video titles and workspace names.
 
 ## Admin
 

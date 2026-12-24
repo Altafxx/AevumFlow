@@ -29,9 +29,9 @@ function logMailFailure(error: unknown) {
  * When email verification is required, sends a verification email (rolling back the new user row if delivery fails) or re-sends for an unverified account.
  */
 export async function registerUser(email: string, name: string, password: string) {
-    const { t } = await getServerTranslations()
+    const { t, locale } = await getServerTranslations()
     const parsed = registerSchema.safeParse({ email, name, password })
-    if (!parsed.success) return { error: zodError(parsed.error) }
+    if (!parsed.success) return { error: zodError(parsed.error, locale) }
     const normalizedEmail = parsed.data.email
     const normalizedName = parsed.data.name
 

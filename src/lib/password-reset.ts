@@ -116,9 +116,9 @@ export async function previewPasswordResetToken(raw: string) {
  * and clears any pending password reset tokens, account-change challenges, and the account's sign-in lockout.
  */
 export async function resetPasswordWithToken(raw: string, password: string, confirmation: string) {
-    const { t } = await getServerTranslations()
+    const { t, locale } = await getServerTranslations()
     const parsed = passwordChangeSchema.safeParse({ password, confirmation })
-    if (!parsed.success) return { error: zodError(parsed.error) }
+    if (!parsed.success) return { error: zodError(parsed.error, locale) }
     if (!isRawToken(raw)) return { error: t("server.passwordReset.invalidLink") }
 
     const hashedToken = hashToken(raw)

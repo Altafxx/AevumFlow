@@ -104,7 +104,7 @@ export function UserRoleControl({ user, actorRole }: { user: AdminUser; actorRol
 
 /** Renders a super-admin edit icon button and dialog to update a user's name and email via `updateUserProfile`. */
 export function UserProfileButton({ user, actorRole }: { user: AdminUser; actorRole: Role }) {
-    const { t } = useI18n()
+    const { t, locale } = useI18n()
     const [open, setOpen] = useState(false)
     const [firstName, setFirstName] = useState("")
     const [middleName, setMiddleName] = useState("")
@@ -117,12 +117,12 @@ export function UserProfileButton({ user, actorRole }: { user: AdminUser; actorR
     async function save() {
         const details = userProfileDetailsSchema.pick({ firstName: true, middleName: true, lastName: true }).safeParse({ firstName, middleName, lastName })
         if (!details.success) {
-            toast.error(zodError(details.error))
+            toast.error(zodError(details.error, locale))
             return
         }
         const parsedEmail = emailSchema.safeParse(email)
         if (!parsedEmail.success) {
-            toast.error(zodError(parsedEmail.error))
+            toast.error(zodError(parsedEmail.error, locale))
             return
         }
         try {

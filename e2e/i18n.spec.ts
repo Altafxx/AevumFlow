@@ -34,6 +34,9 @@ test("signed-in pages render in BM: home, upload, settings, workspace, statistic
     await expect(page.getByRole("heading", { level: 1, name: "Muat naik video" })).toBeVisible()
     await expect(page.getByRole("radiogroup", { name: "Siapa boleh menonton" })).toBeVisible()
     await expect(page.getByLabel("Tajuk")).toBeVisible()
+    await page.getByRole("button", { name: "Muat naik", exact: true }).click()
+    await expect(page.getByText("Sila muat naik video.")).toBeVisible()
+    await expect(page.getByText("Tajuk mestilah 2 hingga 50 aksara")).toBeVisible()
 
     await page.goto("/settings")
     await expect(page.getByRole("heading", { level: 1, name: "Tetapan" })).toBeVisible()

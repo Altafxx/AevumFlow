@@ -19,7 +19,7 @@ import type { AdminVideo } from "./types"
 
 /** Renders super-admin edit and trash-delete icon buttons with dialogs for a video row, backed by `updateAdminVideo` and `deleteAdminVideo`. */
 export function VideoEditDialog({ video }: { video: AdminVideo }) {
-    const { t } = useI18n()
+    const { t, locale } = useI18n()
     const [open, setOpen] = useState(false)
     const [title, setTitle] = useState(video.title)
     const [description, setDescription] = useState(video.description ?? "")
@@ -32,7 +32,7 @@ export function VideoEditDialog({ video }: { video: AdminVideo }) {
     async function save() {
         const parsed = adminVideoSchema.safeParse({ title, description, visibility, tags })
         if (!parsed.success) {
-            toast.error(zodError(parsed.error))
+            toast.error(zodError(parsed.error, locale))
             return
         }
         try {

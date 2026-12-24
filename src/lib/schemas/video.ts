@@ -42,8 +42,8 @@ export function createUploadFormSchema(maxUploadSizeMb = DEFAULT_MAX_UPLOAD_SIZE
         video: z.any()
             .refine((files) => files instanceof FileList, { message: "Please upload a video." })
             .refine((files) => files?.length > 0, { message: "Please upload at least one video." })
-            .refine((files) => files[0]?.type.startsWith("video/"), { message: "Please upload a valid video file." })
-            .refine((files) => files[0]?.size <= maxBytes, { message: `Video size must be less than ${maxUploadSizeMb}MB.` }),
+            .refine((files) => files?.[0]?.type?.startsWith("video/"), { message: "Please upload a valid video file." })
+            .refine((files) => files?.[0]?.size <= maxBytes, { message: `Video size must be less than ${maxUploadSizeMb}MB.` }),
     })
 }
 

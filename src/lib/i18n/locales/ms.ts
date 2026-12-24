@@ -5,6 +5,7 @@ import { mediaMs } from "./areas/media"
 import { workspaceMs } from "./areas/workspace"
 import { adminMs } from "./areas/admin"
 import { serverMs } from "./areas/server"
+import { formMs } from "./areas/form"
 
 export const ms: Record<TranslationKey, string> = {
     ...authMs,
@@ -12,6 +13,7 @@ export const ms: Record<TranslationKey, string> = {
     ...workspaceMs,
     ...adminMs,
     ...serverMs,
+    ...formMs,
 
     "nav.home": "Utama",
     "nav.explore": "Teroka",

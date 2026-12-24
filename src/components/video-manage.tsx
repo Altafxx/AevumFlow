@@ -41,7 +41,7 @@ export function VideoManage({
     canDelete: boolean
 }) {
     const router = useRouter()
-    const { t } = useI18n()
+    const { t, locale } = useI18n()
     const [editOpen, setEditOpen] = useState(false)
     const [nextTitle, setNextTitle] = useState(title)
     const [nextDescription, setNextDescription] = useState(description)
@@ -62,7 +62,7 @@ export function VideoManage({
     const save = async () => {
         const parsed = ownerVideoSchema.safeParse({ title: nextTitle, description: nextDescription, tags: nextTags })
         if (!parsed.success) {
-            toast.error(zodError(parsed.error))
+            toast.error(zodError(parsed.error, locale))
             return
         }
         try {

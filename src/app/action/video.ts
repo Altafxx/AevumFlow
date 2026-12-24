@@ -189,9 +189,9 @@ export async function fetchHomeVideoStatuses(ids: number[]) {
 
 /** Updates a video's title, description, and `#tags` for users who can manage the item in its workspace, then revalidates video lists and the watch page. */
 export async function updateVideoDetails(videoId: number, title: string, description?: string, tags?: string) {
-    const { t } = await getServerTranslations()
+    const { t, locale } = await getServerTranslations()
     const parsed = ownerVideoSchema.safeParse({ title, description, tags })
-    if (!parsed.success) return failure(zodError(parsed.error))
+    if (!parsed.success) return failure(zodError(parsed.error, locale))
     const trimmedTitle = parsed.data.title
     const nextDescription = parsed.data.description
 
@@ -418,12 +418,12 @@ export async function uploadVideo(
     allowedUsers?: string[],
     tags?: string,
 ) {
-    const { t } = await getServerTranslations()
+    const { t, locale } = await getServerTranslations()
     const details = uploadDetailsSchema.safeParse({ title, description, folder: folderID })
-    if (!details.success) return failure(zodError(details.error))
+    if (!details.success) return failure(zodError(details.error, locale))
     const { maxUploadSizeMb } = await getSiteSettings()
     const uploaded = createUploadFileSchema(maxUploadSizeMb).safeParse(file)
-    if (!uploaded.success) return failure(zodError(uploaded.error))
+    if (!uploaded.success) return failure(zodError(uploaded.error, locale))
     title = details.data.title
     description = details.data.description
 

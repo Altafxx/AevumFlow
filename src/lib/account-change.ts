@@ -3,6 +3,7 @@ import { hash, compare } from "bcrypt"
 import { Prisma } from "@/generated/prisma/client"
 import { db } from "@/lib/db-client"
 import { getServerTranslations } from "@/lib/i18n/server"
+import type { Locale } from "@/lib/i18n/messages"
 import { createLogger } from "@/lib/logger"
 
 const log = createLogger("account-change")
@@ -196,12 +197,12 @@ export async function updateAccountProfileDetails(input: {
     lastName: string
     dateOfBirth?: string
 }): Promise<Result> {
-    const { t } = await getServerTranslations()
+    const { t, locale } = await getServerTranslations()
     const user = await signedInUser()
     if (!user) return { error: t("server.accountChange.signInProfile") }
 
     const parsed = userProfileDetailsSchema.safeParse(input)
-    if (!parsed.success) return fail(user.id, zodError(parsed.error))
+    if (!parsed.success) return fail(user.id, zodError(parsed.error, locale))
 
     const { firstName, middleName, lastName, dateOfBirth } = parsed.data
     const fullName = fullNameFromParts({ firstName, middleName, lastName })
@@ -226,12 +227,12 @@ export async function updateAccountProfileDetails(input: {
  * and a 7-day hold (`previousUsername`) on recently released usernames.
  */
 export async function updateAccountUsername(rawUsername: string): Promise<Result> {
-    const { t } = await getServerTranslations()
+    const { t, locale } = await getServerTranslations()
     const user = await signedInUser()
     if (!user) return { error: t("server.accountChange.signInUsername") }
 
     const parsed = usernameSchema.safeParse(rawUsername)
-    if (!parsed.success) return fail(user.id, zodError(parsed.error))
+    if (!parsed.success) return fail(user.id, zodError(parsed.error, locale))
 
     const next = parsed.data
     if (next === user.username) {
@@ -296,9 +297,10 @@ async function fail(userId: string, error: string): Promise<Result> {
     return settings ? { error, settings } : { error }
 }
 
-function passwordError(password: string, confirmation: string) {
+/** Returns the first password-change rule violation in `locale`, or null when the password and confirmation are valid. */
+function passwordError(password: string, confirmation: string, locale: Locale) {
     const parsed = passwordChangeSchema.safeParse({ password, confirmation })
-    if (!parsed.success) return zodError(parsed.error)
+    if (!parsed.success) return zodError(parsed.error, locale)
     return null
 }
 
@@ -418,12 +420,12 @@ async function currentPasswordMatches(hashedPassword: string | null, currentPass
 
 /** Validates and updates the signed-in user's display name. */
 export async function updateAccountName(name: string): Promise<Result> {
-    const { t } = await getServerTranslations()
+    const { t, locale } = await getServerTranslations()
     const user = await signedInUser()
     if (!user) return { error: t("server.accountChange.signInChange") }
 
     const parsedName = accountNameSchema.safeParse(name)
-    if (!parsedName.success) return fail(user.id, zodError(parsedName.error))
+    if (!parsedName.success) return fail(user.id, zodError(parsedName.error, locale))
     const nextName = parsedName.data
 
     await db.user.update({ where: { id: user.id }, data: { name: nextName } })
@@ -651,8 +653,8 @@ export async function verifyPasswordCode(code: string): Promise<Result> {
 
 /** Validates the new password, saves its bcrypt hash, and clears pending password-change challenges. */
 async function savePassword(userId: string, password: string, confirmation: string): Promise<Result> {
-    const { t } = await getServerTranslations()
-    const invalid = passwordError(password, confirmation)
+    const { t, locale } = await getServerTranslations()
+    const invalid = passwordError(password, confirmation, locale)
     if (invalid) return fail(userId, invalid)
 
     await db.user.update({

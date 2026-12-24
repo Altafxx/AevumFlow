@@ -1,9 +1,9 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { z } from "zod"
 import { accountNameSchema, accountProfileSchema, emailSchema, passwordChangeSchema, registerSchema } from "./account"
 import { readApiKeyWrite } from "./api-key"
 import { zodError } from "./result"
-import { adminVideoSchema, isUploadedFile, ownerVideoSchema, uploadDetailsSchema, uploadFileSchema } from "./video"
+import { adminVideoSchema, createUploadFormSchema, isUploadedFile, ownerVideoSchema, uploadDetailsSchema, uploadFileSchema } from "./video"
 import { VideoVisibility } from "@/lib/video-visibility"
 
 const NOW = new Date("2026-12-21T12:00:00.000Z")
@@ -136,5 +136,18 @@ describe("video schemas", () => {
         expect(ownerVideoSchema.parse({ title: "Title", description: "   " })).toEqual({ title: "Title", description: null })
         expect(ownerVideoSchema.parse({ title: " Title " })).toEqual({ title: "Title", description: null })
         expect(ownerVideoSchema.parse({ title: "Title", description: " hi " })).toEqual({ title: "Title", description: "hi" })
+    })
+})
+
+describe("upload form schema", () => {
+    it("reports a missing video instead of throwing", () => {
+        vi.stubGlobal("FileList", class FileList {})
+        try {
+            const result = createUploadFormSchema(100).safeParse({ title: "Clip", video: undefined })
+            expect(result.success).toBe(false)
+            if (!result.success) expect(result.error.issues.find((issue) => issue.path[0] === "video")?.message).toBe("Please upload a video.")
+        } finally {
+            vi.unstubAllGlobals()
+        }
     })
 })

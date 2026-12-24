@@ -56,7 +56,7 @@ function EditWorkspaceApiKeyButton({
     apiKey: ApiKeyRecord
     onSaved: (next: { name: string; expiresAt: string | null; allowedOrigin: string | null }) => void
 }) {
-    const { t } = useI18n()
+    const { t, locale } = useI18n()
     const today = useLocalToday()
     const [open, setOpen] = useState(false)
     const [name, setName] = useState(apiKey.name)
@@ -75,7 +75,7 @@ function EditWorkspaceApiKeyButton({
 
     const save = async () => {
         const expiresAt = disableExpiry ? null : expiryInstantFromDateInput(expiresOn)
-        const parsed = readApiKeyWrite(name, { disableExpiry, expiresAt, allowedOrigin })
+        const parsed = readApiKeyWrite(name, { disableExpiry, expiresAt, allowedOrigin }, undefined, locale)
         if ("error" in parsed) {
             toast.error(parsed.error)
             return
@@ -261,7 +261,7 @@ export function WorkspaceApiKeysSection({
 
     const create = async () => {
         const expiresAt = disableExpiry ? null : expiryInstantFromDateInput(activeExpiresOn)
-        const parsed = readApiKeyWrite(name, { disableExpiry, expiresAt, allowedOrigin })
+        const parsed = readApiKeyWrite(name, { disableExpiry, expiresAt, allowedOrigin }, undefined, locale)
         if ("error" in parsed) {
             toast.error(parsed.error)
             return

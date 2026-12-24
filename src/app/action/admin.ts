@@ -331,14 +331,14 @@ export async function updateUserProfile(
     userId: string,
     input: { firstName: string; middleName?: string; lastName: string; email: string },
 ) {
-    const { t } = await getServerTranslations()
+    const { t, locale } = await getServerTranslations()
     const actor = await requireSuperAdmin()
     if (!actor) return { error: t("server.admin.onlySuperAdminAccounts") }
 
     const details = userProfileDetailsSchema.pick({ firstName: true, middleName: true, lastName: true }).safeParse(input)
-    if (!details.success) return { error: zodError(details.error) }
+    if (!details.success) return { error: zodError(details.error, locale) }
     const email = emailSchema.safeParse(input.email)
-    if (!email.success) return { error: zodError(email.error) }
+    if (!email.success) return { error: zodError(email.error, locale) }
     const { firstName, middleName, lastName } = details.data
 
     try {
@@ -364,12 +364,12 @@ export async function updateUserProfile(
 
 /** Updates a video's title, description, visibility scope, and `#tags` (super admin only), clearing Private allowed users when switching away from Private, and revalidates affected pages. */
 export async function updateAdminVideo(videoId: number, title: string, description: string, visibility: VideoVisibility, tags?: string) {
-    const { t } = await getServerTranslations()
+    const { t, locale } = await getServerTranslations()
     const actor = await requireSuperAdmin()
     if (!actor) return { error: t("server.admin.onlySuperAdminVideos") }
 
     const parsed = adminVideoSchema.safeParse({ title, description, visibility, tags })
-    if (!parsed.success) return { error: zodError(parsed.error) }
+    if (!parsed.success) return { error: zodError(parsed.error, locale) }
     const nextTitle = parsed.data.title
     const nextDescription = parsed.data.description
 

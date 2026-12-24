@@ -121,8 +121,8 @@ export type ApiKeyExpiryInput = ApiKeyWriteInput
  * limit inside a transaction. Returns the plaintext secret once alongside the saved record.
  */
 export async function createApiKeyForUser(userId: string, rawName: string, input?: ApiKeyExpiryInput | boolean) {
-    const { t } = await getServerTranslations()
-    const parsed = readApiKeyWrite(rawName, input)
+    const { t, locale } = await getServerTranslations()
+    const parsed = readApiKeyWrite(rawName, input, undefined, locale)
     if ("error" in parsed) return parsed
     const name = parsed.name
     const expiresAt = parsed.expiresAt
@@ -173,8 +173,8 @@ export async function revokeApiKeyForUser(userId: string, id: string) {
 
 /** Validates and updates the name, expiry, and allowed origin of a user's active personal API key. */
 export async function updateApiKeyForUser(userId: string, id: string, rawName: string, input: ApiKeyExpiryInput) {
-    const { t } = await getServerTranslations()
-    const parsed = readApiKeyWrite(rawName, input)
+    const { t, locale } = await getServerTranslations()
+    const parsed = readApiKeyWrite(rawName, input, undefined, locale)
     if ("error" in parsed) return parsed
     const result = await db.apiKey.updateMany({
         where: { id, userId, workspaceId: null, revokedAt: null },
@@ -198,8 +198,8 @@ export async function createApiKeyForWorkspace(
     rawName: string,
     input?: ApiKeyExpiryInput | boolean,
 ) {
-    const { t } = await getServerTranslations()
-    const parsed = readApiKeyWrite(rawName, input)
+    const { t, locale } = await getServerTranslations()
+    const parsed = readApiKeyWrite(rawName, input, undefined, locale)
     if ("error" in parsed) return parsed
     const name = parsed.name
     const expiresAt = parsed.expiresAt
@@ -251,8 +251,8 @@ export async function revokeApiKeyForWorkspace(workspaceId: string, id: string) 
 
 /** Validates and updates the name, expiry, and allowed origin of an active workspace API key. */
 export async function updateApiKeyForWorkspace(workspaceId: string, id: string, rawName: string, input: ApiKeyExpiryInput) {
-    const { t } = await getServerTranslations()
-    const parsed = readApiKeyWrite(rawName, input)
+    const { t, locale } = await getServerTranslations()
+    const parsed = readApiKeyWrite(rawName, input, undefined, locale)
     if ("error" in parsed) return parsed
     const result = await db.apiKey.updateMany({
         where: { id, workspaceId, revokedAt: null },

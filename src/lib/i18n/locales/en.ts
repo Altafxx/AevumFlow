@@ -3,6 +3,7 @@ import { mediaEn } from "./areas/media"
 import { workspaceEn } from "./areas/workspace"
 import { adminEn } from "./areas/admin"
 import { serverEn } from "./areas/server"
+import { formEn } from "./areas/form"
 
 export const en = {
     ...authEn,
@@ -10,6 +11,7 @@ export const en = {
     ...workspaceEn,
     ...adminEn,
     ...serverEn,
+    ...formEn,
 
     "nav.home": "Home",
     "nav.explore": "Explore",

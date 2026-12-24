@@ -20,6 +20,7 @@ import { useRouter } from 'next/navigation'
 import Link from "next/link";
 import { Label } from "@/components/ui/label";
 import { useI18n } from "@/components/i18n-provider";
+import { localizeFormError } from "@/lib/i18n/form-errors";
 import { AllowedUserIdsField, VisibilityChoice } from "@/components/visibility-choice";
 import { TagsField } from "@/components/tags-field";
 import { DEFAULT_VIDEO_VISIBILITY, VideoVisibility } from "@/lib/video-visibility";
@@ -52,7 +53,7 @@ function titleFromFileName(name: string) {
 
 /** Video upload page for users with upload permission in the current workspace, supporting folder creation and audience selection. */
 export default function Upload() {
-    const { t } = useI18n();
+    const { t, locale } = useI18n();
     const [folders, setFolders] = useState<Folder[]>([]);
     const [isUploading, setIsUploading] = useState<boolean>(false);
     const [isDialogOpen, setIsDialogOpen] = useState<boolean>(false);
@@ -321,7 +322,7 @@ export default function Upload() {
                                 </div>
                             </div>
                         ) : null}
-                        {videoError ? <p role="alert" className="mt-3 text-sm text-destructive">{String(videoError)}</p> : null}
+                        {videoError ? <p role="alert" className="mt-3 text-sm text-destructive">{localizeFormError(String(videoError), locale)}</p> : null}
                     </div>
 
                     <div className="min-w-0 space-y-6">

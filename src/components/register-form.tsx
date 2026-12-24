@@ -28,7 +28,7 @@ export function RegisterForm({
     requireVerification: boolean
     mailEnabled: boolean
 }) {
-    const { t } = useI18n()
+    const { t, locale } = useI18n()
     const router = useRouter()
     const [isLoading, setIsLoading] = useState(false)
     const [pendingEmail, setPendingEmail] = useState<string | null>(null)
@@ -37,7 +37,7 @@ export function RegisterForm({
     const onSubmit = async (data: FormData) => {
         const parsed = registerSchema.safeParse(data)
         if (!parsed.success) {
-            toast.error(zodError(parsed.error))
+            toast.error(zodError(parsed.error, locale))
             return
         }
         try {

@@ -43,6 +43,13 @@ describe("server translations", () => {
         expect(result).toEqual({ ok: false, error: "Tetapkan hos SMTP dan alamat From yang sah." })
     })
 
+    it("returns form-rule errors from shared schemas in Bahasa Melayu", async () => {
+        const { createApiKeyForUser } = await import("@/lib/api-key")
+        expect(await createApiKeyForUser("user", "   ", { disableExpiry: true })).toEqual({ error: "Masukkan nama untuk kunci ini" })
+        state.locale = "en"
+        expect(await createApiKeyForUser("user", "   ", { disableExpiry: true })).toEqual({ error: "Enter a name for this key" })
+    })
+
     it("keeps English when the cookie is English or missing", async () => {
         const { createFolder } = await import("@/app/action/folder")
         state.locale = "en"

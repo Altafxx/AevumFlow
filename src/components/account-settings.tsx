@@ -151,7 +151,7 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                         onClick={() => {
                             const parsed = userProfileDetailsSchema.safeParse({ firstName, middleName, lastName, dateOfBirth })
                             if (!parsed.success) {
-                                toast.error(zodError(parsed.error))
+                                toast.error(zodError(parsed.error, locale))
                                 return
                             }
                             apply("profile", () => saveAccountProfileDetails(parsed.data), t("settings.profile.saved"))
@@ -193,7 +193,7 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                         onClick={() => {
                             const parsed = usernameSchema.safeParse(username)
                             if (!parsed.success) {
-                                toast.error(zodError(parsed.error))
+                                toast.error(zodError(parsed.error, locale))
                                 return
                             }
                             apply("username", () => saveAccountUsername(parsed.data), t("settings.username.saved"))
@@ -267,7 +267,7 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                                     onClick={() => {
                                         const parsed = emailSchema.safeParse(email)
                                         if (!parsed.success) {
-                                            toast.error(zodError(parsed.error))
+                                            toast.error(zodError(parsed.error, locale))
                                             return
                                         }
                                         apply("email-new", () => requestNewEmailCode(parsed.data), t("settings.email.codeSentNew"))
@@ -335,7 +335,7 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                                 onClick={() => {
                                     const parsed = emailSchema.safeParse(email)
                                     if (!parsed.success) {
-                                        toast.error(zodError(parsed.error))
+                                        toast.error(zodError(parsed.error, locale))
                                         return
                                     }
                                     apply("email-save", async () => {
@@ -418,7 +418,7 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                                     onClick={() => {
                                         const parsed = passwordChangeSchema.safeParse({ password, confirmation })
                                         if (!parsed.success) {
-                                            toast.error(zodError(parsed.error))
+                                            toast.error(zodError(parsed.error, locale))
                                             return
                                         }
                                         apply("password-save", async () => {
@@ -463,7 +463,7 @@ export function AccountSettings({ initial }: { initial: AccountSettingsView }) {
                                 onClick={() => {
                                     const parsed = passwordChangeSchema.safeParse({ password, confirmation })
                                     if (!parsed.success) {
-                                        toast.error(zodError(parsed.error))
+                                        toast.error(zodError(parsed.error, locale))
                                         return
                                     }
                                     apply("password-save", async () => {

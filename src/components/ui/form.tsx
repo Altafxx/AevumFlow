@@ -1,6 +1,8 @@
 "use client"
 
 import * as React from "react"
+import { useI18n } from "@/components/i18n-provider"
+import { localizeFormError } from "@/lib/i18n/form-errors"
 import * as LabelPrimitive from "@radix-ui/react-label"
 import { Slot } from "@radix-ui/react-slot"
 import {
@@ -147,7 +149,8 @@ const FormMessage = React.forwardRef<
   React.HTMLAttributes<HTMLParagraphElement>
 >(({ className, children, ...props }, ref) => {
   const { error, formMessageId } = useFormField()
-  const body = error ? String(error?.message) : children
+  const { locale } = useI18n()
+  const body = error ? localizeFormError(String(error?.message), locale) : children
 
   if (!body) {
     return null
