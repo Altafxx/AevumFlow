@@ -6,8 +6,11 @@ services:
       build:
         context: .
         dockerfile: docker/video.Dockerfile
+      command: sh /docker-nginx-start.sh
       environment:
         - LOCALHOST=${LOCALHOST:-false}
+        - TRUSTED_PROXIES=${TRUSTED_PROXIES:-}
+        - REAL_IP_HEADER=${REAL_IP_HEADER:-X-Forwarded-For}
       depends_on:
         - app
       deploy:
@@ -21,6 +24,7 @@ services:
         - ./data/vod:/etc/nginx/vod
         - ./docker/nginx.conf:/etc/nginx/nginx.conf
         - ./docker/kalturalog.txt:/etc/logrotate.d/nginx
+        - ./scripts/docker-nginx-start.sh:/docker-nginx-start.sh:ro
       ports:
         - 3000:80
       restart: unless-stopped

@@ -84,6 +84,7 @@ COPY --from=builder /usr/sbin/nginx /usr/sbin/nginx
 COPY --from=builder /usr/local/lib/libluajit-5.1.so.2 /usr/local/lib/
 COPY --from=builder /usr/local/openresty /usr/local/openresty
 COPY docker/nginx.conf /etc/nginx/nginx.conf
+COPY scripts/docker-nginx-start.sh /docker-nginx-start.sh
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
@@ -95,7 +96,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     zlib1g \
     && rm -rf /var/lib/apt/lists/* \
     && ldconfig \
-    && chmod 644 /etc/nginx/nginx.conf
+    && mkdir -p /etc/nginx/conf.d \
+    && touch /etc/nginx/conf.d/realip.conf \
+    && chmod 644 /etc/nginx/nginx.conf /etc/nginx/conf.d/realip.conf \
+    && chmod 755 /docker-nginx-start.sh
 
 RUN echo "* soft nofile 65535" >> /etc/security/limits.conf \
     && echo "* hard nofile 65535" >> /etc/security/limits.conf \
@@ -110,4 +114,4 @@ RUN nginx -V
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
     CMD curl -f http://localhost:80/ || exit 1
 
-CMD ["nginx", "-g", "daemon off;"]
+CMD ["sh", "/docker-nginx-start.sh"]

@@ -1,17 +1,16 @@
 import { db } from "@/lib/db-client"
+import { viewerIp } from "@/lib/viewer-ip"
 import { headers } from "next/headers"
 
 const SESSION_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000 // 30 days (NextAuth default)
 const TOUCH_INTERVAL_MS = 5 * 60 * 1000 // 5 minutes
 
-/** Extracts truncated User-Agent and client IP from incoming Next.js request headers, falling back to nulls outside a request context. */
+/** Extracts truncated User-Agent and nginx-verified client IP from incoming Next.js request headers, falling back to nulls outside a request context. */
 async function readRequestMetadata(): Promise<{ userAgent: string | null; ipAddress: string | null }> {
     try {
         const h = await headers()
         const userAgent = h.get("user-agent")?.slice(0, 500) ?? null
-        const forwarded = h.get("x-forwarded-for")?.split(",")[0]?.trim()
-        const realIp = h.get("x-real-ip")?.trim()
-        const ipAddress = (forwarded || realIp || null)?.slice(0, 100) ?? null
+        const ipAddress = viewerIp(h)?.slice(0, 100) ?? null
         return { userAgent, ipAddress }
     } catch {
         return { userAgent: null, ipAddress: null }
