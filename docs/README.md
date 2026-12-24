@@ -51,7 +51,7 @@ Staff means admin and super admin. Both can open **Admin** and the site-wide **S
 
 ## Landing page, Home, and Explore
 
-`/` introduces the site. Signing in without another destination opens `/home`, which lists the current workspace's videos you can watch, grouped by folder. **Explore** (`/explore`) lists only **Public** videos from every workspace, with each video's workspace name.
+`/` introduces the site. Signing in without another destination opens `/home`, which lists the current workspace's videos you can watch, grouped by folder. `/workspace/content` (linked from **Workspace settings**) is a dedicated page for the current workspace's accessible videos and folders, with a folder shelf to filter the video list. **Explore** (`/explore`) lists only **Public** videos from every workspace, with each video's workspace name. Clicking a video's `#tag` or visiting `/explore?tag=<tag>` filters Explore to Public videos with that tag.
 
 ## Explore and a video
 
@@ -82,7 +82,7 @@ A view is one start of `master.m3u8` for a viewer. The same viewer counts again 
 
 - Drop a video onto the frame or click it to choose one. It must be a video, such as MP4, MOV, or WebM, within the max upload size configured in Admin → Settings (10–8000 MB, default 100 MB). Any aspect ratio is supported (16:9, 9:16 vertical, 1:1 square, 4:3, 21:9 ultrawide, etc.) and preserved across all encoded renditions. The frame previews the file before you upload it, and the title starts as the file name.
 - The title must be 2 to 50 characters.
-- Description and folder are optional. **New folder**, next to the folder field, creates a folder with its privacy setting and selects it.
+- Description, tags, and folder are optional. Up to 10 tags (`#tag`, space- or comma-separated, letters/digits/`_`/`-`, up to 30 characters) can be entered in the tags field or written as `#hashtags` in the description. **New folder**, next to the folder field, creates a folder with its privacy setting and selects it.
 - **Who can watch** sets the video's scope (defaults to **Workspace**). **Also allow these user IDs** is available when **Private** is selected.
 
 While an upload is running, a notice stays on screen. Opening another page in this tab keeps the upload going. Refreshing or closing the tab cancels it. After a successful upload, the video appears in your workspace while processing continues. Workers process the oldest uploads first, up to the concurrency limit (1–64) configured in Admin → Settings. A restart continues an unfinished video from the beginning.
@@ -151,7 +151,7 @@ BM covers every page: sign-in, registration and password reset, first-run setup,
 
 ## Admin
 
-Admins and the super admin open **Admin** from the bar. The page summarizes the library and has deep-linkable tabs at `/admin/videos`, `/admin/folders`, `/admin/users`, `/admin/queue`, `/admin/trash`, and `/admin/settings`. Each table has a refresh icon on the same line as its title.
+Admins and the super admin open **Admin** from the bar. The page summarizes the library and has deep-linkable tabs at `/admin/videos`, `/admin/folders`, `/admin/users`, `/admin/banned`, `/admin/queue`, `/admin/trash`, and `/admin/settings`. Each table has a refresh icon on the same line as its title.
 
 ### Queue
 
@@ -172,6 +172,8 @@ Passwords are not shown. The pen edits the name and email, and that edit is limi
 An admin can set a guest or a user to guest, user, or admin. An admin cannot change another admin or the super admin.
 
 The super admin can set lower accounts and can hand over the super admin role. Confirm that dialog only when you mean to become an admin and give the other account full control.
+
+Staff can also **ban** or **unban** accounts strictly below their own role (never themselves or the super admin), with an optional reason and either a permanent ban or a temporary duration (**1 hour**, **24 hours**, **7 days**, or **30 days**). Banning immediately revokes all active sessions, blocks sign-in, and disables the user's personal API keys while leaving workspace API keys intact. Active bans are listed on the **Banned** tab (`/admin/banned`), where staff can also unban accounts.
 
 ### Settings
 
