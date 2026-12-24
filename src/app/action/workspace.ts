@@ -33,6 +33,9 @@ import { Permission } from "@/lib/permission-map"
 import { isPrismaError } from "@/lib/prisma-errors"
 import { listApiKeysForWorkspace } from "@/lib/api-key"
 import { FolderVisibility } from "@/lib/folder-visibility"
+import { placeholderThumbnailUrl } from "@/lib/placeholder-thumbnail-path"
+import { relativeTimeLabel } from "@/lib/relative-time"
+import { videoThumbnailUrl } from "@/lib/thumbnail-storage"
 import { visibleVideoWhere } from "@/lib/video-visibility"
 
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000
@@ -184,10 +187,13 @@ export async function fetchWorkspaceSettings() {
             visibility: video.visibility,
             isProcessing: video.isProcessing,
             isReady: video.isReady,
+            folderId: video.folderID,
             folderName: video.folder?.name ?? null,
             ownerName: video.owner?.name || video.owner?.email || null,
             tags: video.tags.map((entry) => entry.tag.name),
+            thumbnailSrc: videoThumbnailUrl(video) ?? placeholderThumbnailUrl,
             createdAt: video.createdAt.toISOString(),
+            createdLabel: relativeTimeLabel(video.createdAt),
         })),
         folders: folders.map((folder) => ({
             id: folder.id,

@@ -1,14 +1,15 @@
 "use client"
 
+import Image from "next/image"
 import Link from "next/link"
-import { FolderClosed, Lock, Upload, Video } from "lucide-react"
+import { useState } from "react"
+import { FolderClosed, Lock, Upload, UserPlus, Users, X, type LucideIcon } from "lucide-react"
 import { AccessBadgeV1, VideoStatusBadgeV1 } from "@/components/admin/v1/badges"
 import { TagText } from "@/components/tags-field"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { formatFolderVisibility, type FolderVisibility } from "@/lib/folder-visibility"
+import { FolderVisibility, formatFolderVisibility } from "@/lib/folder-visibility"
 import { ROUTES } from "@/lib/routes"
+import { cn } from "@/lib/utils"
 import type { VideoVisibility } from "@/lib/video-visibility"
 
 export type WorkspaceVideoItem = {
@@ -18,10 +19,13 @@ export type WorkspaceVideoItem = {
     visibility: VideoVisibility
     isProcessing: boolean
     isReady: boolean
+    folderId: number | null
     folderName: string | null
     ownerName: string | null
     tags: string[]
+    thumbnailSrc: string
     createdAt: string
+    createdLabel: string
 }
 
 export type WorkspaceFolderItem = {
@@ -35,7 +39,135 @@ export type WorkspaceFolderItem = {
     createdAt: string
 }
 
-/** Renders the tabbed Videos & Folders panel for `/workspace/content`, respecting per-user video scope and folder access rules. */
+const FOLDER_ICONS: Record<FolderVisibility, LucideIcon> = {
+    [FolderVisibility.WORKSPACE]: Users,
+    [FolderVisibility.PRIVATE]: Lock,
+    [FolderVisibility.INVITATION]: UserPlus,
+}
+
+type FolderFilter = "all" | "loose" | number
+
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
+
+/** A shelf tile that filters the video list to one folder; locked folders render inert with a lock. */
+function FolderTile({
+    label,
+    detail,
+    icon: Icon,
+    selected,
+    locked,
+    onSelect,
+}: {
+    label: string
+    detail: string
+    icon: LucideIcon
+    selected: boolean
+    locked?: boolean
+    onSelect?: () => void
+}) {
+    const body = (
+        <>
+            <span className="flex items-center gap-2">
+                <Icon className={cn("size-4 shrink-0", selected ? "text-foreground" : "text-muted-foreground")} aria-hidden />
+                <span className="truncate font-medium">{label}</span>
+            </span>
+            <span className="mt-1 block truncate text-xs text-muted-foreground">{detail}</span>
+        </>
+    )
+
+    if (locked) {
+        return (
+            <div className="w-44 shrink-0 cursor-not-allowed rounded-lg border border-dashed px-3.5 py-3 text-sm opacity-60" title="You don't have access to this folder">
+                {body}
+            </div>
+        )
+    }
+
+    return (
+        <button
+            type="button"
+            onClick={onSelect}
+            aria-pressed={selected}
+            className={cn(
+                "w-44 shrink-0 rounded-lg border px-3.5 py-3 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                selected ? "border-foreground/40 bg-muted" : "hover:bg-muted/50",
+            )}
+        >
+            {body}
+        </button>
+    )
+}
+
+/** One library row: thumbnail, title, uploader and age, folder, tags, and access and status on the right. */
+function VideoRow({
+    video,
+    activeTag,
+    onTag,
+}: {
+    video: WorkspaceVideoItem
+    activeTag: string | null
+    onTag: (tag: string) => void
+}) {
+    return (
+        <li className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:gap-5">
+            <Link
+                href={ROUTES.video(video.publicId)}
+                tabIndex={-1}
+                aria-hidden
+                className="relative aspect-video w-full shrink-0 overflow-hidden rounded-md bg-[#1B1F3A] sm:w-40"
+            >
+                <Image src={video.thumbnailSrc} alt="" fill unoptimized sizes="(min-width: 640px) 160px, 100vw" className="object-cover" />
+                {video.isProcessing ? (
+                    <span className="absolute inset-x-2 bottom-2 h-1 overflow-hidden rounded-full bg-white/20">
+                        <span className="encoding-sweep absolute inset-y-0 left-0 rounded-full bg-[#F5A524]" />
+                    </span>
+                ) : null}
+            </Link>
+
+            <div className="min-w-0 flex-1">
+                <Link
+                    href={ROUTES.video(video.publicId)}
+                    className="block truncate font-medium underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                    {video.title}
+                </Link>
+                <p className="mt-1 truncate text-sm text-muted-foreground">
+                    {video.ownerName ?? "Unknown uploader"},{" "}
+                    <time dateTime={video.createdAt}>{video.createdLabel}</time>
+                    {video.folderName ? (
+                        <>
+                            {" in "}
+                            <span className="text-foreground/80">{video.folderName}</span>
+                        </>
+                    ) : null}
+                </p>
+                {video.tags.length > 0 ? (
+                    <div className="mt-1.5 flex flex-wrap gap-x-2.5 gap-y-1 text-sm">
+                        {video.tags.map((tag) => (
+                            <button
+                                key={tag}
+                                type="button"
+                                onClick={() => onTag(tag)}
+                                aria-pressed={activeTag === tag}
+                                aria-label={`Show only videos tagged ${tag}`}
+                                className="rounded-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:font-medium aria-pressed:text-foreground"
+                            >
+                                <TagText name={tag} />
+                            </button>
+                        ))}
+                    </div>
+                ) : null}
+            </div>
+
+            <div className="flex shrink-0 items-center gap-5 text-sm text-muted-foreground sm:w-56 sm:justify-end">
+                <AccessBadgeV1 visibility={video.visibility} />
+                <VideoStatusBadgeV1 isProcessing={video.isProcessing} isReady={video.isReady} />
+            </div>
+        </li>
+    )
+}
+
+/** Renders `/workspace/content`: a folder shelf that filters a thumbnail list of the videos the viewer can watch in this workspace. */
 export function WorkspaceContentSection({
     videos,
     folders,
@@ -43,128 +175,126 @@ export function WorkspaceContentSection({
     videos: WorkspaceVideoItem[]
     folders: WorkspaceFolderItem[]
 }) {
+    const [folder, setFolder] = useState<FolderFilter>("all")
+    const [tag, setTag] = useState<string | null>(null)
+
+    const visibleInFolder = (id: number) => videos.filter((video) => video.folderId === id).length
+    const looseCount = videos.filter((video) => video.folderId == null).length
+    const shown = videos.filter((video) => {
+        if (folder === "loose" && video.folderId != null) return false
+        if (typeof folder === "number" && video.folderId !== folder) return false
+        if (tag && !video.tags.includes(tag)) return false
+        return true
+    })
+    const activeFolder = typeof folder === "number" ? folders.find((item) => item.id === folder) ?? null : null
+    const filtered = folder !== "all" || tag !== null
+
     return (
-        <Tabs defaultValue="videos" className="w-full border-t pt-8">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <TabsList>
-                        <TabsTrigger value="videos" className="gap-2">
-                            Videos
-                            <Badge variant="secondary">{videos.length}</Badge>
-                        </TabsTrigger>
-                        <TabsTrigger value="folders" className="gap-2">
-                            Folders
-                            <Badge variant="secondary">{folders.length}</Badge>
-                        </TabsTrigger>
-                    </TabsList>
+        <div className="flex flex-col gap-10">
+            <section aria-labelledby="folders-heading">
+                <div className="mb-3 flex items-baseline justify-between gap-4">
+                    <h2 id="folders-heading" className="text-sm font-semibold">Folders</h2>
+                    <Link href={ROUTES.folders} className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+                        Manage folders
+                    </Link>
+                </div>
+                <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-2">
+                    <FolderTile
+                        label="All videos"
+                        detail={plural(videos.length, "video", "videos")}
+                        icon={FolderClosed}
+                        selected={folder === "all"}
+                        onSelect={() => setFolder("all")}
+                    />
+                    {looseCount > 0 && folders.length > 0 ? (
+                        <FolderTile
+                            label="Not in a folder"
+                            detail={plural(looseCount, "video", "videos")}
+                            icon={FolderClosed}
+                            selected={folder === "loose"}
+                            onSelect={() => setFolder("loose")}
+                        />
+                    ) : null}
+                    {folders.map((item) => (
+                        <FolderTile
+                            key={item.id}
+                            label={item.name}
+                            detail={item.locked
+                                ? "No access"
+                                : `${plural(visibleInFolder(item.id), "video", "videos")}, ${formatFolderVisibility(item.visibility).toLowerCase()}`}
+                            icon={item.locked ? Lock : FOLDER_ICONS[item.visibility]}
+                            selected={folder === item.id}
+                            locked={item.locked}
+                            onSelect={() => setFolder(folder === item.id ? "all" : item.id)}
+                        />
+                    ))}
+                </div>
+            </section>
+
+            <section aria-labelledby="videos-heading">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+                    <h2 id="videos-heading" className="text-sm font-semibold">
+                        {activeFolder ? activeFolder.name : folder === "loose" ? "Not in a folder" : "All videos"}{" "}
+                        <span className="ml-2 font-normal tabular-nums text-muted-foreground">{shown.length}</span>
+                    </h2>
                     <div className="flex items-center gap-2">
-                        <Button variant="outline" size="sm" asChild>
-                            <Link href={ROUTES.folders}>
-                                <FolderClosed />
-                                Manage folders
-                            </Link>
-                        </Button>
-                        <Button size="sm" asChild>
-                            <Link href={ROUTES.upload}>
-                                <Upload />
-                                Upload
-                            </Link>
-                        </Button>
+                        {tag ? (
+                            <Button type="button" variant="ghost" size="sm" className="h-7 px-2" onClick={() => setTag(null)} aria-label={`Clear #${tag} filter`}>
+                                <TagText name={tag} className="font-medium" />
+                                <X />
+                            </Button>
+                        ) : null}
+                        {activeFolder ? (
+                            <Button variant="ghost" size="sm" className="h-7 px-2" asChild>
+                                <Link href={ROUTES.folder(activeFolder.publicId)}>Open folder</Link>
+                            </Button>
+                        ) : null}
                     </div>
                 </div>
 
-                <TabsContent value="videos" className="mt-4">
-                    {videos.length === 0 ? (
-                        <div className="rounded-lg border px-5 py-8 text-center">
-                            <Video className="mx-auto mb-2 size-6 text-muted-foreground" />
-                            <p className="font-medium">No videos in this workspace yet</p>
-                            <p className="mt-1 text-sm text-muted-foreground">
-                                Videos you can watch in this workspace will appear here.
-                            </p>
-                        </div>
-                    ) : (
-                        <ul className="divide-y rounded-lg border">
-                            {videos.map((video) => (
-                                <li key={video.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
-                                    <div className="min-w-0 flex-1">
-                                        <Link
-                                            href={ROUTES.video(video.publicId)}
-                                            className="block truncate font-medium text-foreground underline-offset-4 hover:underline"
-                                        >
-                                            {video.title}
-                                        </Link>
-                                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                                            {video.folderName ? (
-                                                <span className="inline-flex items-center gap-1">
-                                                    <FolderClosed className="size-3" />
-                                                    {video.folderName}
-                                                </span>
-                                            ) : null}
-                                            {video.tags.length > 0 ? (
-                                                <span className="inline-flex flex-wrap items-center gap-2">
-                                                    {video.tags.slice(0, 3).map((tag) => (
-                                                        <TagText key={tag} name={tag} />
-                                                    ))}
-                                                    {video.tags.length > 3 ? (
-                                                        <span className="tabular-nums">+{video.tags.length - 3}</span>
-                                                    ) : null}
-                                                </span>
-                                            ) : null}
-                                        </div>
-                                    </div>
-                                    <div className="flex shrink-0 items-center gap-4 text-xs text-muted-foreground">
-                                        <AccessBadgeV1 visibility={video.visibility} />
-                                        <VideoStatusBadgeV1 isProcessing={video.isProcessing} isReady={video.isReady} />
-                                    </div>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </TabsContent>
-
-                <TabsContent value="folders" className="mt-4">
-                    {folders.length === 0 ? (
-                        <div className="rounded-lg border px-5 py-8 text-center">
-                            <FolderClosed className="mx-auto mb-2 size-6 text-muted-foreground" />
-                            <p className="font-medium">No folders in this workspace yet</p>
-                            <p className="mt-1 text-sm text-muted-foreground">
-                                Create folders to group videos and control who can open them.
-                            </p>
-                        </div>
-                    ) : (
-                        <ul className="divide-y rounded-lg border">
-                            {folders.map((folder) => (
-                                <li key={folder.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
-                                    <div className="flex min-w-0 items-center gap-2.5">
-                                        {folder.locked ? (
-                                            <Lock className="size-4 shrink-0 text-muted-foreground" aria-label="Locked folder" />
-                                        ) : (
-                                            <FolderClosed className="size-4 shrink-0 text-muted-foreground" />
-                                        )}
-                                        {folder.locked ? (
-                                            <span className="truncate font-medium text-muted-foreground">{folder.name}</span>
-                                        ) : (
-                                            <Link
-                                                href={ROUTES.folder(folder.publicId)}
-                                                className="truncate font-medium text-foreground underline-offset-4 hover:underline"
-                                            >
-                                                {folder.name}
-                                            </Link>
-                                        )}
-                                    </div>
-                                    <div className="flex shrink-0 items-center gap-4 text-xs text-muted-foreground">
-                                        <span>{formatFolderVisibility(folder.visibility)}</span>
-                                        <span className="tabular-nums">
-                                            {folder.videoCount} {folder.videoCount === 1 ? "video" : "videos"}
-                                        </span>
-                                        <span className="tabular-nums">
-                                            {folder.memberCount} {folder.memberCount === 1 ? "member" : "members"}
-                                        </span>
-                                    </div>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </TabsContent>
-            </Tabs>
+                {shown.length > 0 ? (
+                    <ul className="divide-y">
+                        {shown.map((video) => (
+                            <VideoRow
+                                key={video.id}
+                                video={video}
+                                activeTag={tag}
+                                onTag={(next) => setTag((current) => (current === next ? null : next))}
+                            />
+                        ))}
+                    </ul>
+                ) : filtered ? (
+                    <div className="py-12">
+                        <p className="font-medium">No videos match</p>
+                        <p className="mt-1 text-sm text-muted-foreground">Nothing here fits the current filter.</p>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="mt-4"
+                            onClick={() => {
+                                setFolder("all")
+                                setTag(null)
+                            }}
+                        >
+                            Show all videos
+                        </Button>
+                    </div>
+                ) : (
+                    <div className="py-12">
+                        <p className="font-medium">No videos yet</p>
+                        <p className="mt-1 max-w-[60ch] text-sm text-muted-foreground">
+                            Videos uploaded to this workspace that you can watch show up here.
+                        </p>
+                        <Button size="sm" className="mt-4" asChild>
+                            <Link href={ROUTES.upload}>
+                                <Upload />
+                                Upload a video
+                            </Link>
+                        </Button>
+                    </div>
+                )}
+            </section>
+        </div>
     )
 }
