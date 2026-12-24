@@ -44,12 +44,15 @@ export function queueBackendName(): "valkey" | "sqlite" {
 }
 
 /**
- * Upserts PENDING thumbnail and encode jobs for a video (resetting any previous run and its attempt count) and pushes them onto Valkey when enabled.
- * The DB row is the source of truth; a failed Valkey push is logged and later recovered by `syncPendingJobsToValkey`.
+ * Upserts PENDING jobs of the given types (thumbnail and encode by default) for a video, resetting any previous run and its attempt count,
+ * and pushes them onto Valkey when enabled. The DB row is the source of truth; a failed Valkey push is logged and later recovered by `syncPendingJobsToValkey`.
  */
-export async function enqueueVideoJobs(videoId: number) {
+export async function enqueueVideoJobs(
+    videoId: number,
+    types: ProcessingJobType[] = [ProcessingJobType.THUMBNAIL, ProcessingJobType.ENCODE],
+) {
     const valkey = getValkeyClient()
-    for (const type of [ProcessingJobType.THUMBNAIL, ProcessingJobType.ENCODE]) {
+    for (const type of types) {
         const job = await db.processingJob.upsert({
             where: { videoId_type: { videoId, type } },
             create: { videoId, type, status: ProcessingJobStatus.PENDING },

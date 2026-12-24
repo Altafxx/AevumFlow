@@ -103,7 +103,7 @@ Users with folder permission can create a folder from **New folder** on the Fold
 - **Private**: only the folder creator can access it.
 - **Invitation**: only the creator and invited members of the same workspace can access it.
 
-The folder creator can assign workspace members as **folder admins** from the folder's **Access** button on the Folders page. Both the creator and folder admins can change privacy and invite/remove regular workspace members; only the creator can add, demote, or remove folder admins. The creator and the workspace Owner can delete a folder; deleting a folder moves its videos to the workspace root and turns Folder-scope videos Private.
+The folder creator can assign workspace members as **folder admins** from the folder's **Access** button on the Folders page. Both the creator and folder admins can change privacy and invite/remove regular workspace members; only the creator can add, demote, or remove folder admins. Those rights also need a workspace role that can create content (Owner, Admin, or Member); a Viewer keeps seeing the folder but cannot change it. The creator and the workspace Owner can delete a folder; deleting a folder moves its videos to the workspace root and turns Folder-scope videos Private.
 
 Renaming a folder is done in Admin, and only the super admin can do it.
 
@@ -157,7 +157,7 @@ Admins and the super admin open **Admin** from the bar. The page summarizes the 
 
 ### Queue
 
-Uploads are processed oldest first, up to the worker concurrency limit (1–64) set in Admin → Settings. This tab lists the videos being encoded and the ones waiting behind them. The running row starts with Thumbnail, then names each resolution, and ends with Preview. The list updates on its own. A video whose encode failed shows as a red **Failed** row with the stage that failed. Super admins and admins can **Retry** it while its upload is still on disk. A failed encode deletes its partial files, and a job whose worker crashes three times is marked failed instead of retried forever.
+Uploads are processed oldest first, up to the worker concurrency limit (1–64) set in Admin → Settings. This tab lists the videos being encoded and the ones waiting behind them. The running row starts with Thumbnail, then names each resolution, and ends with Preview. The list updates on its own. A video whose encode failed shows as a red **Failed** row with the stage that failed. Super admins and admins can **Retry** it while its upload is still on disk. Retrying a ready video re-runs only the failed thumbnail and keeps the video watchable. A failed encode deletes its partial files, and a job whose worker crashes three times is marked failed instead of retried forever.
 
 ### Videos
 

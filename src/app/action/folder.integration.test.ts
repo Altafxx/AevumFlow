@@ -296,6 +296,41 @@ describe("folder members", () => {
         })
         expect(await folders.removeFolderMember(folder.id, secondAdmin.id)).toEqual({ ok: true })
     })
+
+    it("stops a creator or folder admin demoted to Viewer from managing the folder, and restores it on promotion", async () => {
+        const creator = await user("demoted-creator")
+        const ws = await personalWorkspace(creator)
+        const folderAdmin = await user("demoted-admin")
+        const teammate = await user("teammate-of-demoted")
+        await addMember(ws, folderAdmin, WorkspaceRole.MEMBER)
+        await addMember(ws, teammate, WorkspaceRole.MEMBER)
+        const folder = await createFolderAs(creator, ws, "Viewer gate")
+        signIn(creator, ws)
+        expect(await folders.addFolderMember(folder.id, folderAdmin.id, "ADMIN")).toEqual({ ok: true })
+
+        const setRole = (userId: string, role: WorkspaceRole) =>
+            db.workspaceMember.update({ where: { workspaceId_userId: { workspaceId: ws, userId } }, data: { role } })
+        await setRole(creator.id, WorkspaceRole.VIEWER)
+        await setRole(folderAdmin.id, WorkspaceRole.VIEWER)
+
+        signIn(creator, ws)
+        expect(await folders.fetchFolderMembers(folder.id)).toMatchObject({ canManage: false })
+        expect(await folders.fetchFoldersWithStats()).toMatchObject({
+            folders: [expect.objectContaining({ id: folder.id, canManage: false, locked: false })],
+        })
+        expect(await folders.addFolderMember(folder.id, teammate.id)).toMatchObject({ error: expect.any(String) })
+        expect(await folders.updateFolderVisibility(folder.id, "WORKSPACE")).toMatchObject({ error: expect.any(String) })
+        expect(await folders.setFolderMemberRole(folder.id, folderAdmin.id, "MEMBER")).toMatchObject({ error: expect.any(String) })
+
+        signIn(folderAdmin, ws)
+        expect(await folders.fetchFolderMembers(folder.id)).toMatchObject({ canManage: false })
+        expect(await folders.updateFolderVisibility(folder.id, "WORKSPACE")).toMatchObject({ error: expect.any(String) })
+
+        await setRole(creator.id, WorkspaceRole.MEMBER)
+        signIn(creator, ws)
+        expect(await folders.fetchFolderMembers(folder.id)).toMatchObject({ canManage: true })
+        expect(await folders.updateFolderVisibility(folder.id, "WORKSPACE")).toEqual({ ok: true, visibility: "WORKSPACE" })
+    })
 })
 
 describe("deleting and editing folders", () => {

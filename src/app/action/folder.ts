@@ -13,6 +13,7 @@ import { FolderMemberRole, isFolderMemberRole } from "@/lib/folder-roles";
 import { DEFAULT_FOLDER_VISIBILITY, FolderVisibility, isFolderVisibility } from "@/lib/folder-visibility";
 import { Permission, roleHasPermission } from "@/lib/permission-map";
 import { visibleVideoWhere } from "@/lib/video-visibility";
+import { workspaceRoleHas } from "@/lib/workspace-roles";
 import {
     accessibleFolderWhere,
     canAccessFolder,
@@ -117,7 +118,7 @@ export async function updateFolderVisibility(folderId: number, visibility: Folde
     })
     if (!folder) return failure(t("server.common.folderNotFound"))
     const role = await workspaceRoleFor(actor.id, folder.workspaceId)
-    if (!role) return failure(t("server.folder.onlyManagersPrivacy"))
+    if (!role || !workspaceRoleHas(role, "CONTENT_CREATE")) return failure(t("server.folder.onlyManagersPrivacy"))
     const isCreator = folder.ownerId === actor.id
     const membership = isCreator
         ? null
@@ -208,7 +209,8 @@ export async function fetchFoldersWithStats() {
             ...toFolderRecord(folder),
             locked: !canAccessFolder(actorId, folder),
             isCreator: folder.ownerId === actorId,
-            canManage: folder.ownerId === actorId || folder.members.some((m) => m.role === FolderMemberRole.ADMIN),
+            canManage: (folder.ownerId === actorId || folder.members.some((m) => m.role === FolderMemberRole.ADMIN)) &&
+                workspaceRoleHas(role, "CONTENT_CREATE"),
             memberCount: folder._count.members,
             videoCount: videoCounts[index],
             canDelete: canDeleteFolder(actor, folder, role),
@@ -226,7 +228,8 @@ async function folderForMembers(folderId: number) {
         select: { id: true, publicId: true, ownerId: true, workspaceId: true, visibility: true },
     })
     if (!folder || !(await isFolderMember(actor.id, folder.id))) return { error: t("server.common.folderNotFound") }
-    const inWorkspace = (await workspaceRoleFor(actor.id, folder.workspaceId)) != null
+    const workspaceRole = await workspaceRoleFor(actor.id, folder.workspaceId)
+    const inWorkspace = workspaceRole != null
     const isCreator = folder.ownerId === actor.id && inWorkspace
     const membership = !isCreator && inWorkspace
         ? await db.folderMember.findUnique({
@@ -235,7 +238,9 @@ async function folderForMembers(folderId: number) {
         })
         : null
     const isAdmin = membership?.role === FolderMemberRole.ADMIN
-    return { error: null, actorId: actor.id, folder, isCreator, canManage: isCreator || isAdmin }
+    // A creator or admin demoted to Viewer keeps seeing the folder but loses management rights.
+    const canEdit = workspaceRoleHas(workspaceRole, "CONTENT_CREATE")
+    return { error: null, actorId: actor.id, folder, isCreator, canEdit, canManage: (isCreator || isAdmin) && canEdit }
 }
 
 /** Any member can see who else is in the folder. Creator and folder admins get the people they can add. */
@@ -326,6 +331,7 @@ export async function setFolderMemberRole(folderId: number, userId: string, role
     const found = await folderForMembers(folderId)
     if (found.error != null) return failure(found.error)
     if (!found.isCreator) return failure(t("server.folder.onlyCreatorRoles"))
+    if (!found.canEdit) return failure(t("server.folder.onlyManagersMembers"))
     if (userId === found.folder.ownerId) return failure(t("server.folder.creatorRoleFixed"))
 
     const existing = await db.folderMember.findUnique({

@@ -27,7 +27,7 @@ AevumFlow keeps site-wide roles separate from workspace roles:
 
 The **Queue** tab shows active and pending encode and thumbnail jobs. Both `worker-encode` and `worker-thumbnail` process the oldest uploads first, up to the concurrency limit configured in **Admin → Settings**.
 
-Failed videos appear as red **Failed** rows with the stage that failed. Super admins and admins can **Retry** a failed video while its upload is still on disk. A failed encode deletes its partial renditions, manifest and version rows but keeps the upload. A job whose worker crashes three times is marked failed instead of retried forever. ffmpeg runs are stopped after `FFMPEG_ENCODE_TIMEOUT_SECONDS` (default 3600) or `FFMPEG_THUMBNAIL_TIMEOUT_SECONDS` (default 300).
+Failed videos appear as red **Failed** rows with the stage that failed. Super admins and admins can **Retry** a failed video while its upload is still on disk. Retrying a ready video re-runs only the failed thumbnail and keeps the video watchable. A failed encode deletes its partial renditions, manifest and version rows but keeps the upload. A job whose worker crashes three times is marked failed instead of retried forever. ffmpeg runs are stopped after `FFMPEG_ENCODE_TIMEOUT_SECONDS` (default 3600) or `FFMPEG_THUMBNAIL_TIMEOUT_SECONDS` (default 300).
 
 ## Email (SMTP) & Site Settings
 

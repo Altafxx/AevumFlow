@@ -7,6 +7,7 @@ import { mkdir, rm, writeFile } from "fs/promises"
 import { Readable } from "stream"
 import { pipeline } from "stream/promises"
 import type { ReadableStream as NodeReadableStream } from "stream/web"
+import { isDiskBackedUpload, moveIncomingUpload } from "@/lib/upload-stream"
 import path, { join } from "path"
 import { initializeMinio } from "@/lib/thumbnail-storage"
 import { getActor } from "@/lib/access"
@@ -112,8 +113,14 @@ export async function storeVideoUpload(input: VideoUploadInput) {
     }
 
     try {
-        const sourceStream = Readable.fromWeb(file.stream() as unknown as NodeReadableStream)
-        await pipeline(sourceStream, createWriteStream(join(storedFolder, `upload${ext}`)))
+        const target = join(storedFolder, `upload${ext}`)
+        if (isDiskBackedUpload(file)) {
+            // Streamed uploads already sit on disk in the same volume, so moving them avoids a second full copy.
+            await moveIncomingUpload(file.diskPath, target)
+        } else {
+            const sourceStream = Readable.fromWeb(file.stream() as unknown as NodeReadableStream)
+            await pipeline(sourceStream, createWriteStream(target))
+        }
     } catch (error) {
         await db.video.delete({ where: { id: video.id } }).catch(() => undefined)
         await rm(storedFolder, { recursive: true, force: true }).catch(() => undefined)

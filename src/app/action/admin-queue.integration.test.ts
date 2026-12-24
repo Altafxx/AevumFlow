@@ -110,6 +110,24 @@ describe.each(QUEUE_BACKENDS)("retryVideoProcessing (%s backend)", (backend) => 
         }
     })
 
+    it("re-runs only a failed thumbnail on a ready video and keeps it watchable", async () => {
+        const video = await failedVideo("ready-thumb")
+        await db.processingJob.updateMany({ where: { videoId: video.id, type: ProcessingJobType.ENCODE }, data: { status: ProcessingJobStatus.COMPLETED } })
+        await db.processingJob.updateMany({ where: { videoId: video.id, type: ProcessingJobType.THUMBNAIL }, data: { status: ProcessingJobStatus.FAILED } })
+        await db.video.update({ where: { id: video.id }, data: { isProcessing: false, isReady: true } })
+        await signInAs("admin-ready", Role.ADMIN)
+
+        expect(await actions.retryVideoProcessing(video.id)).toEqual({ ok: true })
+        expect(await db.video.findUniqueOrThrow({ where: { id: video.id } })).toMatchObject({ isProcessing: false, isReady: true })
+        const jobs = await db.processingJob.findMany({ where: { videoId: video.id } })
+        expect(Object.fromEntries(jobs.map((job) => [job.type, job.status]))).toEqual({
+            [ProcessingJobType.ENCODE]: ProcessingJobStatus.COMPLETED,
+            [ProcessingJobType.THUMBNAIL]: ProcessingJobStatus.PENDING,
+        })
+        expect((await queue.claimNextJob(ProcessingJobType.ENCODE))).toBeNull()
+        expect((await queue.claimNextJob(ProcessingJobType.THUMBNAIL))?.videoId).toBe(video.id)
+    })
+
     it("refuses videos with nothing failed, a missing upload, or in the trash", async () => {
         await signInAs("admin", Role.ADMIN)
         expect(await actions.retryVideoProcessing(9999)).toEqual({ error: "Video not found" })

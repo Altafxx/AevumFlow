@@ -1,6 +1,6 @@
 "use server"
 import { revalidatePath } from "next/cache"
-import { ProcessingJobStatus } from "@/generated/prisma/enums"
+import { ProcessingJobStatus, ProcessingJobType } from "@/generated/prisma/enums"
 import { getActor } from "@/lib/access"
 import { db } from "@/lib/db-client"
 import { uploadSourceExists } from "@/lib/encode-outputs"
@@ -17,7 +17,7 @@ export async function retryVideoProcessing(videoId: number) {
 
     const video = await db.video.findUnique({
         where: { id: videoId },
-        select: { id: true, path: true, filename: true, trashedAt: true, processingJobs: { select: { status: true } } },
+        select: { id: true, path: true, filename: true, trashedAt: true, processingJobs: { select: { type: true, status: true } } },
     })
     if (!video || video.trashedAt) return { error: t("server.common.videoNotFound") }
 
@@ -28,8 +28,17 @@ export async function retryVideoProcessing(videoId: number) {
     if (!statuses.includes(ProcessingJobStatus.FAILED)) return { error: t("server.admin.retryNotFailed") }
     if (!(await uploadSourceExists(sourceFileForVideo(video)))) return { error: t("server.admin.retrySourceMissing") }
 
-    await db.video.update({ where: { id: video.id }, data: { isProcessing: true, isReady: false } })
-    await enqueueVideoJobs(video.id)
+    // A ready video (encode completed) keeps its renditions: re-run only what failed, and leave it watchable.
+    const encodeCompleted = video.processingJobs.some(
+        (job) => job.type === ProcessingJobType.ENCODE && job.status === ProcessingJobStatus.COMPLETED,
+    )
+    if (encodeCompleted) {
+        const failedTypes = video.processingJobs.filter((job) => job.status === ProcessingJobStatus.FAILED).map((job) => job.type)
+        await enqueueVideoJobs(video.id, failedTypes)
+    } else {
+        await db.video.update({ where: { id: video.id }, data: { isProcessing: true, isReady: false } })
+        await enqueueVideoJobs(video.id)
+    }
 
     revalidatePath(ROUTES.admin)
     revalidatePath(ROUTES.adminTab("queue"))
