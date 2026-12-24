@@ -21,3 +21,9 @@ test("a regular user cannot open the admin panel", async ({ page, probeUser }) =
     await page.goto("/admin")
     await expect(page).not.toHaveURL(/\/admin/)
 })
+
+test("documentation is reachable for visitors", async ({ page }) => {
+    const response = await page.goto("/docs")
+    expect(response?.ok()).toBe(true)
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+})

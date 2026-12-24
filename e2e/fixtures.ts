@@ -20,7 +20,9 @@ export const test = base.extend<Fixtures>({
 
 /** Signs in through the login form and waits until the app leaves `/login`. */
 export async function signIn(page: Page, user: ProbeUser) {
+    const hydrated = page.waitForResponse((response) => response.url().includes("/api/auth/session"))
     await page.goto("/login")
+    await hydrated
     await page.getByLabel("Email or username").fill(user.username)
     await page.getByLabel("Password").fill(user.password)
     await page.getByRole("button", { name: "Sign in" }).click()

@@ -75,4 +75,33 @@ test.describe("admin panel", () => {
         await expect(page.getByRole("row").filter({ hasText: peer.name })).toBeVisible()
         await expect(page.getByRole("button", { name: `Ban ${peer.name}` })).toHaveCount(0)
     })
+
+    test("staff can open admin statistics and switch scopes", async ({ page, probeUser }) => {
+        await signIn(page, probeUser("ADMIN", "adminstats"))
+        await page.goto("/admin/statistics")
+        await expect(page.getByRole("heading", { level: 1, name: "Statistics" })).toBeVisible()
+        const scopes = page.getByRole("navigation", { name: "Statistics" })
+        await expect(scopes.getByRole("link", { name: "Admin" })).toHaveAttribute("aria-current", "page")
+        await expect(scopes.getByRole("link", { name: "Personal" })).toBeVisible()
+        await expect(scopes.getByRole("link", { name: "Workspace" })).toBeVisible()
+        await expect(page.getByRole("tab", { name: /Workspaces/ })).toBeVisible()
+    })
+
+    test("staff can change a lower-role user's role", async ({ page, probeUser }) => {
+        const admin = probeUser("ADMIN", "roleadmin")
+        const target = probeUser("USER", "roletarget")
+        await signIn(page, admin)
+        await page.goto("/admin/users")
+        await showAllRows(page)
+
+        const roleSelect = page.getByRole("combobox", { name: `Role for ${target.name}` })
+        await roleSelect.click()
+        await page.getByRole("option", { name: "Viewer", exact: true }).click()
+        await expect(page.getByText(`${target.name} is now viewer`)).toBeVisible()
+        await expect(roleSelect).toHaveText("Viewer")
+
+        await roleSelect.click()
+        await page.getByRole("option", { name: "User", exact: true }).click()
+        await expect(page.getByText(`${target.name} is now user`)).toBeVisible()
+    })
 })

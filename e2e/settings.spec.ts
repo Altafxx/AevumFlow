@@ -58,4 +58,48 @@ test.describe("account settings", () => {
             await otherContext.close()
         }
     })
+
+    test("updating profile name and username reflects on the public profile", async ({ page, probeUser }) => {
+        const user = probeUser("USER", "profile")
+        const nextUsername = `${user.username}-v2`
+        await signIn(page, user)
+        await page.goto("/settings")
+
+        await page.getByLabel("First name").fill("Ada")
+        await page.getByLabel("Last name").fill("Lovelace")
+        await page.getByRole("button", { name: "Save profile" }).click()
+        await expect(page.getByText("Profile updated")).toBeVisible()
+
+        await page.getByLabel("Username").fill(nextUsername)
+        await page.getByRole("button", { name: "Save username" }).click()
+        await expect(page.getByText("Username updated")).toBeVisible()
+
+        await page.goto(`/u/${nextUsername}`)
+        await expect(page.getByRole("heading", { level: 1, name: "Ada Lovelace" })).toBeVisible()
+    })
+
+    test("revoking a single session signs out only that device", async ({ browser, page, probeUser }) => {
+        const user = probeUser("USER", "onesession")
+        const otherContext = await browser.newContext()
+        try {
+            const otherPage = await otherContext.newPage()
+            await signIn(otherPage, user)
+            await signIn(page, user)
+
+            await page.goto("/settings")
+            await expect(page.getByText("Current", { exact: true })).toBeVisible()
+            await page.getByRole("button", { name: /^Revoke / }).click()
+            const revokeDialog = page.getByRole("dialog", { name: "Revoke session?" })
+            await revokeDialog.getByRole("button", { name: "Revoke", exact: true }).click()
+            await expect(revokeDialog).toBeHidden()
+            await expect(page.getByText("Session revoked")).toBeVisible()
+
+            await expectSignedOut(otherPage)
+
+            await page.goto("/home")
+            await expect(page).toHaveURL(/\/home/)
+        } finally {
+            await otherContext.close()
+        }
+    })
 })

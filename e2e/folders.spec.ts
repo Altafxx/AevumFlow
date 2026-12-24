@@ -1,5 +1,6 @@
 import { expect, signIn, test } from "./fixtures"
 import { createFolder } from "./support/folders"
+import { acceptInvite, createInviteLink } from "./support/invites"
 
 test.describe("folders", () => {
     test("a user creates a folder, finds it in the library, and deletes it", async ({ page, probeUser }) => {
@@ -33,5 +34,48 @@ test.describe("folders", () => {
         await page.keyboard.press("Escape")
         await expect(dialog).toBeHidden()
         await expect(page.getByRole("link", { name: "Dailies", exact: true })).toHaveCount(1)
+    })
+
+    test("invitation folder grants access to invited members, supports admin role, and revokes on removal", async ({ browser, page, probeUser }) => {
+        const owner = probeUser("USER", "foldowner")
+        const member = probeUser("USER", "foldmember")
+
+        await signIn(page, owner)
+        await createFolder(page, "Client Review", "Invitation")
+        const invitePath = await createInviteLink(page)
+
+        const memberContext = await browser.newContext()
+        try {
+            const memberPage = await memberContext.newPage()
+            await signIn(memberPage, member)
+            await acceptInvite(memberPage, invitePath)
+            await expect(memberPage.getByRole("link", { name: "Client Review", exact: true })).toHaveCount(0)
+
+            await page.goto("/folders")
+            await page.getByRole("button", { name: "Access to Client Review" }).click()
+            const accessDialog = page.getByRole("dialog", { name: "Who can access Client Review" })
+            await accessDialog.getByLabel("Username to invite").fill(`@${member.username}`)
+            await accessDialog.getByLabel("Username to invite").press("Enter")
+            await expect(page.getByText("Member invited")).toBeVisible()
+
+            await accessDialog.getByRole("combobox", { name: `Role for ${member.name}` }).click()
+            await page.getByRole("option", { name: "Admin", exact: true }).click()
+            await expect(page.getByText("Role set to Admin")).toBeVisible()
+
+            await memberPage.goto("/folders")
+            await memberPage.getByRole("link", { name: "Client Review", exact: true }).click()
+            await expect(memberPage.getByRole("heading", { level: 1, name: "Client Review" })).toBeVisible()
+            const folderPath = new URL(memberPage.url()).pathname
+
+            await accessDialog.getByRole("button", { name: `Remove ${member.name}` }).click()
+            const removeDialog = page.getByRole("dialog", { name: "Remove this member?" })
+            await removeDialog.getByRole("button", { name: "Remove member" }).click()
+            await expect(removeDialog).toBeHidden()
+            await expect(page.getByText("Member removed")).toBeVisible()
+
+            expect((await memberPage.goto(folderPath))?.status()).toBe(404)
+        } finally {
+            await memberContext.close()
+        }
     })
 })
