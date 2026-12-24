@@ -29,12 +29,15 @@ export function PagedAdminTable<Kind extends AdminDirectoryKind>({
     total,
     canManage,
     actorRole,
+    searchQuery = "",
 }: {
     kind: Kind
     initialRows: RowsByKind[Kind]
     total: number
     canManage: boolean
     actorRole: Role
+    /** Video search query string the first page was loaded with, so "Load more" pages through the same matches. */
+    searchQuery?: string
 }) {
     const { t } = useI18n()
     const [rows, setRows] = useState<RowsByKind[Kind]>(initialRows)
@@ -49,7 +52,7 @@ export function PagedAdminTable<Kind extends AdminDirectoryKind>({
     const loadMore = async () => {
         setLoading(true)
         try {
-            const next = await fetchAdminDirectoryPage(kind, rows.length)
+            const next = await fetchAdminDirectoryPage(kind, rows.length, searchQuery)
             setRows((current) => [...current, ...next] as RowsByKind[Kind])
         } catch {
             toast.error(t("admin.table.loadFailed"))
@@ -62,7 +65,7 @@ export function PagedAdminTable<Kind extends AdminDirectoryKind>({
 
     return (
         <div className="flex flex-col gap-4">
-            {kind === "videos" ? <VideosTableV1 videos={rows as AdminVideo[]} canManage={canManage} /> : null}
+            {kind === "videos" ? <VideosTableV1 videos={rows as AdminVideo[]} canManage={canManage} searching={searchQuery !== ""} /> : null}
             {kind === "trash" ? <TrashTableV1 videos={rows as AdminVideo[]} canManage={canManage} /> : null}
             {kind === "folders" ? <FoldersTableV1 folders={rows as AdminFolder[]} canManage={canManage} /> : null}
             {kind === "users" ? <UsersTableV1 users={rows as AdminUser[]} actorRole={actorRole} /> : null}

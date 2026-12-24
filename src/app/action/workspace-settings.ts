@@ -31,6 +31,7 @@ import { FolderVisibility } from "@/lib/folder-visibility"
 import { placeholderThumbnailUrl } from "@/lib/placeholder-thumbnail-path"
 import { relativeTimeLabel } from "@/lib/relative-time"
 import { videoThumbnailUrl } from "@/lib/thumbnail-storage"
+import { hasVideoSearch, parseVideoSearchQuery, videoSearchWhere } from "@/lib/video-search"
 import { visibleVideoWhere } from "@/lib/video-visibility"
 import { currentWithRole, failure, NAME_MAX, revalidateWorkspacePages } from "@/lib/workspace-action-helpers"
 
@@ -60,8 +61,11 @@ export async function switchWorkspace(workspaceId: string) {
     return { ok: true as const }
 }
 
-/** Loads members, active invites, workspace API keys, and role-based capability flags for the current workspace settings page. */
-export async function fetchWorkspaceSettings() {
+/**
+ * Loads members, active invites, workspace API keys, and role-based capability flags for the current workspace settings page.
+ * `searchQuery` (see `parseVideoSearch`) narrows the video list for `/workspace/content`.
+ */
+export async function fetchWorkspaceSettings(searchQuery = "") {
     const current = await currentWithRole()
     if (!current) return null
     const { locale } = await getServerTranslations()
@@ -70,6 +74,7 @@ export async function fetchWorkspaceSettings() {
 
     const canManageApiKeys = role === WorkspaceRole.OWNER || role === WorkspaceRole.ADMIN
     const viewer = await watchViewerFor(actor)
+    const search = parseVideoSearchQuery(searchQuery)
 
     const [members, invites, apiKeys, videos, folders] = await Promise.all([
         db.workspaceMember.findMany({
@@ -86,7 +91,7 @@ export async function fetchWorkspaceSettings() {
             : Promise.resolve([]),
         canManageApiKeys ? listApiKeysForWorkspace(workspace.id) : Promise.resolve([]),
         db.video.findMany({
-            where: { AND: [{ workspaceId: workspace.id }, visibleVideoWhere(viewer)] },
+            where: { AND: [{ workspaceId: workspace.id }, visibleVideoWhere(viewer), videoSearchWhere(search)] },
             orderBy: { createdAt: "desc" },
             include: {
                 folder: { select: { name: true } },
@@ -114,6 +119,7 @@ export async function fetchWorkspaceSettings() {
         canManageApiKeys,
         apiKeys,
         canDelete: workspaceRoleHas(role, "WORKSPACE_DELETE") && workspace.ownerId === actor.id,
+        searching: hasVideoSearch(search),
         assignableRoles: assignableWorkspaceRoles(role),
         emailAvailable: workspaceRoleHas(role, "INVITE_MANAGE") ? await mailDeliveryAvailable() : false,
         members: members.map((member) => ({

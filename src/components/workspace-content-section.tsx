@@ -172,9 +172,12 @@ function VideoRow({
 export function WorkspaceContentSection({
     videos,
     folders,
+    searching = false,
 }: {
     videos: WorkspaceVideoItem[]
     folders: WorkspaceFolderItem[]
+    /** The server already narrowed `videos` by the page's video search, so an empty list means no match rather than no uploads. */
+    searching?: boolean
 }) {
     const { t } = useI18n()
     const [folder, setFolder] = useState<FolderFilter>("all")
@@ -189,7 +192,7 @@ export function WorkspaceContentSection({
         return true
     })
     const activeFolder = typeof folder === "number" ? folders.find((item) => item.id === folder) ?? null : null
-    const filtered = folder !== "all" || tag !== null
+    const filtered = folder !== "all" || tag !== null || searching
     const videoCount = (count: number) => t(count === 1 ? "common.videoCount.one" : "common.videoCount.other", { count })
 
     return (

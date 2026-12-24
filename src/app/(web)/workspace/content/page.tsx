@@ -4,9 +4,11 @@ import { redirect } from "next/navigation"
 import { Settings, Upload } from "lucide-react"
 import { fetchWorkspaceSettings } from "@/app/action/workspace-settings"
 import { WorkspaceContentSection } from "@/components/workspace-content-section"
+import { VideoSearchBar } from "@/components/video-search-bar"
 import { Button } from "@/components/ui/button"
 import { ROUTES } from "@/lib/routes"
 import { getServerTranslations } from "@/lib/i18n/server"
+import { parseVideoSearch, videoSearchQuery } from "@/lib/video-search"
 
 export const dynamic = "force-dynamic"
 
@@ -16,9 +18,9 @@ export async function generateMetadata(): Promise<Metadata> {
     return { title: t("media.content.title") }
 }
 
-/** Dedicated page listing the current workspace's videos and folders that the signed-in user can access. */
-export default async function WorkspaceContentPage() {
-    const settings = await fetchWorkspaceSettings()
+/** Dedicated page listing the current workspace's videos and folders that the signed-in user can access, narrowed by the video search. */
+export default async function WorkspaceContentPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+    const settings = await fetchWorkspaceSettings(videoSearchQuery(parseVideoSearch(await searchParams)))
     if (!settings) redirect(ROUTES.loginFrom(ROUTES.workspaceContent))
     const { t } = await getServerTranslations()
 
@@ -49,7 +51,8 @@ export default async function WorkspaceContentPage() {
                 </div>
             </header>
 
-            <WorkspaceContentSection videos={settings.videos} folders={settings.folders} />
+            <VideoSearchBar />
+            <WorkspaceContentSection videos={settings.videos} folders={settings.folders} searching={settings.searching} />
         </main>
     )
 }

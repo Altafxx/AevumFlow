@@ -11,26 +11,25 @@ import {
     workspaceRoleFor,
 } from "@/lib/workspace";
 import { Permission, roleHasPermission } from "@/lib/permission-map";
-import { normalizeTag } from "@/lib/video-tags";
+import { parseVideoSearchQuery, videoSearchWhere } from "@/lib/video-search";
 import { visibleVideoWhere, VideoVisibility } from "@/lib/video-visibility";
 import { pageRange, splitPage } from "@/lib/pagination";
 
 const FOLDER_PREVIEW_SIZE = 12
 const newestFirst = [{ createdAt: 'desc' as const }, { id: 'desc' as const }]
 
-/** One page of public videos from every workspace, newest first, optionally filtered by a `#tag` name. */
-export async function fetchExploreVideos(tag?: string, page = 1) {
+/**
+ * One page of public videos from every workspace, newest first, narrowed by a search query string
+ * (`q`, `tag`, `from`, `to`, `tz`; see `parseVideoSearch`). The query is parsed here, never trusted as a filter.
+ */
+export async function fetchExploreVideos(searchQuery = "", page = 1) {
     const actor = await getActor()
     if (!roleHasPermission(actor.role, Permission.VIDEO_READ)) return { items: [], hasNext: false }
 
-    const normalizedTag = tag ? normalizeTag(tag) : null
-    if (tag && !normalizedTag) return { items: [], hasNext: false }
-
+    const search = parseVideoSearchQuery(searchQuery)
     const rows = await db.video.findMany({
         where: {
-            visibility: VideoVisibility.PUBLIC,
-            trashedAt: null,
-            ...(normalizedTag ? { tags: { some: { tag: { name: normalizedTag } } } } : {}),
+            AND: [{ visibility: VideoVisibility.PUBLIC, trashedAt: null }, videoSearchWhere(search)],
         },
         orderBy: newestFirst,
         ...pageRange(page),
@@ -135,6 +134,30 @@ export async function fetchWorkspaceHome(page = 1) {
         videos: loose.items,
         hasNext: loose.hasNext,
         folders: [...mappedFolders.map((entry) => entry.folder), ...lockedFolders],
+    }
+}
+
+/**
+ * One page of search results across every video in the current workspace the viewer can watch (in any folder they can
+ * open), newest first, with the total match count. Home shows this flat list instead of folder sections while searching.
+ */
+export async function searchWorkspaceVideos(searchQuery: string, page = 1) {
+    const actor = await getActor()
+    if (!actor.id || !roleHasPermission(actor.role, Permission.VIDEO_READ)) return null
+    const context = await getWorkspaceContext(actor)
+    if (!context) return null
+
+    const viewer = await watchViewerFor(actor)
+    const search = parseVideoSearchQuery(searchQuery)
+    const where = { AND: [{ workspaceId: context.current.id }, visibleVideoWhere(viewer), videoSearchWhere(search)] }
+    const [rows, total] = await Promise.all([
+        db.video.findMany({ where, orderBy: newestFirst, ...pageRange(page) }),
+        db.video.count({ where }),
+    ])
+    return {
+        workspace: { id: context.current.id, name: context.current.name },
+        total,
+        ...splitPage(rows),
     }
 }
 

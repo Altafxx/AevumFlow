@@ -1,5 +1,6 @@
 import { WorkspaceRole } from "@/lib/workspace-roles"
 import { Role } from "@/lib/permission-map"
+import { VideoVisibility } from "@/lib/video-visibility"
 import { createHash } from "node:crypto"
 import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
@@ -301,6 +302,31 @@ describe("changing roles and removing members", () => {
         signIn(t.member, t.ws)
         expect(await invites.leaveWorkspace()).toMatchObject({ ok: true })
         expect(await membershipRole(t.ws, t.member.id)).toBeNull()
+    })
+})
+
+describe("searching workspace content", () => {
+    it("narrows the video list to matches the viewer can already see", async () => {
+        const { owner, ws, member } = await team()
+        const secret = await db.folder.create({ data: { name: "secret", path: `/${ws}/secret`, ownerId: owner.id, workspaceId: ws } })
+        const clip = (title: string, extra: { visibility?: VideoVisibility; folderID?: number; trashedAt?: Date } = {}) =>
+            db.video.create({
+                data: { title, filename: `${title}.mp4`, path: `/video/${ws}/${title}.json/master.m3u8`, ownerId: owner.id, workspaceId: ws, isProcessing: false, ...extra },
+            })
+        await clip("beach day")
+        await clip("beach private", { visibility: VideoVisibility.PRIVATE })
+        await clip("beach secret", { visibility: VideoVisibility.FOLDER, folderID: secret.id })
+        await clip("beach trashed", { trashedAt: new Date() })
+        await clip("mountain")
+        signIn(member, ws)
+
+        const all = await invites.fetchWorkspaceSettings()
+        expect(all!.searching).toBe(false)
+        expect(all!.videos.map((video) => video.title).sort()).toEqual(["beach day", "mountain"])
+
+        const found = await invites.fetchWorkspaceSettings(new URLSearchParams({ q: "beach" }).toString())
+        expect(found!.searching).toBe(true)
+        expect(found!.videos.map((video) => video.title)).toEqual(["beach day"])
     })
 })
 

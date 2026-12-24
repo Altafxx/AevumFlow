@@ -45,7 +45,7 @@ function TagsCell({ tags, activeTag, onSelect }: { tags: string[]; activeTag: st
 }
 
 /** Renders the sortable Admin → Videos table with access/status badges, tag filtering, and optional super-admin edit/delete controls. */
-export function VideosTableV1({ videos, canManage }: { videos: AdminVideo[]; canManage: boolean }) {
+export function VideosTableV1({ videos, canManage, searching = false }: { videos: AdminVideo[]; canManage: boolean; searching?: boolean }) {
     const { t, locale } = useI18n()
     const [activeTag, setActiveTag] = useState<string | null>(null)
     const rows = activeTag ? videos.filter((video) => video.tags.includes(activeTag)) : videos
@@ -68,11 +68,9 @@ export function VideosTableV1({ videos, canManage }: { videos: AdminVideo[]; can
                 rows={rows}
                 getRowKey={(video) => video.id}
                 initialSorting={[{ id: "added", desc: true }]}
-                empty={{
-                    title: t("admin.videos.emptyTitle"),
-                    description: t("admin.videos.emptyDescription"),
-                    icon: Video,
-                }}
+                empty={searching
+                    ? { title: t("search.noResults.title"), description: t("search.noResults.body"), icon: Video }
+                    : { title: t("admin.videos.emptyTitle"), description: t("admin.videos.emptyDescription"), icon: Video }}
                 columns={[
                     {
                         id: "title",

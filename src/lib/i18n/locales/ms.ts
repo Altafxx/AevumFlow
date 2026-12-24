@@ -132,6 +132,17 @@ export const ms: Record<TranslationKey, string> = {
     "explore.empty.tagTitle": "Tiada video awam bertag #{tag}",
     "explore.empty.tagBody": "Cuba kosongkan penapis tag untuk melihat semua video awam.",
 
+    "search.label": "Cari video",
+    "search.placeholder": "Cari tajuk dan penerangan, atau #tag",
+    "search.placeholderAdmin": "Cari tajuk, penerangan, pemuat naik, atau #tag",
+    "search.from": "Dimuat naik dari",
+    "search.to": "Dimuat naik hingga",
+    "search.clear": "Kosongkan carian",
+    "search.results.one": "{count} hasil",
+    "search.results.other": "{count} hasil",
+    "search.noResults.title": "Tiada video yang sepadan dengan carian anda",
+    "search.noResults.body": "Cuba perkataan atau tag lain, atau luaskan julat tarikh muat naik.",
+
     "video.processing": "Sedang diproses",
 
     "visibility.PUBLIC.label": "Awam",

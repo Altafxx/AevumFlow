@@ -1,10 +1,12 @@
 import { ROUTES } from "@/lib/routes"
-import { fetchWorkspaceHome } from "@/app/action/video-reads"
+import { fetchWorkspaceHome, searchWorkspaceVideos } from "@/app/action/video-reads"
 import { VideoGrid } from "@/components/video-grid"
 import { PaginationNav } from "@/components/pagination-nav"
+import { VideoSearchBar } from "@/components/video-search-bar"
 import { getServerTranslations } from "@/lib/i18n/server"
 import { getSiteSettings } from "@/lib/site-settings"
 import { parsePage } from "@/lib/pagination"
+import { hasVideoSearch, parseVideoSearch, videoSearchHref, videoSearchQuery, type VideoSearch } from "@/lib/video-search"
 import { FolderClosed, Lock, Upload } from "lucide-react"
 import Link from "next/link"
 import type { Metadata } from "next"
@@ -17,9 +19,50 @@ export async function generateMetadata(): Promise<Metadata> {
     return { title: `${t("nav.home")} · AevumFlow` }
 }
 
+/** While searching, Home shows one flat, paged list of every matching video the viewer can watch in the workspace. */
+async function HomeSearchResults({ search, page }: { search: VideoSearch; page: number }) {
+    const [results, settings, { t }] = await Promise.all([
+        searchWorkspaceVideos(videoSearchQuery(search), page),
+        getSiteSettings(),
+        getServerTranslations(),
+    ])
+    if (!results) redirect(ROUTES.explore)
+
+    return (
+        <main className="relative isolate mx-auto w-full max-w-7xl pb-24 pt-10 sm:pt-14">
+            <div aria-hidden className="fixed inset-0 -z-10 bg-background" />
+            <header>
+                <h1 className="truncate text-3xl font-bold tracking-tight sm:text-4xl">{results.workspace.name}</h1>
+                <p className="mt-2 text-muted-foreground">{t("home.subtitle")}</p>
+                <VideoSearchBar className="mt-6" />
+            </header>
+            <section className="mt-10" aria-labelledby="search-results">
+                <h2 id="search-results" className="mb-5 text-sm text-muted-foreground">
+                    {t(results.total === 1 ? "search.results.one" : "search.results.other", { count: results.total })}
+                </h2>
+                <VideoGrid
+                    videos={results.items}
+                    hoverPreview={settings.homeHoverPreview}
+                    empty={
+                        <div className="rounded-2xl border px-6 py-12 sm:px-10">
+                            <p className="text-lg font-semibold">{t("search.noResults.title")}</p>
+                            <p className="mt-1 max-w-[60ch] text-sm text-muted-foreground">{t("search.noResults.body")}</p>
+                        </div>
+                    }
+                />
+                <PaginationNav page={page} hasNext={results.hasNext} hrefFor={(next) => videoSearchHref(ROUTES.home, search, next)} />
+            </section>
+        </main>
+    )
+}
+
 /** Signed-in workspace home page showing watchable videos grouped by folder (a preview of each) and the loose videos one page at a time; redirects guests or unauthenticated users to `/explore`. */
-export default async function HomePage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
-    const page = parsePage((await searchParams).page)
+export default async function HomePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+    const params = await searchParams
+    const page = parsePage(params.page)
+    const search = parseVideoSearch(params)
+    if (hasVideoSearch(search)) return <HomeSearchResults search={search} page={page} />
+
     const [home, settings, { t }] = await Promise.all([fetchWorkspaceHome(page), getSiteSettings(), getServerTranslations()])
     if (!home) redirect(ROUTES.explore)
 
@@ -38,6 +81,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             <header>
                 <h1 className="truncate text-3xl font-bold tracking-tight sm:text-4xl">{home.workspace.name}</h1>
                 <p className="mt-2 text-muted-foreground">{t("home.subtitle")}</p>
+                {nothingYet ? null : <VideoSearchBar className="mt-6" />}
             </header>
 
             {openFolders.length > 0 ? (
@@ -101,7 +145,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                         <span className="text-sm text-muted-foreground">{videoCount(home.looseTotal)}</span>
                     </div>
                     <VideoGrid videos={home.videos} hoverPreview={settings.homeHoverPreview} />
-                    <PaginationNav page={page} hasNext={home.hasNext} hrefFor={(next) => `${ROUTES.home}?page=${next}`} />
+                    <PaginationNav page={page} hasNext={home.hasNext} hrefFor={(next) => videoSearchHref(ROUTES.home, search, next)} />
                 </section>
             ) : null}
 

@@ -4,11 +4,22 @@ import { AdminPanelV1 } from "@/components/admin/v1"
 import type { AdminTab } from "@/lib/routes"
 import { getSiteSettings } from "@/lib/site-settings"
 import { getSmtpAdminView } from "@/lib/smtp"
+import { parseVideoSearch, videoSearchQuery } from "@/lib/video-search"
 
-/** Loads staff directory, site settings, SMTP config, and processing queue to render the admin panel for the requested tab. */
-export async function AdminPageContent({ tab }: { tab: AdminTab }) {
+/**
+ * Loads staff directory, site settings, SMTP config, and processing queue to render the admin panel for the requested tab.
+ * The video search in `searchParams` applies to the Videos tab only.
+ */
+export async function AdminPageContent({
+    tab,
+    searchParams = {},
+}: {
+    tab: AdminTab
+    searchParams?: Record<string, string | string[] | undefined>
+}) {
+    const videoSearch = tab === "videos" ? videoSearchQuery(parseVideoSearch(searchParams)) : ""
     const [admin, settings, smtp, queue] = await Promise.all([
-        fetchAdminDirectory(),
+        fetchAdminDirectory(videoSearch),
         getSiteSettings(),
         getSmtpAdminView(),
         fetchVideoQueue(),
@@ -29,6 +40,7 @@ export async function AdminPageContent({ tab }: { tab: AdminTab }) {
             smtp={smtp}
             queue={queue}
             initialTab={tab}
+            videoSearch={videoSearch}
         />
     )
 }

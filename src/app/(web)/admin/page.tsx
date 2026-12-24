@@ -11,6 +11,6 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /** Staff-only admin panel entry page defaulting to the Videos tab. */
-export default function AdminPage() {
-    return <AdminPageContent tab="videos" />
+export default async function AdminPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+    return <AdminPageContent tab="videos" searchParams={await searchParams} />
 }

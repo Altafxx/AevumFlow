@@ -84,6 +84,8 @@ export type AdminDirectoryKind = "videos" | "folders" | "users" | "trash"
 /** Totals for the admin directory, computed in the database. */
 export type AdminDirectoryCounts = {
     videos: number
+    /** Untrashed videos matching the Videos tab search; equals `videos` when there is no search. */
+    videosMatching: number
     publicVideos: number
     notReady: number
     trashed: number

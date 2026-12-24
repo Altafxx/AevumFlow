@@ -53,6 +53,16 @@ Staff means admin and super admin. Both can open **Admin** and the site-wide **S
 
 `/` introduces the site. Signing in without another destination opens `/home`, which lists the current workspace's videos you can watch, grouped by folder. `/workspace/content` (linked from **Workspace settings**) is a dedicated page for the current workspace's accessible videos and folders, with a folder shelf to filter the video list. **Explore** (`/explore`) lists only **Public** videos from every workspace, with each video's workspace name. Clicking a video's `#tag` or visiting `/explore?tag=<tag>` filters Explore to Public videos with that tag.
 
+### Search
+
+Explore, Home, `/workspace/content`, and the admin **Videos** tab have a search bar. Everything lives in the URL, so a search can be bookmarked or shared:
+
+- `q`: words to find. Every plain word must appear in the title or description (case-insensitive for ASCII letters). The admin Videos tab also matches the uploader's name, username, or email. `%` and `_` split words and are never wildcards.
+- `#tag` in `q`, or `?tag=<tag>` (repeatable): every tag must be on the video.
+- `from` and `to`: an inclusive upload date range in `YYYY-MM-DD`. The bar adds `tz` (the browser's `getTimezoneOffset()` in minutes), so a day is the searcher's local day.
+
+Search only narrows what the page already shows: Explore stays Public-only, Home and workspace content keep the usual watch checks, and admin keeps trashed videos out. Results page with `?page=` (50 rows and **Load more** in admin). Home shows one flat list with a result count while a search is active. The query is parsed on the server in `src/lib/video-search.ts` (`parseVideoSearch`, `videoSearchWhere`).
+
 Explore, Home, and folder pages show 24 videos at a time, with Next and Previous links (`?page=2`, and so on). Home shows the loose videos one page at a time, and each folder section previews its 12 newest videos with the folder's full count; **Open folder** shows the rest.
 
 ## Explore and a video

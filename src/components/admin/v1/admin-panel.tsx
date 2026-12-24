@@ -4,6 +4,7 @@ import { BarChart3 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { VideoSearchBar } from "@/components/video-search-bar"
 import { AdminTabs } from "./admin-tabs"
 import type { AdminDirectory } from "./types"
 import { isSuperAdminRole, type Role } from "@/lib/permission-map"
@@ -34,6 +35,7 @@ export async function AdminPanelV1({
     smtp,
     queue,
     initialTab = "videos",
+    videoSearch = "",
 }: {
     directory: AdminDirectory
     actorRole: Role
@@ -48,6 +50,8 @@ export async function AdminPanelV1({
     smtp: SmtpAdminView
     queue: VideoQueueJob[]
     initialTab?: AdminTab
+    /** Videos tab search as a query string, already applied to `directory.videos` and `counts.videosMatching`. */
+    videoSearch?: string
 }) {
     const { t, locale } = await getServerTranslations()
     const canManage = isSuperAdminRole(actorRole)
@@ -147,7 +151,15 @@ export async function AdminPanelV1({
                                 ? t("admin.section.videosManage")
                                 : t("admin.section.videosView")}
                         >
-                            <PagedAdminTable kind="videos" initialRows={directory.videos} total={counts.videos} canManage={canManage} actorRole={actorRole} />
+                            <VideoSearchBar admin className="mb-4" />
+                            <PagedAdminTable
+                                kind="videos"
+                                initialRows={directory.videos}
+                                total={counts.videosMatching}
+                                canManage={canManage}
+                                actorRole={actorRole}
+                                searchQuery={videoSearch}
+                            />
                         </TableSection>
                     </TabsContent>
 

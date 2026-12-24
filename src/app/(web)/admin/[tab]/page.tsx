@@ -15,10 +15,12 @@ export async function generateMetadata(): Promise<Metadata> {
 /** Staff-only deep-linked admin tab page (`/admin/[tab]`); returns 404 for unknown tab slugs. */
 export default async function AdminTabPage({
     params,
+    searchParams,
 }: {
     params: Promise<{ tab: string }>
+    searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
     const { tab } = await params
     if (!isAdminTab(tab)) notFound()
-    return <AdminPageContent tab={tab} />
+    return <AdminPageContent tab={tab} searchParams={await searchParams} />
 }

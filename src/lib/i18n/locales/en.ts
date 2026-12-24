@@ -130,6 +130,17 @@ export const en = {
     "explore.empty.tagTitle": "No public videos tagged #{tag}",
     "explore.empty.tagBody": "Try clearing the tag filter to see all public videos.",
 
+    "search.label": "Search videos",
+    "search.placeholder": "Search titles and descriptions, or #tag",
+    "search.placeholderAdmin": "Search titles, descriptions, uploaders, or #tag",
+    "search.from": "Uploaded from",
+    "search.to": "Uploaded to",
+    "search.clear": "Clear search",
+    "search.results.one": "{count} result",
+    "search.results.other": "{count} results",
+    "search.noResults.title": "No videos match your search",
+    "search.noResults.body": "Try other words or tags, or widen the upload date range.",
+
     "video.processing": "Processing",
 
     "visibility.PUBLIC.label": "Public",

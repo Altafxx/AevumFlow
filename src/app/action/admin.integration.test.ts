@@ -175,6 +175,31 @@ describe("admin access", () => {
         expect(await admin.fetchAdminDirectoryPage("videos", ADMIN_DIRECTORY_PAGE_SIZE + 2)).toEqual([])
     })
 
+    it("searches the Videos table by title or uploader, keeps trashed videos out, and pages through the matches", async () => {
+        const { admin: staffAdmin, superAdmin, user } = await staff()
+        for (let index = 0; index < ADMIN_DIRECTORY_PAGE_SIZE + 1; index++) {
+            await video(user, `ws/match-${index}`, { visibility: VideoVisibility.PRIVATE })
+        }
+        await video(superAdmin, "ws/root-clip")
+        await video(user, "ws/match-trashed", { trashedAt: new Date() })
+        signIn(staffAdmin)
+
+        const query = new URLSearchParams({ q: "match" }).toString()
+        const { directory } = await admin.fetchAdminDirectory(query)
+        expect(directory.counts.videos).toBe(ADMIN_DIRECTORY_PAGE_SIZE + 2)
+        expect(directory.counts.videosMatching).toBe(ADMIN_DIRECTORY_PAGE_SIZE + 1)
+        expect(directory.videos).toHaveLength(ADMIN_DIRECTORY_PAGE_SIZE)
+        const rest = await admin.fetchAdminDirectoryPage("videos", directory.videos.length, query)
+        expect((rest as { title: string }[]).map((item) => item.title)).toEqual([expect.stringMatching(/^ws\/match-\d+$/)])
+
+        const byEmail = await admin.fetchAdminDirectory(new URLSearchParams({ q: "root@example" }).toString())
+        expect(byEmail.directory.videos.map((item) => item.title)).toEqual(["ws/root-clip"])
+        expect(byEmail.directory.counts.videosMatching).toBe(1)
+
+        const unfiltered = await admin.fetchAdminDirectory()
+        expect(unfiltered.directory.counts.videosMatching).toBe(unfiltered.directory.counts.videos)
+    })
+
     it("shows the processing queue in upload order with the running job", async () => {
         const { admin: staffAdmin, user } = await staff()
         const first = await video(user, "ws/q1", { isProcessing: true })

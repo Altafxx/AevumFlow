@@ -16,6 +16,7 @@ import { isUserBanned } from "@/lib/user-ban"
 import { ownerLabel, requireStaff } from "@/lib/admin-guards"
 import { FolderVisibility } from "@/lib/folder-visibility"
 import { VideoVisibility } from "@/lib/video-visibility"
+import { hasVideoSearch, parseVideoSearchQuery, videoSearchWhere } from "@/lib/video-search"
 
 type VideoWhere = NonNullable<NonNullable<Parameters<typeof db.video.findMany>[0]>["where"]>
 type UserWhere = NonNullable<NonNullable<Parameters<typeof db.user.findMany>[0]>["where"]>
@@ -135,10 +136,18 @@ async function listBannedUsers(): Promise<AdminUser[]> {
     return users.filter((user) => Boolean(user.bannedAt))
 }
 
+/** Admin Videos tab filter: untrashed videos matching the search query (words also match the uploader). */
+function activeVideosWhere(searchQuery: string): VideoWhere {
+    const search = parseVideoSearchQuery(searchQuery)
+    return { AND: [{ trashedAt: null }, videoSearchWhere(search, { includeOwner: true })] }
+}
+
 /** Totals for the admin summary strip, tab badges, and "Load more" counts, computed in the database rather than from loaded rows. */
-async function directoryCounts(): Promise<AdminDirectoryCounts> {
-    const [videos, publicVideos, notReady, trashed, folderGroups, users, unverifiedUsers, banned] = await Promise.all([
+async function directoryCounts(searchQuery: string): Promise<AdminDirectoryCounts> {
+    const searching = hasVideoSearch(parseVideoSearchQuery(searchQuery))
+    const [videos, videosMatching, publicVideos, notReady, trashed, folderGroups, users, unverifiedUsers, banned] = await Promise.all([
         db.video.count({ where: { trashedAt: null } }),
+        searching ? db.video.count({ where: activeVideosWhere(searchQuery) }) : null,
         db.video.count({ where: { trashedAt: null, visibility: VideoVisibility.PUBLIC } }),
         db.video.count({ where: { trashedAt: null, isProcessing: false, isReady: false } }),
         db.video.count({ where: { trashedAt: { not: null } } }),
@@ -154,6 +163,7 @@ async function directoryCounts(): Promise<AdminDirectoryCounts> {
     const foldersPrivate = folderCount(FolderVisibility.PRIVATE)
     return {
         videos,
+        videosMatching: videosMatching ?? videos,
         publicVideos,
         notReady,
         trashed,
@@ -167,18 +177,21 @@ async function directoryCounts(): Promise<AdminDirectoryCounts> {
     }
 }
 
-/** Purges expired trash and returns the first page of each admin table, the banned accounts, and the totals for the staff-only `/admin` directory. */
-export async function fetchAdminDirectory(): Promise<{ directory: AdminDirectory; actorRole: Role }> {
+/**
+ * Purges expired trash and returns the first page of each admin table, the banned accounts, and the totals for the staff-only
+ * `/admin` directory. `searchQuery` (see `parseVideoSearch`) narrows the Videos table only.
+ */
+export async function fetchAdminDirectory(searchQuery = ""): Promise<{ directory: AdminDirectory; actorRole: Role }> {
     const actor = await requireStaff(ROUTES.admin)
     await purgeExpiredTrashedVideos()
     const size = ADMIN_DIRECTORY_PAGE_SIZE
     const [videos, trashed, folders, users, bannedUsers, counts] = await Promise.all([
-        listVideos({ trashedAt: null }, 0, size),
+        listVideos(activeVideosWhere(searchQuery), 0, size),
         listVideos({ trashedAt: { not: null } }, 0, size),
         listFolders(0, size),
         listUsers({}, 0, size),
         listBannedUsers(),
-        directoryCounts(),
+        directoryCounts(searchQuery),
     ])
     return { actorRole: actor.role, directory: { videos, trashed, folders, users, bannedUsers, counts } }
 }
@@ -187,11 +200,12 @@ export async function fetchAdminDirectory(): Promise<{ directory: AdminDirectory
 export async function fetchAdminDirectoryPage(
     kind: AdminDirectoryKind,
     offset: number,
+    searchQuery = "",
 ): Promise<AdminVideo[] | AdminFolder[] | AdminUser[]> {
     await requireStaff(ROUTES.admin)
     const skip = Number.isSafeInteger(offset) && offset > 0 ? offset : 0
     const take = ADMIN_DIRECTORY_PAGE_SIZE
-    if (kind === "videos") return listVideos({ trashedAt: null }, skip, take)
+    if (kind === "videos") return listVideos(activeVideosWhere(searchQuery), skip, take)
     if (kind === "trash") return listVideos({ trashedAt: { not: null } }, skip, take)
     if (kind === "folders") return listFolders(skip, take)
     return listUsers({}, skip, take)

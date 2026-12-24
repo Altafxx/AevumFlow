@@ -179,6 +179,105 @@ describe("explore", () => {
     })
 })
 
+describe("search", () => {
+    /** Adds a description, tags, and an upload time to a test video. */
+    async function describeVideo(id: number, extra: { description?: string; tags?: string[]; createdAt?: Date }) {
+        await db.video.update({
+            where: { id },
+            data: {
+                description: extra.description,
+                createdAt: extra.createdAt,
+                tags: extra.tags
+                    ? { create: extra.tags.map((name) => ({ tag: { connectOrCreate: { where: { name }, create: { name } } } })) }
+                    : undefined,
+            },
+        })
+    }
+
+    const query = (params: Record<string, string>) => new URLSearchParams(params).toString()
+
+    it("matches every word in the title or description, case-insensitively, and never treats % or _ as wildcards", async () => {
+        const owner = await person("owner")
+        const sunset = await video(owner, "Sunset Beach", { visibility: VideoVisibility.PUBLIC })
+        const city = await video(owner, "City lights", { visibility: VideoVisibility.PUBLIC })
+        await video(owner, "Discount 500", { visibility: VideoVisibility.PUBLIC })
+        await describeVideo(city.id, { description: "A beach town at night" })
+        await describeVideo(sunset.id, { description: "Golden hour, 50% off" })
+
+        expect(titles((await videos.fetchExploreVideos(query({ q: "beach" }))).items)).toEqual(["City lights", "Sunset Beach"])
+        expect(titles((await videos.fetchExploreVideos(query({ q: "BEACH night" }))).items)).toEqual(["City lights"])
+        // "%" and "_" split words: "50%" searches "50" (both), and "golden_hour" needs both words (not "Discount 500").
+        expect(titles((await videos.fetchExploreVideos(query({ q: "50%" }))).items)).toEqual(["Discount 500", "Sunset Beach"])
+        expect(titles((await videos.fetchExploreVideos(query({ q: "golden_hour" }))).items)).toEqual(["Sunset Beach"])
+        expect(titles((await videos.fetchExploreVideos(query({ q: "5_0" }))).items)).toEqual(["Discount 500", "Sunset Beach"])
+        expect(titles((await videos.fetchExploreVideos(query({ q: "% _" }))).items)).toEqual(["City lights", "Discount 500", "Sunset Beach"])
+    })
+
+    it("requires every tag, from #words in the text or ?tag=, and keeps the plain ?tag= link working", async () => {
+        const owner = await person("owner")
+        const both = await video(owner, "both", { visibility: VideoVisibility.PUBLIC })
+        const travel = await video(owner, "travel-only", { visibility: VideoVisibility.PUBLIC })
+        await describeVideo(both.id, { tags: ["travel", "food"] })
+        await describeVideo(travel.id, { tags: ["travel"] })
+
+        expect(titles((await videos.fetchExploreVideos(query({ tag: "travel" }))).items)).toEqual(["both", "travel-only"])
+        expect(titles((await videos.fetchExploreVideos(query({ q: "#travel #food" }))).items)).toEqual(["both"])
+        expect(titles((await videos.fetchExploreVideos("tag=travel&tag=food")).items)).toEqual(["both"])
+        expect(titles((await videos.fetchExploreVideos(query({ tag: "missing" }))).items)).toEqual([])
+    })
+
+    it("filters by upload day in the searcher's time zone, inclusive of both ends", async () => {
+        const owner = await person("owner")
+        // 2026-12-24 23:30 in UTC+8 is 15:30 UTC; 2026-12-25 00:30 in UTC+8 is 16:30 UTC on the 24th.
+        const late24 = await video(owner, "late-24", { visibility: VideoVisibility.PUBLIC })
+        const early25 = await video(owner, "early-25", { visibility: VideoVisibility.PUBLIC })
+        const day26 = await video(owner, "day-26", { visibility: VideoVisibility.PUBLIC })
+        await describeVideo(late24.id, { createdAt: new Date("2026-12-24T15:30:00Z") })
+        await describeVideo(early25.id, { createdAt: new Date("2026-12-24T16:30:00Z") })
+        await describeVideo(day26.id, { createdAt: new Date("2026-12-26T04:00:00Z") })
+
+        const utc8 = { tz: "-480" }
+        expect(titles((await videos.fetchExploreVideos(query({ from: "2026-12-25", to: "2026-12-25", ...utc8 }))).items)).toEqual(["early-25"])
+        expect(titles((await videos.fetchExploreVideos(query({ from: "2026-12-25", ...utc8 }))).items)).toEqual(["day-26", "early-25"])
+        expect(titles((await videos.fetchExploreVideos(query({ to: "2026-12-24", ...utc8 }))).items)).toEqual(["late-24"])
+        // In UTC both of the first two fall on the 24th.
+        expect(titles((await videos.fetchExploreVideos(query({ from: "2026-12-24", to: "2026-12-24" }))).items)).toEqual(["early-25", "late-24"])
+    })
+
+    it("never widens visibility: Explore stays Public-only and Home searches only what the viewer can watch", async () => {
+        const owner = await person("owner")
+        const member = await person("member")
+        await join_(owner.workspaceId, member, WorkspaceRole.MEMBER)
+        const shared = await folder(owner, "shared", [owner, member])
+        const secret = await folder(owner, "secret", [owner])
+        await video(owner, "match public", { visibility: VideoVisibility.PUBLIC })
+        await video(owner, "match workspace", { visibility: VideoVisibility.WORKSPACE })
+        await video(owner, "match shared folder", { visibility: VideoVisibility.FOLDER, folderID: shared.id })
+        await video(owner, "match secret folder", { visibility: VideoVisibility.FOLDER, folderID: secret.id })
+        await video(owner, "match private", { visibility: VideoVisibility.PRIVATE })
+        const trashed = await video(owner, "match trashed", { visibility: VideoVisibility.PUBLIC })
+        await db.video.update({ where: { id: trashed.id }, data: { trashedAt: new Date() } })
+
+        expect(titles((await videos.fetchExploreVideos(query({ q: "match" }))).items)).toEqual(["match public"])
+
+        signIn(member, owner.workspaceId)
+        const results = await videos.searchWorkspaceVideos(query({ q: "match" }))
+        expect(titles(results!.items)).toEqual(["match public", "match shared folder", "match workspace"])
+        expect(results!.total).toBe(3)
+        expect(results!.workspace.id).toBe(owner.workspaceId)
+
+        state.session = null
+        expect(await videos.searchWorkspaceVideos(query({ q: "match" }))).toBeNull()
+    })
+
+    it("ignores a search query that is not a string", async () => {
+        const owner = await person("owner")
+        await video(owner, "public", { visibility: VideoVisibility.PUBLIC })
+        const crafted = { tags: [{ not: "" }] } as unknown as string
+        expect(titles((await videos.fetchExploreVideos(crafted)).items)).toEqual(["public"])
+    })
+})
+
 describe("paged lists", () => {
     it("pages explore, home loose videos, and folder pages, with folder previews and counts", async () => {
         const owner = await person("owner")

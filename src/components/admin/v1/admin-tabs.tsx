@@ -31,9 +31,10 @@ export function AdminTabs({
     const handleValueChange = (value: string) => {
         if (!isAdminTab(value)) return
         setTab(value)
-        const nextUrl = ROUTES.adminTab(value)
-        if (window.location.pathname !== nextUrl) {
-            window.history.pushState(null, "", nextUrl)
+        const nextPath = ROUTES.adminTab(value)
+        if (window.location.pathname !== nextPath) {
+            // Keeps the Videos tab search in the URL, so the search box still matches the server-filtered table on return.
+            window.history.pushState(null, "", `${nextPath}${window.location.search}`)
         }
     }
 
