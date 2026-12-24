@@ -108,7 +108,9 @@ export default function Upload() {
         },
     })
 
-    const videoRef = form.register("video");
+    useEffect(() => {
+        form.register("video");
+    }, [form]);
     const selectedFolder = useWatch({ control: form.control, name: "folder" }) ?? "";
     const watchedDescription = useWatch({ control: form.control, name: "description" }) ?? "";
     const { errors } = useFormState({ control: form.control, name: "video" });
@@ -242,7 +244,6 @@ export default function Upload() {
                             id="video"
                             type="file"
                             accept="video/*"
-                            {...videoRef}
                             className="sr-only"
                             tabIndex={-1}
                             aria-hidden
