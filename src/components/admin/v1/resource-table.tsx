@@ -244,7 +244,7 @@ export function ResourceTableV1<Row extends Record<string, unknown>>({
                     {table.getRowModel().rows.map((row) => (
                         <TableRow key={row.id}>
                             {row.getAllCells().map((cell) => (
-                                <TableCell key={cell.id} className={cn(columnClassName(cell.column))}>
+                                <TableCell key={cell.id} className={cn(columnClassName(cell.column))} suppressHydrationWarning>
                                     <table.FlexRender cell={cell} />
                                 </TableCell>
                             ))}
