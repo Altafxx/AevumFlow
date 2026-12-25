@@ -4,6 +4,7 @@ import { getServerTranslations } from "@/lib/i18n/server"
 
 import { randomBytes } from "crypto"
 import { revalidatePath } from "next/cache"
+import { AuditScope, recordAuditLog } from "@/lib/audit-log"
 import { db } from "@/lib/db-client"
 import { createLogger } from "@/lib/logger"
 
@@ -106,6 +107,16 @@ export async function createWorkspaceInvite(input: { role: string; email?: strin
         }
     }
 
+    await recordAuditLog({
+        scope: AuditScope.WORKSPACE,
+        action: "workspace.invite_create",
+        actorId: actor.id,
+        workspaceId: workspace.id,
+        targetType: "invite",
+        targetId: invite.id,
+        targetLabel: email,
+        metadata: { role, emailed },
+    })
     log.info("Workspace invite created", { event: "workspace.invite_created", actorId: current.actor.id, workspaceId: current.workspace.id, inviteId: invite.id, role: input.role, emailed })
     revalidatePath(ROUTES.workspace)
     return { ok: true as const, id: invite.id, link, emailed }
@@ -123,6 +134,14 @@ export async function revokeWorkspaceInvite(inviteId: string) {
         data: { revokedAt: new Date() },
     })
     if (revoked.count === 0) return failure(t("server.workspace.inviteNotFound"))
+    await recordAuditLog({
+        scope: AuditScope.WORKSPACE,
+        action: "workspace.invite_revoke",
+        actorId: current.actor.id,
+        workspaceId: current.workspace.id,
+        targetType: "invite",
+        targetId: inviteId,
+    })
     log.info("Workspace invite revoked", { event: "workspace.invite_revoked", actorId: current.actor.id, workspaceId: current.workspace.id, inviteId })
     revalidatePath(ROUTES.workspace)
     return { ok: true as const, message: t("server.workspace.inviteRevoked") }
@@ -184,6 +203,7 @@ export async function acceptWorkspaceInvite(rawToken: string) {
     }
 
     class InviteAlreadyUsedError extends Error {}
+    let joined = false
 
     try {
         await db.$transaction(async (tx) => {
@@ -195,6 +215,7 @@ export async function acceptWorkspaceInvite(rawToken: string) {
                 await tx.workspaceMember.create({
                     data: { workspaceId: invite.workspace.id, userId: actorId, role: invite.role },
                 })
+                joined = true
             }
             if (invite.email) {
                 const claimed = await tx.workspaceInvite.updateMany({
@@ -213,6 +234,17 @@ export async function acceptWorkspaceInvite(rawToken: string) {
     }
 
     await setCurrentWorkspaceCookie(invite.workspace.id)
+    if (joined) {
+        await recordAuditLog({
+            scope: AuditScope.WORKSPACE,
+            action: "workspace.invite_accept",
+            actorId,
+            workspaceId: invite.workspace.id,
+            targetType: "invite",
+            targetId: invite.id,
+            metadata: { role: invite.role },
+        })
+    }
     log.info("Workspace invite accepted", { event: "workspace.invite_accepted", userId: actor.id, workspaceId: invite.workspace.id, role: invite.role })
     revalidateWorkspacePages()
     return { ok: true as const, workspaceName: invite.workspace.name }

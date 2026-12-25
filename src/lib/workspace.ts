@@ -2,6 +2,7 @@ import { cookies } from "next/headers"
 import { rm } from "fs/promises"
 import { join } from "path"
 import type { Prisma } from "@/generated/prisma/client"
+import { AuditScope, recordAuditLog } from "@/lib/audit-log"
 import { db } from "@/lib/db-client"
 import { getServerTranslations } from "@/lib/i18n/server"
 import { createLogger } from "@/lib/logger"
@@ -35,18 +36,34 @@ export function personalWorkspaceName(user: { name?: string | null; email?: stri
     return `${label}'s workspace`
 }
 
-/** Creates a personal workspace owned by `userId` with an initial `OWNER` membership, or returns null if the user does not exist. */
-export async function createPersonalWorkspace(userId: string) {
+/**
+ * Creates a personal workspace owned by `userId` with an initial `OWNER` membership, or returns null if the user does not exist.
+ * Pass `reason` to record the creation in the audit log.
+ */
+export async function createPersonalWorkspace(userId: string, reason?: "registration" | "recreated") {
     const user = await db.user.findUnique({ where: { id: userId }, select: { name: true, email: true } })
     if (!user) return null
+    const name = personalWorkspaceName(user)
     const workspace = await db.workspace.create({
         data: {
-            name: personalWorkspaceName(user),
+            name,
             ownerId: userId,
             members: { create: { userId, role: WorkspaceRole.OWNER } },
         },
         select: { id: true },
     })
+    if (reason) {
+        await recordAuditLog({
+            scope: AuditScope.WORKSPACE,
+            action: "workspace.create",
+            actorId: userId,
+            workspaceId: workspace.id,
+            targetType: "workspace",
+            targetId: workspace.id,
+            targetLabel: name,
+            metadata: { reason },
+        })
+    }
     return workspace.id
 }
 
@@ -66,7 +83,7 @@ export async function getWorkspaceContext(actor: Actor): Promise<WorkspaceContex
 
     let workspaces = await listWorkspaces(actorId)
     if (!workspaces.some((workspace) => workspace.ownerId === actorId)) {
-        await createPersonalWorkspace(actorId)
+        await createPersonalWorkspace(actorId, "recreated")
         workspaces = await listWorkspaces(actorId)
         if (workspaces.length === 0) return null
     }

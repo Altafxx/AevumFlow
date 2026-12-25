@@ -22,6 +22,7 @@ import type { AccountSettingsView } from "@/lib/account-settings"
 import { getServerTranslations } from "@/lib/i18n/server"
 import type { TranslationKey } from "@/lib/i18n/messages"
 import { getActor } from "@/lib/access"
+import { AuditScope, recordAuditLog, type AuditAction } from "@/lib/audit-log"
 import { deleteAvatarFiles, saveAvatarFile } from "@/lib/avatar-storage"
 import { db } from "@/lib/db-client"
 import { createLogger } from "@/lib/logger"
@@ -62,9 +63,23 @@ async function run(action: () => Promise<AccountResult>): Promise<AccountResult>
     }
 }
 
+/** Runs an account change and, when it succeeds, records it in the signed-in user's audit trail. */
+async function audited(
+    action: AuditAction,
+    change: () => Promise<AccountResult>,
+    metadata?: Record<string, unknown>,
+): Promise<AccountResult> {
+    const result = await run(change)
+    if ("ok" in result) {
+        const actor = await getActor()
+        if (actor.id) await recordAuditLog({ scope: AuditScope.USER, action, actorId: actor.id, metadata })
+    }
+    return result
+}
+
 /** Updates the signed-in user's display name and returns the refreshed account settings. */
 export async function saveAccountName(name: string) {
-    return run(() => updateAccountName(name))
+    return audited("profile.update", () => updateAccountName(name), { field: "name" })
 }
 
 /** Updates the signed-in user's name fields and optional date of birth (account owner only). */
@@ -74,62 +89,62 @@ export async function saveAccountProfileDetails(input: {
     lastName: string
     dateOfBirth?: string
 }) {
-    return run(() => updateAccountProfileDetails(input))
+    return audited("profile.update", () => updateAccountProfileDetails(input), { field: "details" })
 }
 
 /** Updates the signed-in user's unique `@username` handle (account owner only). */
 export async function saveAccountUsername(username: string) {
-    return run(() => updateAccountUsername(username))
+    return audited("profile.update", () => updateAccountUsername(username), { field: "username" })
 }
 
 /** Toggles the signed-in user's private profile flag (`User.isPrivate`), hiding profile videos and stats from other visitors when enabled. */
 export async function saveAccountPrivacy(isPrivate: boolean) {
-    return run(() => updateAccountPrivacy(isPrivate))
+    return audited("profile.privacy_change", () => updateAccountPrivacy(isPrivate), { isPrivate: isPrivate === true })
 }
 
 /** Sends a verification code to the signed-in user's current email to begin a two-step email change. */
 export async function requestCurrentEmailCode() {
-    return run(() => sendCurrentEmailCode())
+    return audited("profile.code_sent", () => sendCurrentEmailCode(), { purpose: "current_email" })
 }
 
 /** Verifies the code sent to the signed-in user's current email so they can enter a new address. */
 export async function confirmCurrentEmailCode(code: string) {
-    return run(() => verifyCurrentEmailCode(code))
+    return audited("profile.code_verified", () => verifyCurrentEmailCode(code), { purpose: "current_email" })
 }
 
 /** Sends a verification code to the proposed new email address for the signed-in user. */
 export async function requestNewEmailCode(email: string) {
-    return run(() => sendNewEmailCode(email))
+    return audited("profile.code_sent", () => sendNewEmailCode(email), { purpose: "new_email" })
 }
 
 /** Verifies the code sent to the new email address and completes the signed-in user's email change. */
 export async function confirmNewEmailCode(code: string) {
-    return run(() => verifyNewEmailCode(code))
+    return audited("profile.email_change", () => verifyNewEmailCode(code))
 }
 
 /** Changes the signed-in user's email using their current password when email-change codes are disabled. */
 export async function saveEmailWithPassword(email: string, currentPassword: string) {
-    return run(() => updateEmailWithPassword(email, currentPassword))
+    return audited("profile.email_change", () => updateEmailWithPassword(email, currentPassword))
 }
 
 /** Sends a verification code to the signed-in user's email to authorize a password change. */
 export async function requestPasswordCode() {
-    return run(() => sendPasswordCode())
+    return audited("profile.code_sent", () => sendPasswordCode(), { purpose: "password" })
 }
 
 /** Verifies the emailed password-change code for the signed-in user. */
 export async function confirmPasswordCode(code: string) {
-    return run(() => verifyPasswordCode(code))
+    return audited("profile.code_verified", () => verifyPasswordCode(code), { purpose: "password" })
 }
 
 /** Saves a new password for the signed-in user after their password-change code has been verified. */
 export async function savePasswordAfterCode(password: string, confirmation: string) {
-    return run(() => updatePasswordAfterCode(password, confirmation))
+    return audited("profile.password_change", () => updatePasswordAfterCode(password, confirmation))
 }
 
 /** Changes the signed-in user's password after checking their current password (used when password-change codes are disabled). */
 export async function savePasswordWithCurrent(currentPassword: string, password: string, confirmation: string) {
-    return run(() => updatePasswordWithCurrent(currentPassword, password, confirmation))
+    return audited("profile.password_change", () => updatePasswordWithCurrent(currentPassword, password, confirmation))
 }
 
 /** Resets the pending new-email step so the signed-in user can enter a different target address. */
@@ -139,12 +154,12 @@ export async function changeNewEmailAddress() {
 
 /** Cancels any in-progress email-change flow for the signed-in user. */
 export async function abandonEmailChange() {
-    return run(() => cancelEmailChange())
+    return audited("profile.change_cancelled", () => cancelEmailChange(), { change: "email" })
 }
 
 /** Cancels any in-progress password-change flow for the signed-in user. */
 export async function abandonPasswordReset() {
-    return run(() => cancelPasswordReset())
+    return audited("profile.change_cancelled", () => cancelPasswordReset(), { change: "password" })
 }
 
 /**
@@ -176,6 +191,7 @@ export async function uploadAccountAvatar(formData: FormData): Promise<{ ok: tru
         revalidatePath(ROUTES.profile(updated.username))
         revalidatePath(ROUTES.home)
         revalidatePath(ROUTES.landing)
+        await recordAuditLog({ scope: AuditScope.USER, action: "profile.update", actorId: actor.id, metadata: { field: "avatar" } })
         return { ok: true, image }
     } catch (error) {
         if (error instanceof Error) {
@@ -206,6 +222,7 @@ export async function removeAccountAvatar(): Promise<{ ok: true } | { error: str
         revalidatePath(ROUTES.profile(updated.username))
         revalidatePath(ROUTES.home)
         revalidatePath(ROUTES.landing)
+        await recordAuditLog({ scope: AuditScope.USER, action: "profile.update", actorId: actor.id, metadata: { field: "avatar" } })
         return { ok: true }
     } catch (error) {
         log.error("Remove avatar failed", { err: error })
@@ -218,7 +235,16 @@ export async function startTotpSetup() {
     const { t } = await getServerTranslations()
     const actor = await getActor()
     if (!actor.id) return { error: t("server.account.signInSetup2fa") }
-    return beginTotpSetup(actor.id)
+    const result = await beginTotpSetup(actor.id)
+    if ("ok" in result) {
+        await recordAuditLog({
+            scope: AuditScope.USER,
+            action: "profile.two_factor_setup_start",
+            actorId: actor.id,
+            metadata: { method: "totp" },
+        })
+    }
+    return result
 }
 
 /** Verifies the initial TOTP code to enable authenticator 2FA for the signed-in user and revalidates `/settings`. */
@@ -227,7 +253,15 @@ export async function verifyTotpSetup(code: string) {
     const actor = await getActor()
     if (!actor.id) return { error: t("server.account.signInSetup2fa") }
     const result = await confirmTotpSetup(actor.id, code)
-    if ("ok" in result) revalidatePath(ROUTES.settings)
+    if ("ok" in result) {
+        revalidatePath(ROUTES.settings)
+        await recordAuditLog({
+            scope: AuditScope.USER,
+            action: "profile.two_factor_change",
+            actorId: actor.id,
+            metadata: { method: "totp", enabled: true },
+        })
+    }
     return result
 }
 
@@ -237,7 +271,15 @@ export async function turnOffTotp(currentPassword: string) {
     const actor = await getActor()
     if (!actor.id) return { error: t("server.account.signInUpdate2fa") }
     const result = await disableTotp(actor.id, currentPassword)
-    if ("ok" in result) revalidatePath(ROUTES.settings)
+    if ("ok" in result) {
+        revalidatePath(ROUTES.settings)
+        await recordAuditLog({
+            scope: AuditScope.USER,
+            action: "profile.two_factor_change",
+            actorId: actor.id,
+            metadata: { method: "totp", enabled: false },
+        })
+    }
     return result
 }
 
@@ -247,7 +289,15 @@ export async function turnOnEmailTwoFactor() {
     const actor = await getActor()
     if (!actor.id) return { error: t("server.account.signInUpdate2fa") }
     const result = await enableEmailTwoFactor(actor.id)
-    if ("ok" in result) revalidatePath(ROUTES.settings)
+    if ("ok" in result) {
+        revalidatePath(ROUTES.settings)
+        await recordAuditLog({
+            scope: AuditScope.USER,
+            action: "profile.two_factor_change",
+            actorId: actor.id,
+            metadata: { method: "email", enabled: true },
+        })
+    }
     return result
 }
 
@@ -257,7 +307,15 @@ export async function turnOffEmailTwoFactor(currentPassword: string) {
     const actor = await getActor()
     if (!actor.id) return { error: t("server.account.signInUpdate2fa") }
     const result = await disableEmailTwoFactor(actor.id, currentPassword)
-    if ("ok" in result) revalidatePath(ROUTES.settings)
+    if ("ok" in result) {
+        revalidatePath(ROUTES.settings)
+        await recordAuditLog({
+            scope: AuditScope.USER,
+            action: "profile.two_factor_change",
+            actorId: actor.id,
+            metadata: { method: "email", enabled: false },
+        })
+    }
     return result
 }
 
@@ -273,15 +331,29 @@ export async function sendLoginEmailTwoFactorCode(identifier: string, password: 
     const user = isUsername
         ? await db.user.findUnique({ where: { username: raw.replace(/^@/, "").toLowerCase() } })
         : await db.user.findUnique({ where: { email: raw.toLowerCase() } })
-    const throttle = loginThrottleKeys(user?.id ?? null, raw, viewerIp(await headers()))
+    const ip = viewerIp(await headers())
+    const throttle = loginThrottleKeys(user?.id ?? null, raw, ip)
     if (await isLoginLocked(throttle)) return { error: t("login.error.tooMany") }
     if (!user?.hashedPassword || !(await bcrypt.compare(password, user.hashedPassword))) {
         await recordLoginFailure(throttle)
+        if (user) {
+            await recordAuditLog({
+                scope: AuditScope.USER,
+                action: "auth.login_failed",
+                actorId: user.id,
+                actorLabel: user.email ?? user.username,
+                ip,
+            })
+        }
         return { error: t("server.account.invalidCredentials") }
     }
     if (isUserBanned(user)) return { error: t("login.error.banned") }
     if (!user.emailTwoFactorEnabled) {
         return { error: t("server.account.email2faNotEnabled") }
     }
-    return sendLoginTwoFactorEmail(user.id)
+    const sent = await sendLoginTwoFactorEmail(user.id)
+    if ("ok" in sent) {
+        await recordAuditLog({ scope: AuditScope.USER, action: "auth.two_factor_code_sent", actorId: user.id, ip })
+    }
+    return sent
 }

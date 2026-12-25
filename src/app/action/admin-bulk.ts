@@ -1,6 +1,7 @@
 "use server"
 import { revalidatePath } from "next/cache"
 import { getActor } from "@/lib/access"
+import { AuditScope, recordAuditLog } from "@/lib/audit-log"
 import { requireSuperAdmin } from "@/lib/admin-guards"
 import { db } from "@/lib/db-client"
 import { getServerTranslations } from "@/lib/i18n/server"
@@ -55,6 +56,15 @@ export async function bulkTrashAdminVideos(videoIds: number[]): Promise<BulkResu
     })
 
     log.info("Admin trashed videos in bulk", { event: "admin.videos_trashed", actorId: actor.id, count })
+    if (count > 0) {
+        await recordAuditLog({
+            scope: AuditScope.ADMIN,
+            action: "admin.bulk_video_trash",
+            actorId: actor.id,
+            targetType: "video",
+            metadata: { count, skipped: ids.length - count },
+        })
+    }
     revalidateVideoPages(targets.map((video) => video.publicId))
     return { ok: true, done: count, skipped: ids.length - count }
 }
@@ -77,6 +87,15 @@ export async function bulkRestoreAdminVideos(videoIds: number[]): Promise<BulkRe
     })
 
     log.info("Admin restored videos in bulk", { event: "admin.videos_restored", actorId: actor.id, count })
+    if (count > 0) {
+        await recordAuditLog({
+            scope: AuditScope.ADMIN,
+            action: "admin.bulk_video_restore",
+            actorId: actor.id,
+            targetType: "video",
+            metadata: { count, skipped: ids.length - count },
+        })
+    }
     revalidateVideoPages(targets.map((video) => video.publicId))
     return { ok: true, done: count, skipped: ids.length - count }
 }
@@ -99,6 +118,15 @@ export async function bulkPermanentlyDeleteAdminVideos(videoIds: number[]): Prom
     }
 
     log.info("Admin purged videos in bulk", { event: "admin.videos_purged", actorId: actor.id, count: done })
+    if (done > 0) {
+        await recordAuditLog({
+            scope: AuditScope.ADMIN,
+            action: "admin.bulk_video_purge",
+            actorId: actor.id,
+            targetType: "video",
+            metadata: { count: done, skipped: ids.length - done },
+        })
+    }
     revalidateVideoPages(targets.map((video) => video.publicId))
     return { ok: true, done, skipped: ids.length - done }
 }
@@ -125,6 +153,15 @@ export async function bulkUpdateUserRoles(userIds: string[], role: string): Prom
     }
 
     log.info("Admin changed roles in bulk", { event: "admin.roles_changed", actorId: actor.id, role: nextRole, count: done })
+    if (done > 0) {
+        await recordAuditLog({
+            scope: AuditScope.ADMIN,
+            action: "admin.bulk_role_change",
+            actorId: actor.id,
+            targetType: "user",
+            metadata: { role: nextRole, count: done, skipped: ids.length - done },
+        })
+    }
     revalidatePath(ROUTES.admin)
     return { ok: true, done, skipped: ids.length - done }
 }

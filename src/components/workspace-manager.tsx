@@ -3,7 +3,8 @@ import { ROUTES } from "@/lib/routes"
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { LogOut } from "lucide-react"
+import { History, LogOut } from "lucide-react"
+import { AUDIT_LOG_RETENTION_DAYS } from "@/lib/audit-retention"
 import { toast } from "sonner"
 import { leaveWorkspace } from "@/app/action/workspace-members"
 import { renameWorkspace } from "@/app/action/workspace-settings"
@@ -128,6 +129,20 @@ export function WorkspaceManager({ initial }: { initial: WorkspaceSettings }) {
                     <a href={ROUTES.workspaceContent}>{t("workspace.content.open")}</a>
                 </Button>
             </SettingsSection>
+
+            {initial.canManageApiKeys && (
+                <SettingsSection
+                    title={t("audit.workspaceLink.title")}
+                    description={t("audit.workspaceLink.description", { workspace: workspace.name, days: AUDIT_LOG_RETENTION_DAYS })}
+                >
+                    <Button variant="outline" asChild>
+                        <a href={ROUTES.workspaceAudit}>
+                            <History />
+                            {t("audit.workspaceLink.open")}
+                        </a>
+                    </Button>
+                </SettingsSection>
+            )}
 
             {initial.canManageApiKeys && (
                 <WorkspaceApiKeysSection

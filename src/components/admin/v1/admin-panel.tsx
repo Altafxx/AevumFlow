@@ -5,6 +5,9 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { VideoSearchBar } from "@/components/video-search-bar"
+import { AuditTimeline } from "@/components/audit-timeline"
+import { fetchAdminAuditLogs, type AuditLogPage } from "@/app/action/audit-reads"
+import { AUDIT_LOG_RETENTION_DAYS } from "@/lib/audit-retention"
 import { AdminTabs } from "./admin-tabs"
 import type { AdminDirectory } from "./types"
 import { isSuperAdminRole, type Role } from "@/lib/permission-map"
@@ -35,6 +38,7 @@ export async function AdminPanelV1({
     smtp,
     mailAvailable = false,
     queue,
+    auditLogs,
     initialTab = "videos",
     videoSearch = "",
 }: {
@@ -52,6 +56,7 @@ export async function AdminPanelV1({
     /** Whether SMTP is on and configured, so ban and unban dialogs can offer to email the user. */
     mailAvailable?: boolean
     queue: VideoQueueJob[]
+    auditLogs: AuditLogPage
     initialTab?: AdminTab
     /** Videos tab search as a query string, already applied to `directory.videos` and `counts.videosMatching`. */
     videoSearch?: string
@@ -145,6 +150,7 @@ export async function AdminPanelV1({
                             {t("admin.tab.trash")}
                             <Badge variant="secondary">{counts.trashed}</Badge>
                         </TabsTrigger>
+                        <TabsTrigger value="audit">{t("admin.tabs.audit")}</TabsTrigger>
                         <TabsTrigger value="settings">{t("admin.tab.settings")}</TabsTrigger>
                     </TabsList>
 
@@ -205,6 +211,12 @@ export async function AdminPanelV1({
                                 : t("admin.section.trashView")}
                         >
                             <PagedAdminTable kind="trash" initialRows={directory.trashed} total={counts.trashed} canManage={canManage} actorRole={actorRole} />
+                        </TableSection>
+                    </TabsContent>
+
+                    <TabsContent value="audit" className="mt-6">
+                        <TableSection description={t("audit.subtitle", { days: AUDIT_LOG_RETENTION_DAYS })}>
+                            <AuditTimeline initialPage={auditLogs} loadMore={fetchAdminAuditLogs} view="admin" />
                         </TableSection>
                     </TabsContent>
 

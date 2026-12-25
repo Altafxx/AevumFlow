@@ -126,6 +126,9 @@ describe.each(QUEUE_BACKENDS)("retryVideoProcessing (%s backend)", (backend) => 
         })
         expect((await queue.claimNextJob(ProcessingJobType.ENCODE))).toBeNull()
         expect((await queue.claimNextJob(ProcessingJobType.THUMBNAIL))?.videoId).toBe(video.id)
+        const audit = await db.auditLog.findFirstOrThrow({ where: { action: "admin.queue_retry" } })
+        expect(audit).toMatchObject({ scope: "ADMIN", workspaceId: video.workspaceId, targetId: String(video.id), targetLabel: "ready-thumb" })
+        expect(JSON.parse(audit.metadata!)).toEqual({ stages: [ProcessingJobType.THUMBNAIL] })
     })
 
     it("refuses videos with nothing failed, a missing upload, or in the trash", async () => {

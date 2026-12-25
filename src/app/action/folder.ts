@@ -1,6 +1,7 @@
 "use server"
 import { ROUTES } from "@/lib/routes"
 import { getServerTranslations } from "@/lib/i18n/server"
+import { AuditScope, recordAuditLog } from "@/lib/audit-log"
 import { db } from "@/lib/db-client"
 import { createLogger } from "@/lib/logger"
 
@@ -98,6 +99,16 @@ export async function createFolder(name: string, visibility: FolderVisibility = 
         select: folderFields,
     })
 
+    await recordAuditLog({
+        scope: AuditScope.WORKSPACE,
+        action: "folder.create",
+        actorId: actor.id,
+        workspaceId,
+        targetType: "folder",
+        targetId: folder.id,
+        targetLabel: trimmed,
+        metadata: { visibility },
+    })
     log.info("Folder created", { event: "folder.created", userId: actor.id, workspaceId, folderId: folder.id, visibility })
     revalidatePath(ROUTES.folders)
     revalidatePath(ROUTES.home)
@@ -114,7 +125,7 @@ export async function updateFolderVisibility(folderId: number, visibility: Folde
 
     const folder = await db.folder.findUnique({
         where: { id: folderId },
-        select: { id: true, publicId: true, ownerId: true, workspaceId: true },
+        select: { id: true, publicId: true, ownerId: true, workspaceId: true, name: true, visibility: true },
     })
     if (!folder) return failure(t("server.common.folderNotFound"))
     const role = await workspaceRoleFor(actor.id, folder.workspaceId)
@@ -135,6 +146,18 @@ export async function updateFolderVisibility(folderId: number, visibility: Folde
         data: { visibility },
     })
 
+    if (folder.visibility !== visibility) {
+        await recordAuditLog({
+            scope: AuditScope.WORKSPACE,
+            action: "folder.access_update",
+            actorId: actor.id,
+            workspaceId: folder.workspaceId,
+            targetType: "folder",
+            targetId: folder.id,
+            targetLabel: folder.name,
+            metadata: { visibility, from: folder.visibility },
+        })
+    }
     log.info("Folder visibility updated", { event: "folder.updated", userId: actor.id, folderId, visibility })
     revalidatePath(ROUTES.folders)
     revalidatePath(ROUTES.folder(folder.publicId))
@@ -157,6 +180,16 @@ export async function deleteFolder(id: number) {
         const released = await deleteFolderAndReleaseVideos(id, t)
         if ("error" in released) return failure(released.error)
 
+        await recordAuditLog({
+            scope: AuditScope.WORKSPACE,
+            action: "folder.delete",
+            actorId: actor.id,
+            workspaceId: folder.workspaceId,
+            targetType: "folder",
+            targetId: id,
+            targetLabel: folder.name,
+            metadata: { releasedVideos: released.videoPublicIds.length },
+        })
         log.info("Folder deleted", { event: "folder.deleted", userId: actor.id, folderId: id })
         revalidatePath(ROUTES.folders)
         revalidatePath(ROUTES.folder(released.folderPublicId))
@@ -225,7 +258,7 @@ async function folderForMembers(folderId: number) {
     if (!actor.id) return { error: t("server.folder.signInMembers") }
     const folder = await db.folder.findUnique({
         where: { id: folderId },
-        select: { id: true, publicId: true, ownerId: true, workspaceId: true, visibility: true },
+        select: { id: true, publicId: true, ownerId: true, workspaceId: true, visibility: true, name: true },
     })
     if (!folder || !(await isFolderMember(actor.id, folder.id))) return { error: t("server.common.folderNotFound") }
     const workspaceRole = await workspaceRoleFor(actor.id, folder.workspaceId)
@@ -316,6 +349,15 @@ export async function addFolderMember(
         update: found.isCreator ? { role } : {},
         create: { folderId, userId, role },
     })
+    await recordAuditLog({
+        scope: AuditScope.WORKSPACE,
+        action: "folder.member_add",
+        actorId: found.actorId,
+        workspaceId: found.folder.workspaceId,
+        targetType: "user",
+        targetId: userId,
+        metadata: { folderId, folderName: found.folder.name, role },
+    })
     log.info("Folder member added", { event: "folder.member_added", actorId: found.actorId, folderId, targetUserId: userId, role })
     revalidatePath(ROUTES.folders)
     revalidatePath(ROUTES.folder(found.folder.publicId))
@@ -344,6 +386,15 @@ export async function setFolderMemberRole(folderId: number, userId: string, role
         where: { folderId_userId: { folderId, userId } },
         data: { role },
     })
+    await recordAuditLog({
+        scope: AuditScope.WORKSPACE,
+        action: "folder.member_role",
+        actorId: found.actorId,
+        workspaceId: found.folder.workspaceId,
+        targetType: "user",
+        targetId: userId,
+        metadata: { folderId, folderName: found.folder.name, role },
+    })
     log.info("Folder member role updated", { event: "folder.member_role_changed", actorId: found.actorId, folderId, targetUserId: userId, role })
     revalidatePath(ROUTES.folders)
     revalidatePath(ROUTES.folder(found.folder.publicId))
@@ -369,6 +420,15 @@ export async function removeFolderMember(folderId: number, userId: string) {
     }
 
     await db.folderMember.deleteMany({ where: { folderId, userId } })
+    await recordAuditLog({
+        scope: AuditScope.WORKSPACE,
+        action: "folder.member_remove",
+        actorId: found.actorId,
+        workspaceId: found.folder.workspaceId,
+        targetType: "user",
+        targetId: userId,
+        metadata: { folderId, folderName: found.folder.name },
+    })
     log.info("Folder member removed", { event: "folder.member_removed", actorId: found.actorId, folderId, targetUserId: userId })
     revalidatePath(ROUTES.folders)
     revalidatePath(ROUTES.folder(found.folder.publicId))

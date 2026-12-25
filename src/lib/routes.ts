@@ -1,4 +1,4 @@
-export const ADMIN_TABS = ["videos", "folders", "users", "banned", "queue", "trash", "settings"] as const
+export const ADMIN_TABS = ["videos", "folders", "users", "banned", "queue", "trash", "audit", "settings"] as const
 export type AdminTab = (typeof ADMIN_TABS)[number]
 
 /** Type guard checking whether a string is a valid `/admin/<tab>` segment. */
@@ -21,6 +21,7 @@ export const ROUTES = {
     trash: "/trash",
     workspace: "/workspace",
     workspaceContent: "/workspace/content",
+    workspaceAudit: "/workspace/audit",
     settings: "/settings",
     apiKeys: "/api-keys",
     statistics: "/statistics",

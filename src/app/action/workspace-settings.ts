@@ -1,6 +1,7 @@
 "use server"
 import { getServerTranslations } from "@/lib/i18n/server"
 
+import { AuditScope, recordAuditLog } from "@/lib/audit-log"
 import { db } from "@/lib/db-client"
 import { createLogger } from "@/lib/logger"
 
@@ -56,6 +57,15 @@ export async function switchWorkspace(workspaceId: string) {
     const role = await workspaceRoleFor(actor.id, workspaceId)
     if (!role) return failure(t("server.workspace.notMember"))
     await setCurrentWorkspaceCookie(workspaceId)
+    const workspace = await db.workspace.findUnique({ where: { id: workspaceId }, select: { name: true } })
+    await recordAuditLog({
+        scope: AuditScope.USER,
+        action: "workspace.switch",
+        actorId: actor.id,
+        targetType: "workspace",
+        targetId: workspaceId,
+        targetLabel: workspace?.name ?? null,
+    })
     log.info("Workspace switched", { event: "workspace.switched", userId: actor.id, workspaceId })
     revalidateWorkspacePages()
     return { ok: true as const }
@@ -188,6 +198,16 @@ export async function renameWorkspace(name: string) {
         throw error
     }
     log.info("Workspace renamed", { event: "workspace.renamed", userId: current.actor.id, workspaceId: current.workspace.id })
+    await recordAuditLog({
+        scope: AuditScope.WORKSPACE,
+        action: "workspace.update",
+        actorId: current.actor.id,
+        workspaceId: current.workspace.id,
+        targetType: "workspace",
+        targetId: current.workspace.id,
+        targetLabel: trimmed,
+        metadata: { from: current.workspace.name },
+    })
     revalidateWorkspacePages()
     return { ok: true as const, message: t("server.workspace.renamed") }
 }
@@ -210,6 +230,14 @@ export async function deleteWorkspace(confirmName: string) {
 
     await clearCurrentWorkspaceCookie()
     log.info("Workspace deleted", { event: "workspace.deleted", userId: current.actor.id, workspaceId: current.workspace.id })
+    await recordAuditLog({
+        scope: AuditScope.WORKSPACE,
+        action: "workspace.delete",
+        actorId: actor.id,
+        targetType: "workspace",
+        targetId: workspace.id,
+        targetLabel: workspace.name,
+    })
     revalidateWorkspacePages()
     return { ok: true as const, message: t("server.workspace.deleted", { name: workspace.name }) }
 }

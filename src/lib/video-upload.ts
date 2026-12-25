@@ -1,4 +1,5 @@
 import { getServerTranslations } from "@/lib/i18n/server"
+import { AuditScope, recordAuditLog } from "@/lib/audit-log"
 import { db } from "@/lib/db-client"
 import { createLogger } from "@/lib/logger"
 import { randomUUID } from "crypto"
@@ -104,6 +105,16 @@ export async function storeVideoUpload(input: VideoUploadInput) {
                 allowedUsers: { create: userIds.map((userId) => ({ userId })) },
             },
             include: { allowedUsers: { select: { userId: true } } },
+        })
+        await recordAuditLog({
+            scope: AuditScope.WORKSPACE,
+            action: "video.upload",
+            actorId: ownerId,
+            workspaceId,
+            targetType: "video",
+            targetId: video.id,
+            targetLabel: title,
+            metadata: { visibility },
         })
     } catch (error) {
         await rm(storedFolder, { recursive: true, force: true }).catch(() => undefined)

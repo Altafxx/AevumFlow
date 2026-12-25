@@ -2,6 +2,7 @@
 import { ROUTES } from "@/lib/routes"
 import { getServerTranslations } from "@/lib/i18n/server"
 
+import { AuditScope, recordVideoAuditLog } from "@/lib/audit-log"
 import { db } from "@/lib/db-client"
 import { createLogger } from "@/lib/logger"
 
@@ -41,6 +42,7 @@ export async function deleteVideo(videoId: number) {
         throw error
     }
 
+    await recordVideoAuditLog(AuditScope.WORKSPACE, "video.trash", actor.id, video)
     log.info("Video moved to trash", { event: "video.trashed", userId: actor.id, videoId, workspaceId: video.workspaceId })
     revalidateVideoLists()
     revalidatePath(ROUTES.video(video.publicId))
@@ -69,6 +71,7 @@ export async function restoreVideo(videoId: number) {
         throw error
     }
 
+    await recordVideoAuditLog(AuditScope.WORKSPACE, "video.restore", actor.id, video)
     log.info("Video restored", { event: "video.restored", userId: actor.id, videoId, workspaceId: video.workspaceId })
     revalidateVideoLists()
     revalidatePath(ROUTES.video(video.publicId))
@@ -93,6 +96,7 @@ export async function permanentlyDeleteVideo(videoId: number) {
     const removed = await purgeVideoPermanently(video)
     if (!removed) return failure(t("server.common.videoNotFound"))
 
+    await recordVideoAuditLog(AuditScope.WORKSPACE, "video.purge", actor.id, video)
     log.info("Video permanently deleted", { event: "video.deleted", userId: actor.id, videoId, workspaceId: video.workspaceId })
     revalidateVideoLists()
     revalidatePath(ROUTES.video(video.publicId))

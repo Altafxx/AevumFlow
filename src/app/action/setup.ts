@@ -6,6 +6,7 @@ import { WorkspaceRole } from "@/lib/workspace-roles"
 import { getServerTranslations } from "@/lib/i18n/server"
 import { Role } from "@/lib/permission-map"
 
+import { AuditScope, recordAuditLog } from "@/lib/audit-log"
 import { db } from "@/lib/db-client"
 import { createLogger } from "@/lib/logger"
 
@@ -64,13 +65,23 @@ export async function testSetupSmtp(input: SmtpInput & { to: string }) {
     const parsed = await composeSmtpSettings(smtpFields(input))
     if (!parsed.ok) return parsed
 
+    let delivered = true
     try {
         await deliverMail(parsed.settings, smtpTestMessage(parsed.settings, to, "setup"))
     } catch (error) {
         // Connection errors name hosts and ports, so they stay in the server log and the reply is generic.
+        delivered = false
         log.error("Setup SMTP test failed", { detail: mailErrorMessage(error, parsed.settings.pass) })
-        return { error: t("server.setup.smtpTestFailed") }
     }
+    // No account exists yet during setup, so the event has no actor.
+    await recordAuditLog({
+        scope: AuditScope.ADMIN,
+        action: "admin.setup_smtp_test",
+        actorId: null,
+        targetType: "settings",
+        metadata: { delivered },
+    })
+    if (!delivered) return { error: t("server.setup.smtpTestFailed") }
 
     return { ok: true as const }
 }
@@ -157,6 +168,8 @@ export async function createInitialAdmin(input: {
         settings.smtpTlsRejectUnauthorized = parsed.settings.rejectUnauthorized
     }
 
+    let createdId: string | null = null
+    let workspaceId: string | null = null
     try {
         await db.$transaction(async (tx) => {
             const admin = await tx.user.findFirst({
@@ -177,13 +190,16 @@ export async function createInitialAdmin(input: {
                     emailVerified: new Date(),
                 },
             })
-            await tx.workspace.create({
+            createdId = created.id
+            const workspace = await tx.workspace.create({
                 data: {
                     name: personalWorkspaceName(created),
                     ownerId: created.id,
                     members: { create: { userId: created.id, role: WorkspaceRole.OWNER } },
                 },
+                select: { id: true, name: true },
             })
+            workspaceId = workspace.id
 
             await tx.siteSettings.upsert({
                 where: { id: 1 },
@@ -196,6 +212,16 @@ export async function createInitialAdmin(input: {
             return { error: t("server.setup.adminExists") }
         }
         throw error
+    }
+
+    if (createdId) {
+        await recordAuditLog({
+            scope: AuditScope.ADMIN,
+            action: "admin.setup_complete",
+            actorId: createdId,
+            workspaceId,
+            metadata: { smtp: !input.skipSmtp },
+        })
     }
 
     return { ok: true as const }

@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "crypto"
 import { hash } from "bcrypt"
+import { AuditScope, recordAuditLog } from "@/lib/audit-log"
 import { db } from "@/lib/db-client"
 import { getServerTranslations } from "@/lib/i18n/server"
 import { createLogger } from "@/lib/logger"
@@ -96,6 +97,7 @@ export async function requestPasswordReset(email: string): Promise<{ error: stri
     await db.verificationToken.deleteMany({
         where: { identifier, token: { not: hashed } },
     })
+    await recordAuditLog({ scope: AuditScope.USER, action: "auth.password_reset_request", actorId: user.id })
     return { ok: true }
 }
 
@@ -125,7 +127,7 @@ export async function resetPasswordWithToken(raw: string, password: string, conf
     const hashedPassword = await hash(parsed.data.password, 12)
 
     try {
-        return await db.$transaction(async (tx) => {
+        const result = await db.$transaction(async (tx) => {
             const row = await tx.verificationToken.findUnique({
                 where: { token: hashedToken },
             })
@@ -162,8 +164,11 @@ export async function resetPasswordWithToken(raw: string, password: string, conf
                 where: { userId: user.id, revokedAt: null },
                 data: { revokedAt: new Date() },
             })
-            return { ok: true as const }
+            return { ok: true as const, userId: user.id }
         })
+        if (!("ok" in result)) return result
+        await recordAuditLog({ scope: AuditScope.USER, action: "auth.password_reset", actorId: result.userId })
+        return { ok: true as const }
     } catch (error) {
         log.error("Password reset failed", { err: error })
         return { error: t("server.passwordReset.failed") }

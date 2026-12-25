@@ -3,6 +3,7 @@ import { ROUTES } from "@/lib/routes"
 import { getServerTranslations } from "@/lib/i18n/server"
 
 import { revalidatePath } from "next/cache"
+import { AuditScope, recordAuditLog } from "@/lib/audit-log"
 import { db } from "@/lib/db-client"
 import { createLogger } from "@/lib/logger"
 
@@ -37,6 +38,15 @@ export async function changeWorkspaceMemberRole(userId: string, nextRole: string
         if (isPrismaError(error, "P2025")) return failure(t("server.workspace.memberNotFound"))
         throw error
     }
+    await recordAuditLog({
+        scope: AuditScope.WORKSPACE,
+        action: "workspace.member_role",
+        actorId: current.actor.id,
+        workspaceId,
+        targetType: "user",
+        targetId: userId,
+        metadata: { role: nextRole, from: target },
+    })
     log.info("Workspace member role updated", { event: "workspace.member_role_changed", actorId: current.actor.id, workspaceId: current.workspace.id, targetUserId: userId, role: nextRole })
     revalidatePath(ROUTES.workspace)
     return { ok: true as const, message: t("server.workspace.roleUpdated") }
@@ -58,6 +68,14 @@ export async function removeWorkspaceMember(userId: string) {
     }
 
     await leaveWorkspaceRows(workspaceId, userId)
+    await recordAuditLog({
+        scope: AuditScope.WORKSPACE,
+        action: "workspace.member_remove",
+        actorId: current.actor.id,
+        workspaceId,
+        targetType: "user",
+        targetId: userId,
+    })
     log.info("Workspace member removed", { event: "workspace.member_removed", actorId: current.actor.id, workspaceId, targetUserId: userId })
     revalidatePath(ROUTES.workspace)
     return { ok: true as const, message: t("server.workspace.memberRemoved") }
@@ -73,6 +91,12 @@ export async function leaveWorkspace() {
     }
 
     await leaveWorkspaceRows(current.workspace.id, current.actor.id)
+    await recordAuditLog({
+        scope: AuditScope.WORKSPACE,
+        action: "workspace.member_leave",
+        actorId: current.actor.id,
+        workspaceId: current.workspace.id,
+    })
     await clearCurrentWorkspaceCookie()
     log.info("Workspace left", { event: "workspace.left", userId: current.actor.id, workspaceId: current.workspace.id })
     revalidateWorkspacePages()

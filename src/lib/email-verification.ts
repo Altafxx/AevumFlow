@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "crypto"
+import { AuditScope, recordAuditLog } from "@/lib/audit-log"
 import { db } from "@/lib/db-client"
 import { createLogger } from "@/lib/logger"
 import { appBaseUrl, renderEmail } from "@/lib/email-template"
@@ -49,7 +50,7 @@ export async function issueVerificationEmail(email: string) {
 
     const user = await db.user.findUnique({
         where: { email },
-        select: { email: true, emailVerified: true },
+        select: { id: true, email: true, emailVerified: true },
     })
 
     if (!user?.email || user.emailVerified) {
@@ -98,7 +99,7 @@ export async function issueVerificationEmail(email: string) {
         },
     })
 
-    return { sent: true as const, reason: "sent" as const }
+    return { sent: true as const, reason: "sent" as const, userId: user.id }
 }
 
 /** Checks whether a raw verification token exists and is unexpired without consuming it. */
@@ -124,7 +125,7 @@ export async function consumeVerificationToken(raw: string) {
     const hashed = hashToken(raw)
 
     try {
-        return await db.$transaction(async (tx) => {
+        const result = await db.$transaction(async (tx) => {
             const row = await tx.verificationToken.findUnique({
                 where: { token: hashed },
             })
@@ -154,8 +155,11 @@ export async function consumeVerificationToken(raw: string) {
                 where: { identifier: row.identifier },
             })
 
-            return "verified" as const
+            return { userId: user.id }
         })
+        if (typeof result === "string") return result
+        await recordAuditLog({ scope: AuditScope.USER, action: "auth.email_verify", actorId: result.userId })
+        return "verified" as const
     } catch (error) {
         log.error("Email verification failed", { err: error })
         return "invalid" as const

@@ -4,6 +4,7 @@ import { getServerTranslations } from "@/lib/i18n/server"
 
 import { revalidatePath } from "next/cache"
 import { getActor } from "@/lib/access"
+import { AuditScope, recordAuditLog } from "@/lib/audit-log"
 import { db } from "@/lib/db-client"
 import { createLogger } from "@/lib/logger"
 
@@ -25,7 +26,17 @@ export async function updateUserRole(userId: string, role: string) {
     if (!nextRole) return { error: t("server.admin.unknownRole") }
 
     const result = await changeUserRole({ actorId: actor.id, userId, nextRole })
-    if ("ok" in result) revalidatePath(ROUTES.admin)
+    if ("ok" in result) {
+        await recordAuditLog({
+            scope: AuditScope.ADMIN,
+            action: "admin.user_role_change",
+            actorId: actor.id,
+            targetType: "user",
+            targetId: userId,
+            metadata: { role: nextRole, transferred: result.transferred },
+        })
+        revalidatePath(ROUTES.admin)
+    }
     return result
 }
 
@@ -44,6 +55,7 @@ export async function updateUserProfile(
     if (!email.success) return { error: zodError(email.error, locale) }
     const { firstName, middleName, lastName } = details.data
 
+    const before = await db.user.findUnique({ where: { id: userId }, select: { name: true, email: true } })
     try {
         await db.user.update({
             where: { id: userId },
@@ -60,6 +72,20 @@ export async function updateUserProfile(
         return { error: t("server.admin.emailUsedOrMissing") }
     }
 
+    const nextName = fullNameFromParts({ firstName, middleName, lastName })
+    await recordAuditLog({
+        scope: AuditScope.ADMIN,
+        action: "admin.user_profile_update",
+        actorId: actor.id,
+        targetType: "user",
+        targetId: userId,
+        metadata: {
+            fields: [
+                ...(before?.name !== nextName ? ["name"] : []),
+                ...(before?.email !== email.data ? ["email"] : []),
+            ],
+        },
+    })
     revalidatePath(ROUTES.admin)
     revalidatePath(ROUTES.adminStatistics)
     return { ok: true as const }
@@ -77,6 +103,17 @@ export async function disableApiKey(id: string) {
     })
     if (result.count === 0) return { error: t("server.admin.apiKeyAlreadyDisabled") }
 
+    const key = await db.apiKey.findUnique({ where: { id }, select: { name: true, workspaceId: true, userId: true } })
+    await recordAuditLog({
+        scope: AuditScope.ADMIN,
+        action: "admin.api_key_disable",
+        actorId: actor.id,
+        workspaceId: key?.workspaceId ?? null,
+        targetType: "api_key",
+        targetId: id,
+        targetLabel: key?.name ?? null,
+        metadata: { owner: key?.workspaceId ? null : key?.userId ?? null },
+    })
     log.info("Admin disabled API key", { event: "admin.api_key_disabled", actorId: actor.id, apiKeyId: id })
     revalidatePath(ROUTES.adminStatistics)
     revalidatePath(ROUTES.apiKeys)
@@ -131,6 +168,15 @@ export async function banUser(userId: string, reason?: string, duration?: string
         targetUserId: userId,
         duration: duration ?? "permanent",
     })
+    await recordAuditLog({
+        scope: AuditScope.ADMIN,
+        action: "admin.user_ban",
+        actorId: actor.id,
+        targetType: "user",
+        targetId: userId,
+        targetLabel: target.email,
+        metadata: { duration: duration ?? "permanent", reason: trimmedReason || null },
+    })
     revalidatePath(ROUTES.admin)
     const notice = await sendBanNotice(
         target,
@@ -162,6 +208,14 @@ export async function unbanUser(userId: string, notify?: boolean) {
     })
 
     log.info("Admin unbanned user", { event: "admin.user_unbanned", actorId: actor.id, targetUserId: userId })
+    await recordAuditLog({
+        scope: AuditScope.ADMIN,
+        action: "admin.user_unban",
+        actorId: actor.id,
+        targetType: "user",
+        targetId: userId,
+        targetLabel: target.email,
+    })
     revalidatePath(ROUTES.admin)
     const notice = await sendBanNotice(target, { kind: "unban" }, notify === true)
     return { ok: true as const, notice }

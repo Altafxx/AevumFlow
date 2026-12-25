@@ -1,5 +1,6 @@
 "use server"
 
+import { AuditScope, recordAuditLog } from "@/lib/audit-log"
 import { authOptions } from "@/lib/auth-options"
 import { getServerTranslations } from "@/lib/i18n/server"
 import { ROUTES } from "@/lib/routes"
@@ -34,6 +35,14 @@ export async function revokeSession(sessionId: string) {
     if (!revoked) return { error: t("server.sessions.notFound") }
 
     log.info("Session revoked", { event: "session.revoked", userId: session.user.id, sessionId })
+    await recordAuditLog({
+        scope: AuditScope.USER,
+        action: "session.revoke",
+        actorId: session.user.id,
+        actorLabel: session.user.email ?? session.user.name,
+        targetType: "session",
+        targetId: sessionId,
+    })
     revalidatePath(ROUTES.settings)
     return { ok: true as const }
 }
@@ -46,6 +55,14 @@ export async function revokeOtherSessions() {
 
     const count = await revokeOtherUserSessions(session.user.id, session.sessionId ?? null)
     log.info("Other sessions revoked", { event: "session.revoked_others", userId: session.user.id, count })
+    await recordAuditLog({
+        scope: AuditScope.USER,
+        action: "session.revoke_others",
+        actorId: session.user.id,
+        actorLabel: session.user.email ?? session.user.name,
+        targetType: "session",
+        metadata: { count },
+    })
     revalidatePath(ROUTES.settings)
     return { ok: true as const, count }
 }

@@ -2,6 +2,7 @@
 import { ROUTES } from "@/lib/routes"
 import { getServerTranslations } from "@/lib/i18n/server"
 
+import { AuditScope, recordVideoAuditLog } from "@/lib/audit-log"
 import { db } from "@/lib/db-client"
 import { createLogger } from "@/lib/logger"
 
@@ -50,6 +51,7 @@ export async function updateVideoDetails(videoId: number, title: string, descrip
         await syncVideoTags(videoId, collectVideoTags(tags, nextDescription))
     }
 
+    await recordVideoAuditLog(AuditScope.WORKSPACE, "video.update", actor.id, updated)
     log.info("Video updated", { event: "video.updated", userId: actor.id, videoId, workspaceId: video.workspaceId })
     revalidateVideoLists()
     revalidatePath(ROUTES.video(video.publicId))
@@ -96,6 +98,13 @@ export async function updateVideoPermissions(videoId: number, visibility: VideoV
         throw error
     }
 
+    if (video.visibility !== visibility || userIds.length > 0) {
+        await recordVideoAuditLog(AuditScope.WORKSPACE, "video.visibility_change", actor.id, video, {
+            visibility,
+            from: video.visibility,
+            allowedUsers: userIds.length,
+        })
+    }
     log.info("Video permissions updated", { event: "video.permissions_updated", userId: actor.id, videoId, visibility })
     revalidateVideoLists()
     revalidatePath(ROUTES.video(video.publicId))

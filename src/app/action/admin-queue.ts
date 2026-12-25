@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache"
 import { ProcessingJobStatus, ProcessingJobType } from "@/generated/prisma/enums"
 import { getActor } from "@/lib/access"
+import { AuditScope, recordVideoAuditLog } from "@/lib/audit-log"
 import { db } from "@/lib/db-client"
 import { uploadSourceExists } from "@/lib/encode-outputs"
 import { getServerTranslations } from "@/lib/i18n/server"
@@ -17,7 +18,7 @@ export async function retryVideoProcessing(videoId: number) {
 
     const video = await db.video.findUnique({
         where: { id: videoId },
-        select: { id: true, path: true, filename: true, trashedAt: true, processingJobs: { select: { type: true, status: true } } },
+        select: { id: true, title: true, workspaceId: true, path: true, filename: true, trashedAt: true, processingJobs: { select: { type: true, status: true } } },
     })
     if (!video || video.trashedAt) return { error: t("server.common.videoNotFound") }
 
@@ -32,14 +33,17 @@ export async function retryVideoProcessing(videoId: number) {
     const encodeCompleted = video.processingJobs.some(
         (job) => job.type === ProcessingJobType.ENCODE && job.status === ProcessingJobStatus.COMPLETED,
     )
+    const failedTypes = video.processingJobs.filter((job) => job.status === ProcessingJobStatus.FAILED).map((job) => job.type)
     if (encodeCompleted) {
-        const failedTypes = video.processingJobs.filter((job) => job.status === ProcessingJobStatus.FAILED).map((job) => job.type)
         await enqueueVideoJobs(video.id, failedTypes)
     } else {
         await db.video.update({ where: { id: video.id }, data: { isProcessing: true, isReady: false } })
         await enqueueVideoJobs(video.id)
     }
 
+    await recordVideoAuditLog(AuditScope.ADMIN, "admin.queue_retry", actor.id, video, {
+        stages: encodeCompleted ? failedTypes : "all",
+    })
     revalidatePath(ROUTES.admin)
     revalidatePath(ROUTES.adminTab("queue"))
     return { ok: true as const }

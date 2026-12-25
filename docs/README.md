@@ -155,6 +155,18 @@ The tables can change page size, sort a column, and sort by more than one column
 
 Do not use **Send code** unless you intend to email that account.
 
+## Activity and audit logs
+
+AevumFlow keeps a record of sign-ins and changes for 180 days. Each entry reads as a sentence, such as "You moved Holiday to Trash", grouped by day with the time in your local time zone. Entries that need a second look (wrong passwords, bans, permanent deletes, workspace deletes, and disabled API keys) are marked in red.
+
+There are three views, and each one shows only what that person may see:
+
+- **Settings → Recent activity** (`/settings`) shows your own actions: sign-ins and sign-outs, wrong passwords entered for your account, email verification and resends, password reset requests, sign-in codes emailed to you, email and password codes requested or entered, cancelled changes, authenticator app setup, profile, privacy, password, email, and two-step sign-in changes, signed-out devices, personal API keys created, changed, or revoked, the workspace you switched to, and what you did to videos, folders, and workspaces.
+- **Workspace audit log** (`/workspace/audit`) is for the workspace Owner and Admins, linked from **Workspace settings**. It shows the workspace being created, videos removed from Trash automatically after 30 days, renames, invites (link and email), members joining, leaving, being removed, or changing role, folder creation, privacy, membership, and deletion, video uploads, edits, audience changes, Trash, restores, and permanent deletes, workspace API keys created, changed, revoked, or disabled by staff, and any changes the super admin made to the workspace's videos and folders. It never shows IP addresses. A folder's name appears only to the workspace Owner, the person who made the change, and members who can open that folder. Everyone else sees "a folder you can't open".
+- **Admin → Audit log** (`/admin/audit`) is for staff and shows every event, with **All**, **Admin**, **Workspace**, and **User** filters. Staff also see the email saved at the time for accounts that have since been deleted, and the IP address of each sign-in.
+
+Admin events cover first-run setup, SMTP test emails (delivered or not), role changes and handovers, bans and unbans, account edits by the super admin (which fields changed), disabled API keys, queue retries, the placeholder thumbnail, edits, Trash, restores, and permanent deletes of single videos, folder renames and deletes, bulk actions, site settings (only the settings that actually changed), the email server (host and port, never the password), and turning email on or off. Passwords, codes, invite links, API key secrets, and the SMTP password are never stored in the log.
+
 ## Language
 
 The **EN / BM** switch changes the interface between English and Bahasa Melayu. Signed-out visitors find it in the top bar. Signed-in users find it in the account menu. The choice is remembered in the browser and carries over to the sign-in page, which has no top bar of its own.
@@ -163,7 +175,7 @@ BM covers every page: sign-in, registration and password reset, first-run setup,
 
 ## Admin
 
-Admins and the super admin open **Admin** from the bar. The page summarizes the library and has deep-linkable tabs at `/admin/videos`, `/admin/folders`, `/admin/users`, `/admin/banned`, `/admin/queue`, `/admin/trash`, and `/admin/settings`. Each table has a refresh icon on the same line as its title.
+Admins and the super admin open **Admin** from the bar. The page summarizes the library and has deep-linkable tabs at `/admin/videos`, `/admin/folders`, `/admin/users`, `/admin/banned`, `/admin/queue`, `/admin/trash`, `/admin/audit`, and `/admin/settings`. Each table has a refresh icon on the same line as its title.
 
 ### Queue
 

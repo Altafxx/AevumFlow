@@ -1,6 +1,7 @@
 "use server"
 
 import { requirePermission } from "@/lib/access"
+import { AuditScope, recordAuditLog } from "@/lib/audit-log"
 import { getServerTranslations } from "@/lib/i18n/server"
 import { storePlaceholderThumbnail, placeholderThumbnailExists } from "@/lib/placeholder-thumbnail"
 import { isUploadedFile } from "@/lib/schemas/video"
@@ -17,9 +18,11 @@ const log = createLogger("action:placeholder")
 export async function savePlaceholderThumbnail(formData: FormData) {
     const { t } = await getServerTranslations()
     const setupOpen = !(await hasSuperAdmin())
+    let actorId: string | null = null
     if (!setupOpen) {
-        const { allowed } = await requirePermission(Permission.VIDEO_CREATE)
+        const { actor, allowed } = await requirePermission(Permission.VIDEO_CREATE)
         if (!allowed) return { error: t("server.placeholder.noPermission") }
+        actorId = actor.id
         if (await placeholderThumbnailExists()) return { ok: true as const }
     }
 
@@ -34,5 +37,8 @@ export async function savePlaceholderThumbnail(formData: FormData) {
         return { error: t("server.placeholder.storeFailed") }
     }
 
+    if (actorId) {
+        await recordAuditLog({ scope: AuditScope.ADMIN, action: "admin.placeholder_update", actorId, targetType: "settings" })
+    }
     return { ok: true as const }
 }

@@ -88,6 +88,6 @@ describe("pruneStaleRows", () => {
 
     it("does nothing when nothing is stale", async () => {
         await seedUser()
-        expect(await retention.pruneStaleRows(NOW)).toEqual({ playbackDedupes: 0, userSessions: 0, loginThrottles: 0 })
+        expect(await retention.pruneStaleRows(NOW)).toEqual({ playbackDedupes: 0, userSessions: 0, loginThrottles: 0, auditLogs: 0 })
     })
 })

@@ -186,6 +186,7 @@ model Workspace {
   folders   Folder[]
   videos    Video[]
   apiKeys   ApiKey[]
+  auditLogs AuditLog[]        @relation("AuditLogWorkspace")
 
   @@index([ownerId])
 }
@@ -330,6 +331,7 @@ model User {
   previousUsernames PreviousUsername[]
   ownedWorkspaces Workspace[]      @relation("WorkspaceOwner")
   workspaces      WorkspaceMember[]
+  auditLogs       AuditLog[]       @relation("AuditLogActor")
 }
 
 model PreviousUsername {
@@ -428,4 +430,34 @@ model SiteSettings {
   encodeWorkerConcurrency     Int      @default(1)
   thumbnailWorkerConcurrency  Int      @default(1)
   maxUploadSizeMb             Int      @default(100)
+}
+
+enum AuditScope {
+  ADMIN
+  WORKSPACE
+  USER
+}
+
+model AuditLog {
+  id          String     @id @default(cuid())
+  createdAt   DateTime   @default(now())
+  scope       AuditScope
+  action      String
+  actorId     String?
+  actorLabel  String?
+  workspaceId String?
+  targetType  String?
+  targetId    String?
+  targetLabel String?
+  ip          String?
+  userAgent   String?
+  metadata    String?
+  actor       User?      @relation("AuditLogActor", fields: [actorId], references: [id], onDelete: SetNull)
+  workspace   Workspace? @relation("AuditLogWorkspace", fields: [workspaceId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([actorId, createdAt])
+  @@index([workspaceId, createdAt])
+  @@index([scope, createdAt])
+  @@index([action, createdAt])
 }

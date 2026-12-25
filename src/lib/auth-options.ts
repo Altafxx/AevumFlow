@@ -1,4 +1,5 @@
 import { ROUTES } from "@/lib/routes"
+import { AuditScope, recordAuditLog } from "@/lib/audit-log"
 import { PrismaAdapter } from "@auth/prisma-adapter"
 import { type NextAuthOptions } from "next-auth"
 import GithubProvider from "next-auth/providers/github"
@@ -66,6 +67,13 @@ export const authOptions: NextAuthOptions = {
 
         if (!isCorrectPassword) {
           await recordLoginFailure(throttle)
+          await recordAuditLog({
+            scope: AuditScope.USER,
+            action: "auth.login_failed",
+            actorId: user.id,
+            actorLabel: user.email ?? user.username,
+            ip,
+          })
           throw new Error('Invalid credentials');
         }
 
@@ -107,6 +115,13 @@ export const authOptions: NextAuthOptions = {
         }
 
         await clearAccountLoginThrottle(user.id)
+        await recordAuditLog({
+          scope: AuditScope.USER,
+          action: "auth.login",
+          actorId: user.id,
+          actorLabel: user.email ?? user.username,
+          ip,
+        })
         return user;
       }
     })
@@ -182,6 +197,18 @@ export const authOptions: NextAuthOptions = {
         session.user.image = token.picture ?? null
       }
       return session;
+    },
+  },
+  events: {
+    async signOut({ token }) {
+      if (token?.sub) {
+        await recordAuditLog({
+          scope: AuditScope.USER,
+          action: "auth.logout",
+          actorId: token.sub,
+          actorLabel: token.email ?? token.username ?? null,
+        })
+      }
     },
   },
 }

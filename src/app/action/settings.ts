@@ -5,6 +5,7 @@ import { getServerTranslations } from "@/lib/i18n/server"
 import { revalidatePath } from "next/cache"
 import { getActor } from "@/lib/access"
 import { requireSuperAdmin } from "@/lib/admin-guards"
+import { AuditScope, recordAuditLog } from "@/lib/audit-log"
 import { db } from "@/lib/db-client"
 import { createLogger } from "@/lib/logger"
 
@@ -65,6 +66,7 @@ export async function updateSiteSettings(input: {
         return { error: t("server.settings.maxUploadRange", { min: MAX_UPLOAD_SIZE_MB_MIN, max: MAX_UPLOAD_SIZE_MB_MAX }) }
     }
 
+    const before = await db.siteSettings.findUnique({ where: { id: 1 } })
     await db.siteSettings.upsert({
         where: { id: 1 },
         update: {
@@ -90,6 +92,16 @@ export async function updateSiteSettings(input: {
         },
     })
 
+    const changed = SITE_SETTING_FIELDS.filter((field) => input[field] !== undefined && input[field] !== before?.[field])
+    if (changed.length > 0) {
+        await recordAuditLog({
+            scope: AuditScope.ADMIN,
+            action: "admin.settings_update",
+            actorId: actor.id,
+            targetType: "settings",
+            metadata: { changed, values: Object.fromEntries(changed.map((field) => [field, input[field]])) },
+        })
+    }
     log.info("Site settings updated", { event: "settings.updated", actorId: actor.id })
     revalidatePath(ROUTES.explore)
     revalidatePath(ROUTES.admin)
@@ -100,6 +112,17 @@ export async function updateSiteSettings(input: {
 
     return { ok: true as const }
 }
+
+const SITE_SETTING_FIELDS = [
+    "requireEmailVerification",
+    "requireApiKeyForPublic",
+    "requireEmailChangeCode",
+    "requirePasswordChangeCode",
+    "homeHoverPreview",
+    "encodeWorkerConcurrency",
+    "thumbnailWorkerConcurrency",
+    "maxUploadSizeMb",
+] as const
 
 /** Ensures the caller is the signed-in super admin, the only role that may read or change SMTP settings. */
 async function requireSmtpAdmin() {
@@ -160,10 +183,27 @@ export async function updateSmtpSettings(input: {
         smtpTlsRejectUnauthorized: parsed.settings.rejectUnauthorized,
     }
 
+    const before = await db.siteSettings.findUnique({
+        where: { id: 1 },
+        select: { smtpHost: true, smtpPort: true, smtpUser: true, smtpPassword: true, smtpFrom: true, smtpFromName: true },
+    })
     await db.siteSettings.upsert({
         where: { id: 1 },
         update: data,
         create: { id: 1, ...data },
+    })
+    await recordAuditLog({
+        scope: AuditScope.ADMIN,
+        action: "admin.smtp_update",
+        actorId: staff.actor.id,
+        targetType: "settings",
+        metadata: {
+            host: data.smtpHost,
+            port: data.smtpPort,
+            hostChanged: before?.smtpHost !== data.smtpHost || before?.smtpPort !== data.smtpPort,
+            passwordChanged: Boolean(before) && before?.smtpPassword !== data.smtpPassword,
+            senderChanged: before?.smtpFrom !== data.smtpFrom || before?.smtpFromName !== data.smtpFromName,
+        },
     })
 
     return { ok: true as const }
@@ -178,6 +218,13 @@ export async function setSmtpEnabled(enabled: boolean) {
         where: { id: 1 },
         update: { smtpEnabled: enabled },
         create: { id: 1, smtpEnabled: enabled },
+    })
+    await recordAuditLog({
+        scope: AuditScope.ADMIN,
+        action: "admin.smtp_toggle",
+        actorId: staff.actor.id,
+        targetType: "settings",
+        metadata: { enabled: enabled === true },
     })
 
     revalidatePath(ROUTES.admin)
@@ -215,12 +262,20 @@ export async function sendSmtpTest(input: {
     const parsed = await composeSmtpSettings(smtpFields(input))
     if (!parsed.ok) return parsed
 
+    let failure: string | null = null
     try {
         await deliverMail(parsed.settings, smtpTestMessage(parsed.settings, to, "admin"))
     } catch (error) {
-        log.error("SMTP test failed", { detail: mailErrorMessage(error, parsed.settings.pass) })
-        return { error: mailErrorMessage(error, parsed.settings.pass) }
+        failure = mailErrorMessage(error, parsed.settings.pass)
+        log.error("SMTP test failed", { detail: failure })
     }
+    await recordAuditLog({
+        scope: AuditScope.ADMIN,
+        action: "admin.smtp_test",
+        actorId: staff.actor.id,
+        metadata: { delivered: failure === null },
+    })
+    if (failure) return { error: failure }
 
     return { ok: true as const }
 }

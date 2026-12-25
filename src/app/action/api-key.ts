@@ -4,6 +4,8 @@ import { getServerTranslations } from "@/lib/i18n/server"
 
 import { revalidatePath } from "next/cache"
 import { getActor } from "@/lib/access"
+import { AuditScope, recordAuditLog, type AuditAction } from "@/lib/audit-log"
+import { db } from "@/lib/db-client"
 import {
     createApiKeyForUser,
     createApiKeyForWorkspace,
@@ -27,6 +29,25 @@ async function signedInUserId() {
     return actor.id
 }
 
+/** Records an API key event labelled with the key's name; never stores the key or its hash. */
+async function recordKeyAudit(action: AuditAction, actorId: string, keyId: string, metadata?: Record<string, unknown>) {
+    const key = await db.apiKey.findUnique({ where: { id: keyId }, select: { name: true, workspaceId: true } })
+    await recordAuditLog({
+        scope: key?.workspaceId ? AuditScope.WORKSPACE : AuditScope.USER,
+        action,
+        actorId,
+        workspaceId: key?.workspaceId ?? null,
+        targetType: "api_key",
+        targetId: keyId,
+        targetLabel: key?.name ?? null,
+        metadata,
+    })
+}
+
+function keySettings(key: { expiresAt: string | null; allowedOrigin: string | null }) {
+    return { expiresAt: key.expiresAt, allowedOrigin: key.allowedOrigin }
+}
+
 /** Lists the signed-in user's personal API keys. */
 export async function fetchApiKeys() {
     const { t } = await getServerTranslations()
@@ -43,6 +64,7 @@ export async function createApiKey(name: string, input?: ApiKeyExpiryInput | boo
     if (!userId) return { error: t("server.apiKey.signInCreate") }
     const result = await createApiKeyForUser(userId, name, input)
     if ("error" in result) return result
+    await recordKeyAudit("api_key.create", userId, result.apiKey.id)
     log.info("Personal API key created", { event: "api_key.created", scope: "personal", userId, apiKeyId: result.apiKey.id })
     revalidatePath(ROUTES.apiKeys)
     revalidatePath(ROUTES.statistics)
@@ -57,6 +79,7 @@ export async function revokeApiKey(id: string) {
     if (!userId) return { error: t("server.apiKey.signInRevoke") }
     const result = await revokeApiKeyForUser(userId, id)
     if ("error" in result) return result
+    await recordKeyAudit("api_key.revoke", userId, id)
     log.info("Personal API key revoked", { event: "api_key.revoked", scope: "personal", userId, apiKeyId: id })
     revalidatePath(ROUTES.apiKeys)
     revalidatePath(ROUTES.statistics)
@@ -75,6 +98,7 @@ export async function updateApiKey(id: string, name: string, input: ApiKeyExpiry
         allowedOrigin: typeof input?.allowedOrigin === "string" ? input.allowedOrigin : null,
     })
     if ("error" in result) return result
+    await recordKeyAudit("api_key.update", userId, id, keySettings(result))
     log.info("Personal API key updated", { event: "api_key.updated", scope: "personal", userId, apiKeyId: id })
     revalidatePath(ROUTES.apiKeys)
     revalidatePath(ROUTES.statistics)
@@ -110,6 +134,7 @@ export async function createWorkspaceApiKey(name: string, input?: ApiKeyExpiryIn
     if ("error" in manager) return { error: manager.error }
     const result = await createApiKeyForWorkspace(manager.workspaceId, manager.userId, name, input)
     if ("error" in result) return result
+    await recordKeyAudit("workspace.api_key_create", manager.userId, result.apiKey.id)
     log.info("Workspace API key created", {
         event: "api_key.created",
         scope: "workspace",
@@ -128,6 +153,7 @@ export async function revokeWorkspaceApiKey(id: string) {
     if ("error" in manager) return { error: manager.error }
     const result = await revokeApiKeyForWorkspace(manager.workspaceId, id)
     if ("error" in result) return result
+    await recordKeyAudit("workspace.api_key_revoke", manager.userId, id)
     log.info("Workspace API key revoked", {
         event: "api_key.revoked",
         scope: "workspace",
@@ -150,6 +176,7 @@ export async function updateWorkspaceApiKey(id: string, name: string, input: Api
         allowedOrigin: typeof input?.allowedOrigin === "string" ? input.allowedOrigin : null,
     })
     if ("error" in result) return result
+    await recordKeyAudit("workspace.api_key_update", manager.userId, id, keySettings(result))
     log.info("Workspace API key updated", {
         event: "api_key.updated",
         scope: "workspace",

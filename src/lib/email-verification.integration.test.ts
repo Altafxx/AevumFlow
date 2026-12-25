@@ -37,10 +37,10 @@ describe("email-verification", () => {
     })
 
     it("issues a hashed token, enforces resend cooldown, and verifies the user once", async () => {
-        await db.user.create({ data: { email: "new@example.test", emailVerified: null } })
+        const created = await db.user.create({ data: { email: "new@example.test", emailVerified: null } })
 
         const first = await verification.issueVerificationEmail("new@example.test")
-        expect(first).toEqual({ sent: true, reason: "sent" })
+        expect(first).toEqual({ sent: true, reason: "sent", userId: created.id })
         expect(sendMailMock).toHaveBeenCalledTimes(1)
 
         // Immediate resend is throttled

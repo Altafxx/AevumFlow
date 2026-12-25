@@ -3,6 +3,7 @@ import { ROUTES } from "@/lib/routes"
 import { getServerTranslations } from "@/lib/i18n/server"
 
 import { revalidatePath } from "next/cache"
+import { AuditScope, recordAuditLog, recordVideoAuditLog } from "@/lib/audit-log"
 import { db } from "@/lib/db-client"
 import { createLogger } from "@/lib/logger"
 
@@ -28,7 +29,7 @@ export async function updateAdminVideo(videoId: number, title: string, descripti
     const nextTitle = parsed.data.title
     const nextDescription = parsed.data.description
 
-    const video = await db.video.findUnique({ where: { id: videoId }, select: { id: true, publicId: true, folderID: true } })
+    const video = await db.video.findUnique({ where: { id: videoId }, select: { id: true, publicId: true, folderID: true, workspaceId: true, visibility: true } })
     if (!video) return { error: t("server.common.videoNotFound") }
     const invalid = visibilityError(parsed.data.visibility, video.folderID, t)
     if (invalid) return { error: invalid }
@@ -52,6 +53,10 @@ export async function updateAdminVideo(videoId: number, title: string, descripti
         await syncVideoTags(videoId, collectVideoTags(tags, nextDescription))
     }
 
+    await recordVideoAuditLog(AuditScope.ADMIN, "admin.video_update", actor.id, { ...video, title: nextTitle }, {
+        visibility: parsed.data.visibility,
+        from: video.visibility,
+    })
     revalidatePath(ROUTES.admin)
     revalidatePath(ROUTES.explore)
     revalidatePath(ROUTES.home)
@@ -89,6 +94,16 @@ export async function updateAdminFolder(folderId: number, name: string) {
         log.error("Could not update folder", { err: error })
         return { error: t("server.admin.folderUpdateFailed") }
     }
+    await recordAuditLog({
+        scope: AuditScope.ADMIN,
+        action: "admin.folder_rename",
+        actorId: actor.id,
+        workspaceId: folder.workspaceId,
+        targetType: "folder",
+        targetId: folderId,
+        targetLabel: nextName,
+        metadata: { from: folder.name },
+    })
 
     revalidatePath(ROUTES.admin)
     revalidatePath(ROUTES.folders)
@@ -117,6 +132,7 @@ export async function deleteAdminVideo(videoId: number) {
         throw error
     }
 
+    await recordVideoAuditLog(AuditScope.ADMIN, "admin.video_trash", actor.id, video)
     revalidatePath(ROUTES.admin)
     revalidatePath(ROUTES.adminStatistics)
     revalidatePath(ROUTES.explore)
@@ -147,6 +163,7 @@ export async function restoreAdminVideo(videoId: number) {
         throw error
     }
 
+    await recordVideoAuditLog(AuditScope.ADMIN, "admin.video_restore", actor.id, video)
     revalidatePath(ROUTES.admin)
     revalidatePath(ROUTES.adminStatistics)
     revalidatePath(ROUTES.explore)
@@ -171,6 +188,7 @@ export async function permanentlyDeleteAdminVideo(videoId: number) {
     const removed = await purgeVideoPermanently(video)
     if (!removed) return { error: t("server.common.videoNotFound") }
 
+    await recordVideoAuditLog(AuditScope.ADMIN, "admin.video_purge", actor.id, video)
     revalidatePath(ROUTES.admin)
     revalidatePath(ROUTES.adminStatistics)
     revalidatePath(ROUTES.explore)
@@ -187,8 +205,19 @@ export async function deleteAdminFolder(folderId: number) {
     const actor = await requireSuperAdmin()
     if (!actor) return { error: t("server.admin.onlySuperAdminDeleteFolders") }
 
+    const folder = await db.folder.findUnique({ where: { id: folderId }, select: { name: true, workspaceId: true } })
     const released = await deleteFolderAndReleaseVideos(folderId, t)
     if ("error" in released) return released
+    await recordAuditLog({
+        scope: AuditScope.ADMIN,
+        action: "admin.folder_delete",
+        actorId: actor.id,
+        workspaceId: folder?.workspaceId ?? null,
+        targetType: "folder",
+        targetId: folderId,
+        targetLabel: folder?.name ?? null,
+        metadata: { releasedVideos: released.videoPublicIds.length },
+    })
 
     revalidatePath(ROUTES.admin)
     revalidatePath(ROUTES.adminStatistics)

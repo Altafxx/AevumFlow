@@ -5,6 +5,7 @@ import { hash } from "bcrypt"
 import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 import { takeActionSlot } from "@/lib/action-rate-limit"
+import { AuditScope, recordAuditLog } from "@/lib/audit-log"
 import { db } from "@/lib/db-client"
 import { getServerTranslations } from "@/lib/i18n/server"
 import { createLogger } from "@/lib/logger"
@@ -61,6 +62,15 @@ export async function registerUser(email: string, name: string, password: string
                 },
             })
             createdId = user.id
+            await recordAuditLog({
+                scope: AuditScope.USER,
+                action: "auth.register",
+                actorId: user.id,
+                actorLabel: normalizedEmail,
+                targetType: "user",
+                targetId: user.id,
+                targetLabel: normalizedEmail,
+            })
         } catch (error) {
             if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
                 return { error: t("server.common.emailAlreadyExists") }
@@ -70,7 +80,7 @@ export async function registerUser(email: string, name: string, password: string
             return { error: t("server.auth.createFailed") }
         }
 
-        await createPersonalWorkspace(createdId).catch((error) => {
+        await createPersonalWorkspace(createdId, "registration").catch((error) => {
             log.error("Workspace creation failed", { err: error })
         })
         return { status: "created" as const }
@@ -107,6 +117,15 @@ export async function registerUser(email: string, name: string, password: string
             },
         })
         userId = user.id
+        await recordAuditLog({
+            scope: AuditScope.USER,
+            action: "auth.register",
+            actorId: user.id,
+            actorLabel: normalizedEmail,
+            targetType: "user",
+            targetId: user.id,
+            targetLabel: normalizedEmail,
+        })
     } catch (error) {
         if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
             return { error: t("server.common.emailAlreadyExists") }
@@ -124,7 +143,7 @@ export async function registerUser(email: string, name: string, password: string
         return { error: t("server.auth.verificationSendFailed") }
     }
 
-    await createPersonalWorkspace(userId).catch((error) => {
+    await createPersonalWorkspace(userId, "registration").catch((error) => {
         log.error("Workspace creation failed", { err: error })
     })
     return { status: "pending" as const, email: normalizedEmail }
@@ -146,6 +165,9 @@ export async function resendVerificationEmail(email: string) {
 
     try {
         const result = await issueVerificationEmail(normalizedEmail)
+        if (result.sent) {
+            await recordAuditLog({ scope: AuditScope.USER, action: "auth.verification_resend", actorId: result.userId })
+        }
         return { throttled: result.reason === "throttled" }
     } catch (error) {
         logMailFailure(error)

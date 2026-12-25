@@ -1,3 +1,4 @@
+import { recordVideoAuditLog, AuditScope } from "@/lib/audit-log"
 import { db } from "@/lib/db-client"
 import { removeStoredVideo } from "@/lib/folder-release"
 import { isPrismaError } from "@/lib/prisma-errors"
@@ -39,11 +40,13 @@ export async function purgeExpiredTrashedVideos(now: Date = new Date()): Promise
             trashedAt: { lte: cutoff },
             isProcessing: false,
         },
-        select: { id: true, path: true, thumbnail: true },
+        select: { id: true, title: true, workspaceId: true, path: true, thumbnail: true },
     })
     let purged = 0
     for (const video of expired) {
-        if (await purgeVideoPermanently(video)) purged += 1
+        if (!(await purgeVideoPermanently(video))) continue
+        purged += 1
+        await recordVideoAuditLog(AuditScope.WORKSPACE, "video.purge_expired", null, video)
     }
     return purged
 }

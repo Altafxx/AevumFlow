@@ -1,5 +1,6 @@
 import { fetchVideoQueue } from "@/app/action/admin-reads"
 import { fetchAdminDirectory } from "@/app/action/admin-directory"
+import { fetchAdminAuditLogs } from "@/app/action/audit-reads"
 import { AdminPanelV1 } from "@/components/admin/v1"
 import type { AdminTab } from "@/lib/routes"
 import { getSiteSettings } from "@/lib/site-settings"
@@ -18,13 +19,15 @@ export async function AdminPageContent({
     searchParams?: Record<string, string | string[] | undefined>
 }) {
     const videoSearch = tab === "videos" ? videoSearchQuery(parseVideoSearch(searchParams)) : ""
-    const [admin, settings, smtp, mailAvailable, queue] = await Promise.all([
+    const [admin, settings, smtp, mailAvailable, queue, auditResult] = await Promise.all([
         fetchAdminDirectory(videoSearch),
         getSiteSettings(),
         getSmtpAdminView(),
         mailDeliveryAvailable(),
         fetchVideoQueue(),
+        fetchAdminAuditLogs(0, "ALL"),
     ])
+    const auditLogs = "error" in auditResult ? { rows: [], total: 0, hasMore: false } : auditResult
 
     return (
         <AdminPanelV1
@@ -41,6 +44,7 @@ export async function AdminPageContent({
             smtp={smtp}
             mailAvailable={mailAvailable}
             queue={queue}
+            auditLogs={auditLogs}
             initialTab={tab}
             videoSearch={videoSearch}
         />
