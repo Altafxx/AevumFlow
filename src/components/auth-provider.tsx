@@ -1,6 +1,10 @@
 "use client"
 
 import { SessionProvider } from "next-auth/react"
+import { z } from "zod"
+
+// Zod v4 probes for JIT via `new Function`, which trips strict `script-src` without `unsafe-eval`.
+z.config({ jitless: true })
 
 const SESSION_REFETCH_INTERVAL_SECONDS = 15 * 60 // 15 minutes
 
