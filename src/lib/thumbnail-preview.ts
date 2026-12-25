@@ -1,6 +1,6 @@
-import Ffmpeg from 'fluent-ffmpeg';
 import { copyFile, mkdir, readdir, symlink, unlink } from 'fs/promises';
 import { dirname, join, relative } from 'path';
+import { gifPreviewArgs, runFfmpeg } from './ffmpeg';
 import { ffmpegTimeoutSeconds } from './worker-limits';
 
 /**
@@ -88,19 +88,7 @@ export async function generateGifPreview(options: {
 
     await mkdir(dirname(options.outputPath), { recursive: true });
 
-    await new Promise<void>((resolve, reject) => {
-        Ffmpeg(options.videoPath, { timeout: ffmpegTimeoutSeconds('thumbnail') })
-            .complexFilter(filter, ['[v]'])
-            .outputOptions([
-                '-frames:v', String(frameCount),
-                '-loop', '0',
-                '-an',
-                '-f', 'gif',
-            ])
-            .on('end', () => resolve())
-            .on('error', reject)
-            .save(options.outputPath);
-    });
+    await runFfmpeg(gifPreviewArgs(options.videoPath, options.outputPath, filter, frameCount), ffmpegTimeoutSeconds('thumbnail'));
 }
 
 /** Picks the lowest-height encoded `.mp4` rendition from a directory listing, ignoring `raw.mp4` and `preview.mp4`. */

@@ -1,4 +1,3 @@
-import Ffmpeg from 'fluent-ffmpeg';
 import { join } from 'path';
 import { createLowestResolutionPreview } from '../lib/thumbnail-preview';
 import { copyFile, writeFile, mkdir } from 'fs/promises';
@@ -11,6 +10,7 @@ import {
     type Resolution,
 } from '@/lib/video-resolutions';
 import { createLogger } from '@/lib/logger';
+import { encodeRenditionArgs, ffprobe, remuxArgs, runFfmpeg, type FfprobeStream } from '@/lib/ffmpeg';
 import { ffmpegTimeoutSeconds } from '@/lib/worker-limits';
 
 const log = createLogger('worker-encode');
@@ -32,54 +32,23 @@ interface KalturaManifest {
 }
 
 /** Extracts rotation metadata from an ffprobe video stream's tags or side-data list. */
-function getStreamRotation(stream: Ffmpeg.FfprobeStream): number | string | undefined {
+function getStreamRotation(stream: FfprobeStream): number | string | undefined {
     const tagRotate = stream.tags?.rotate;
     if (tagRotate !== undefined) return tagRotate;
-    const sideData = (stream as { side_data_list?: Array<{ rotation?: number | string }> }).side_data_list;
-    return sideData?.find((item) => item.rotation !== undefined)?.rotation;
+    return stream.side_data_list?.find((item) => item.rotation !== undefined)?.rotation;
 }
 
 // nginx-vod cannot read a fragmented upload, so the top rendition never
 // appears in the master playlist and the player cannot switch to it.
-const remuxForVod = (inputPath: string, outputPath: string): Promise<void> => {
-    return new Promise((resolve, reject) => {
-        Ffmpeg(inputPath, { timeout: ffmpegTimeoutSeconds('encode') })
-            .outputOptions(['-c', 'copy', '-movflags', '+faststart'])
-            .on('end', () => resolve())
-            .on('error', reject)
-            .save(outputPath);
-    });
-};
+const remuxForVod = (inputPath: string, outputPath: string): Promise<void> =>
+    runFfmpeg(remuxArgs(inputPath, outputPath), ffmpegTimeoutSeconds('encode'));
 
 /** Encodes a single H.264/AAC MP4 rendition at the target resolution with faststart enabled for nginx-vod, killed after the encode timeout. */
-const processVideo = async (inputPath: string, outputPath: string, resolution: Resolution): Promise<void> => {
-    const bitrate = getBitrateForResolution(resolution.shortSide);
-    return new Promise((resolve, reject) => {
-        Ffmpeg(inputPath, { timeout: ffmpegTimeoutSeconds('encode') })
-            .videoFilters(`scale=${resolution.width}:${resolution.height}:flags=lanczos`)
-            .addOption('-pix_fmt', 'yuv420p')
-            // Add keyframe settings
-            .addOption('-g', '48') // Keyframe every 48 frames
-            .addOption('-keyint_min', '48')
-            // Add better encoding settings
-            .addOption('-preset', 'fast') // Balance between speed and quality
-            .addOption('-profile:v', 'high')
-            .addOption('-level', '4.1')
-            // Add better bitrate control
-            .videoBitrate(bitrate, true) // true enables CBR
-            .addOption('-maxrate', `${bitrate}k`)
-            .addOption('-bufsize', `${bitrate * 2}k`)
-            // Add better audio settings
-            .audioCodec('aac')
-            .audioBitrate('128k')
-            .videoCodec('libx264')
-            .format('mp4')
-            .outputOptions('-movflags +faststart')
-            .on('end', () => resolve())
-            .on('error', reject)
-            .save(outputPath);
-    });
-};
+const processVideo = (inputPath: string, outputPath: string, resolution: Resolution): Promise<void> =>
+    runFfmpeg(
+        encodeRenditionArgs(inputPath, outputPath, resolution, getBitrateForResolution(resolution.shortSide)),
+        ffmpegTimeoutSeconds('encode'),
+    );
 
 /** Writes the Kaltura/nginx-vod JSON manifest listing all encoded rendition paths for a video. */
 const updateJsonManifest = async (fileName: string, storageDir: string, resolutions: Resolution[]): Promise<void> => {
@@ -104,12 +73,7 @@ const updateJsonManifest = async (fileName: string, storageDir: string, resoluti
 export async function processVideoResolutions(data: VideoJob, onProgress?: (stage: string) => void) {
     await db.videoVersion.deleteMany({ where: { videoId: data.videoId } })
     try {
-        const metadata = await new Promise<Ffmpeg.FfprobeData>((resolve, reject) => {
-            Ffmpeg.ffprobe(data.videopath, (err, metadata) => {
-                if (err) reject(err);
-                else resolve(metadata);
-            });
-        });
+        const metadata = await ffprobe(data.videopath);
 
         const videoStream = metadata.streams.find(s => s.codec_type === 'video');
         if (!videoStream || !videoStream.width || !videoStream.height) {

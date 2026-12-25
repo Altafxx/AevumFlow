@@ -1,4 +1,3 @@
-import Ffmpeg from 'fluent-ffmpeg';
 import { join } from 'path';
 import { minioClient } from '@/lib/minio-client';
 import { generateGifPreview } from '../lib/thumbnail-preview';
@@ -7,6 +6,7 @@ import { tmpdir } from 'os';
 import { db } from '@/lib/db-client';
 import { thumbnailBucket } from '@/lib/thumbnail-storage';
 import { createLogger } from '@/lib/logger';
+import { runFfmpeg, stillFrameArgs } from '@/lib/ffmpeg';
 import { ffmpegTimeoutSeconds } from '@/lib/worker-limits';
 import { probeDurationSeconds, thumbnailTimemarkSeconds } from '@/lib/thumbnail-timemark';
 import type { VideoJob } from '@/workers/resolution-worker';
@@ -38,16 +38,7 @@ export async function processVideoThumbnail(data: VideoJob, onProgress?: (stage:
         // Generate thumbnail. Clips shorter than the usual 2-second mark use their midpoint so the frame exists.
         const durationSeconds = await probeDurationSeconds(data.videopath);
         const timemark = thumbnailTimemarkSeconds(durationSeconds);
-        await new Promise((resolve, reject) => {
-            Ffmpeg(data.videopath, { timeout: ffmpegTimeoutSeconds('thumbnail') })
-                .takeScreenshots({
-                    count: 1,
-                    timemarks: [String(timemark)],
-                    filename: `${data.fileName}.webp`,
-                }, tempThumbnailPath)
-                .on('end', resolve)
-                .on('error', reject);
-        });
+        await runFfmpeg(stillFrameArgs(data.videopath, thumbnailFile, timemark), ffmpegTimeoutSeconds('thumbnail'));
 
         // Upload to MinIO without folder structure
         await minioClient.fPutObject(
