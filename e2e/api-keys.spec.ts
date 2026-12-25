@@ -32,7 +32,10 @@ test.describe("personal API keys", () => {
     test("the create form starts with a 3-month expiry date", async ({ page, probeUser }) => {
         await signIn(page, probeUser("USER", "apiexpiry"))
         await page.goto("/api-keys")
-        const value = await page.getByLabel("Expiry date").inputValue()
+        const expiry = page.getByLabel("Expiry date")
+        // The default is filled in after hydration, so wait for it instead of reading the empty server HTML.
+        await expect(expiry).toHaveValue(/^\d{4}-\d{2}-\d{2}$/)
+        const value = await expiry.inputValue()
         const expected = new Date()
         expected.setMonth(expected.getMonth() + 3)
         const diffDays = Math.abs(new Date(`${value}T00:00:00`).getTime() - expected.getTime()) / 86_400_000
