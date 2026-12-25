@@ -4,6 +4,7 @@ import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { RotateCcw, Trash2 } from "lucide-react"
 import { toast } from "sonner"
+import { bulkPermanentlyDeleteAdminVideos, bulkRestoreAdminVideos } from "@/app/action/admin-bulk"
 import { permanentlyDeleteAdminVideo, restoreAdminVideo } from "@/app/action/admin-content"
 import { useI18n } from "@/components/i18n-provider"
 import { Button } from "@/components/ui/button"
@@ -16,6 +17,7 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog"
 import { daysUntilPurge, TRASH_RETENTION_DAYS } from "@/lib/trash-retention"
+import { BulkActionBar, useBulkAction, useRowSelection } from "./bulk-selection"
 import { displayName, formatCreatedAt } from "./format"
 import { ResourceTableV1, type ResourceColumn } from "./resource-table"
 import type { AdminVideo } from "./types"
@@ -32,6 +34,32 @@ export function TrashTableV1({
     const router = useRouter()
     const [pending, startTransition] = useTransition()
     const [confirmTarget, setConfirmTarget] = useState<AdminVideo | null>(null)
+    const selection = useRowSelection(videos, (video) => video.id)
+    const bulk = useBulkAction()
+    const [confirmPurge, setConfirmPurge] = useState(false)
+    const count = selection.selected.size
+    const selectedIds = () => selection.selectedRows.map((video) => video.id)
+
+    const onBulkRestore = () => bulk.run(
+        () => bulkRestoreAdminVideos(selectedIds()),
+        {
+            done: (done) => t(done === 1 ? "admin.bulk.restored.one" : "admin.bulk.restored.other", { count: done }),
+            skipped: (skipped) => t("admin.bulk.skippedTrash", { count: skipped }),
+        },
+        selection.clear,
+    )
+
+    const onBulkPurge = () => bulk.run(
+        () => bulkPermanentlyDeleteAdminVideos(selectedIds()),
+        {
+            done: (done) => t(done === 1 ? "admin.bulk.purged.one" : "admin.bulk.purged.other", { count: done }),
+            skipped: (skipped) => t("admin.bulk.skippedTrash", { count: skipped }),
+        },
+        () => {
+            setConfirmPurge(false)
+            selection.clear()
+        },
+    )
 
     const onRestore = (video: AdminVideo) => {
         startTransition(async () => {
@@ -138,12 +166,32 @@ export function TrashTableV1({
     ]
 
     return (
-        <>
+        <div className="flex flex-col gap-4">
+            {canManage && count > 0 ? (
+                <BulkActionBar count={count} onClear={selection.clear}>
+                    <Button type="button" variant="outline" size="sm" onClick={onBulkRestore} disabled={bulk.pending}>
+                        <RotateCcw />
+                        {t("admin.bulk.restore")}
+                    </Button>
+                    <Button type="button" variant="destructive" size="sm" onClick={() => setConfirmPurge(true)} disabled={bulk.pending}>
+                        <Trash2 />
+                        {t("admin.bulk.deleteForever")}
+                    </Button>
+                </BulkActionBar>
+            ) : null}
             <ResourceTableV1
                 rows={videos}
                 columns={columns}
                 getRowKey={(video) => video.id}
                 initialSorting={[{ id: "trashed", desc: true }]}
+                selection={canManage
+                    ? {
+                        selected: selection.selected,
+                        onChange: selection.setSelected,
+                        canSelect: (video) => !video.isProcessing,
+                        rowLabel: (video) => video.title,
+                    }
+                    : undefined}
                 empty={{
                     title: t("admin.trash.emptyTitle"),
                     description: t("admin.trash.emptyDescription", { days: TRASH_RETENTION_DAYS }),
@@ -169,6 +217,24 @@ export function TrashTableV1({
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
-        </>
+
+            <Dialog open={confirmPurge} onOpenChange={(open) => { if (!open && !bulk.pending) setConfirmPurge(false) }}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>{t(count === 1 ? "admin.bulk.purgeTitle.one" : "admin.bulk.purgeTitle.other", { count })}</DialogTitle>
+                        <DialogDescription>{t("admin.bulk.purgeBody")}</DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <Button type="button" variant="outline" onClick={() => setConfirmPurge(false)} disabled={bulk.pending}>
+                            {t("common.cancel")}
+                        </Button>
+                        <Button type="button" variant="destructive" onClick={onBulkPurge} disabled={bulk.pending || count === 0}>
+                            <Trash2 />
+                            {bulk.pending ? t("admin.deleting") : t("admin.bulk.deleteForever")}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+        </div>
     )
 }

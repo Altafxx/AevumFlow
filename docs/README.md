@@ -171,7 +171,7 @@ Uploads are processed oldest first, up to the worker concurrency limit (1–64) 
 
 ### Videos
 
-Every upload is listed, including ones still processing. The super admin uses the pen to change the title, description, and visibility scope (Public, Workspace, Folder, or Private), and the trash icon to delete the video. The title must be 2 to 120 characters. The description can be up to 2000 characters.
+Every upload is listed, including ones still processing. The super admin uses the pen to change the title, description, and visibility scope (Public, Workspace, Folder, or Private), and the trash icon to delete the video. The title must be 2 to 120 characters. The description can be up to 2000 characters. The super admin can also select multiple videos (up to 100 at a time, skipping ones still processing) and move them to Trash in bulk; in **Trash** (`/admin/trash`), the super admin can select multiple trashed videos to restore or delete forever in bulk.
 
 ### Folders
 
@@ -183,7 +183,7 @@ Passwords are not shown. The pen edits the name and email, and that edit is limi
 
 An admin can set a guest or a user to guest, user, or admin. An admin cannot change another admin or the super admin.
 
-The super admin can set lower accounts and can hand over the super admin role. Confirm that dialog only when you mean to become an admin and give the other account full control.
+The super admin can set lower accounts and can hand over the super admin role. Confirm that dialog only when you mean to become an admin and give the other account full control. Staff can also select multiple accounts below their own role (up to 100 at a time) and change their role in bulk; handing over the super admin role is never offered in bulk and stays one account at a time.
 
 Admin tables load 50 rows at a time. Use **Load more** under a table for the next 50, and the totals above each tab are counted in the database, not from the rows on screen.
 

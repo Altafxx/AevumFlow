@@ -53,7 +53,8 @@ let db: Db
 let admin: typeof import("@/app/action/admin-reads") &
     typeof import("@/app/action/admin-directory") &
     typeof import("@/app/action/admin-users") &
-    typeof import("@/app/action/admin-content")
+    typeof import("@/app/action/admin-content") &
+    typeof import("@/app/action/admin-bulk")
 let ownUsage: typeof import("@/lib/own-usage")
 let workspaceUsage: typeof import("@/lib/workspace-usage")
 let statisticsScopes: typeof import("@/lib/statistics-scopes")
@@ -68,6 +69,7 @@ beforeAll(async () => {
         ...(await import("@/app/action/admin-directory")),
         ...(await import("@/app/action/admin-users")),
         ...(await import("@/app/action/admin-content")),
+        ...(await import("@/app/action/admin-bulk")),
     }
     ownUsage = await import("@/lib/own-usage")
     workspaceUsage = await import("@/lib/workspace-usage")
@@ -574,5 +576,83 @@ describe("video and folder management", () => {
         expect(row.bannedAt).not.toBeNull()
         expect(row.banExpiresAt).toBeNull()
         expect(await db.userSession.count({ where: { userId: user.id, revokedAt: null } })).toBe(0)
+    })
+
+    it("bulk trashes, restores, and permanently deletes videos for super admin only, skipping ineligible rows", async () => {
+        const { superAdmin, admin: staffAdmin, user } = await staff()
+        const readyA = await db.video.create({
+            data: { title: "Bulk A", filename: "a.mp4", path: `${user.workspaceId}/bulk-a`, ownerId: user.id, workspaceId: user.workspaceId, isReady: true, isProcessing: false },
+        })
+        const readyB = await db.video.create({
+            data: { title: "Bulk B", filename: "b.mp4", path: `${user.workspaceId}/bulk-b`, ownerId: user.id, workspaceId: user.workspaceId, isReady: true, isProcessing: false },
+        })
+        const processing = await db.video.create({
+            data: { title: "Bulk Proc", filename: "p.mp4", path: `${user.workspaceId}/bulk-p`, ownerId: user.id, workspaceId: user.workspaceId, isReady: false, isProcessing: true },
+        })
+        const alreadyTrashed = await db.video.create({
+            data: { title: "Bulk Old", filename: "o.mp4", path: `${user.workspaceId}/bulk-o`, ownerId: user.id, workspaceId: user.workspaceId, isReady: true, isProcessing: false, trashedAt: new Date() },
+        })
+
+        // Regular admin is refused
+        signIn(staffAdmin)
+        expect(await admin.bulkTrashAdminVideos([readyA.id])).toEqual({ error: expect.stringMatching(/super admin/i) })
+        expect(await admin.bulkRestoreAdminVideos([alreadyTrashed.id])).toEqual({ error: expect.stringMatching(/super admin/i) })
+        expect(await admin.bulkPermanentlyDeleteAdminVideos([alreadyTrashed.id])).toEqual({ error: expect.stringMatching(/super admin/i) })
+
+        // Super admin: invalid lists are rejected
+        signIn(superAdmin)
+        expect(await admin.bulkTrashAdminVideos([])).toEqual({ error: expect.any(String) })
+        expect(await admin.bulkTrashAdminVideos("bad" as unknown as number[])).toEqual({ error: expect.any(String) })
+        expect(await admin.bulkTrashAdminVideos(Array.from({ length: 101 }, (_, i) => i + 1))).toEqual({ error: expect.any(String) })
+
+        // Bulk trash: readyA & readyB trashed (deduped), processing & alreadyTrashed skipped
+        expect(await admin.bulkTrashAdminVideos([readyA.id, readyA.id, readyB.id, processing.id, alreadyTrashed.id])).toEqual({
+            ok: true,
+            done: 2,
+            skipped: 2,
+        })
+        expect((await db.video.findUniqueOrThrow({ where: { id: readyA.id } })).trashedAt).not.toBeNull()
+        expect((await db.video.findUniqueOrThrow({ where: { id: processing.id } })).trashedAt).toBeNull()
+
+        // Bulk restore: readyA restored, processing (not in trash) skipped
+        expect(await admin.bulkRestoreAdminVideos([readyA.id, processing.id])).toEqual({ ok: true, done: 1, skipped: 1 })
+        expect((await db.video.findUniqueOrThrow({ where: { id: readyA.id } })).trashedAt).toBeNull()
+
+        // Bulk permanent delete: readyB & alreadyTrashed purged, readyA (active) skipped
+        expect(await admin.bulkPermanentlyDeleteAdminVideos([readyB.id, alreadyTrashed.id, readyA.id])).toEqual({
+            ok: true,
+            done: 2,
+            skipped: 1,
+        })
+        expect(await db.video.findUnique({ where: { id: readyB.id } })).toBeNull()
+        expect(await db.video.findUnique({ where: { id: alreadyTrashed.id } })).toBeNull()
+        expect(await db.video.findUnique({ where: { id: readyA.id } })).not.toBeNull()
+    })
+
+    it("bulk updates user roles within the actor's ceiling and refuses SUPER_ADMIN handover", async () => {
+        const { superAdmin, admin: staffAdmin, user } = await staff()
+        const peerAdmin = await account("peer-admin", Role.ADMIN)
+        const viewer = await account("bulk-viewer", Role.VIEWER)
+
+        // Non-staff is refused
+        signIn(user)
+        expect(await admin.bulkUpdateUserRoles([viewer.id], Role.USER)).toEqual({ error: expect.any(String) })
+
+        // Super admin handover is never allowed in bulk
+        signIn(superAdmin)
+        expect(await admin.bulkUpdateUserRoles([user.id], Role.SUPER_ADMIN)).toEqual({
+            error: expect.stringMatching(/one person at a time/i),
+        })
+        expect(await admin.bulkUpdateUserRoles([], Role.USER)).toEqual({ error: expect.any(String) })
+        expect(await admin.bulkUpdateUserRoles([user.id], "NOPE")).toEqual({ error: expect.any(String) })
+
+        // Regular admin can change lower roles up to ADMIN, skipping self, peer admin, and super admin
+        signIn(staffAdmin)
+        expect(
+            await admin.bulkUpdateUserRoles([user.id, viewer.id, staffAdmin.id, peerAdmin.id, superAdmin.id], Role.ADMIN),
+        ).toEqual({ ok: true, done: 2, skipped: 3 })
+        expect((await db.user.findUniqueOrThrow({ where: { id: user.id } })).role).toBe(Role.ADMIN)
+        expect((await db.user.findUniqueOrThrow({ where: { id: viewer.id } })).role).toBe(Role.ADMIN)
+        expect((await db.user.findUniqueOrThrow({ where: { id: superAdmin.id } })).role).toBe(Role.SUPER_ADMIN)
     })
 })

@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
 import { useI18n } from "@/components/i18n-provider"
+import { SelectBox } from "./bulk-selection"
 
 const PAGE_SIZES = [10, 25, 50, 100] as const
 
@@ -143,6 +144,14 @@ function columnClassName<Row extends Record<string, unknown>>(column: { columnDe
     return (column.columnDef.meta as ColumnMeta | undefined)?.className
 }
 
+/** Optional checkbox selection for bulk actions; `canSelect` leaves rows out that no bulk action could change. */
+export type RowSelection<Row> = {
+    selected: ReadonlySet<string>
+    onChange: (next: ReadonlySet<string>) => void
+    canSelect?: (row: Row) => boolean
+    rowLabel: (row: Row) => string
+}
+
 /** Renders a sortable, paginated data table powered by TanStack Table with an empty state fallback, used across admin and statistics tabs. */
 export function ResourceTableV1<Row extends Record<string, unknown>>({
     rows,
@@ -150,6 +159,7 @@ export function ResourceTableV1<Row extends Record<string, unknown>>({
     empty,
     getRowKey,
     initialSorting = [],
+    selection,
 }: {
     rows: Row[]
     columns: ResourceColumn<Row>[]
@@ -160,6 +170,7 @@ export function ResourceTableV1<Row extends Record<string, unknown>>({
     }
     getRowKey: (row: Row) => string | number
     initialSorting?: ColumnSort[]
+    selection?: RowSelection<Row>
 }) {
     const { t } = useI18n()
     const pageSizeId = useId()
@@ -192,6 +203,43 @@ export function ResourceTableV1<Row extends Record<string, unknown>>({
             meta,
         })
     })
+    if (selection) {
+        const selectable = (row: Row) => selection.canSelect?.(row) ?? true
+        const toggle = (keys: string[], on: boolean) => {
+            const next = new Set(selection.selected)
+            for (const key of keys) {
+                if (on) next.add(key)
+                else next.delete(key)
+            }
+            selection.onChange(next)
+        }
+        columnDefs.unshift(helper.display({
+            id: "select",
+            header: () => {
+                const keys = table.getRowModel().rows.filter((row) => selectable(row.original)).map((row) => row.id)
+                const picked = keys.filter((key) => selection.selected.has(key)).length
+                return (
+                    <SelectBox
+                        checked={keys.length > 0 && picked === keys.length}
+                        indeterminate={picked > 0}
+                        disabled={keys.length === 0}
+                        label={t("admin.bulk.selectPage")}
+                        onChange={(on) => toggle(keys, on)}
+                    />
+                )
+            },
+            cell: (info) => (
+                <SelectBox
+                    checked={selection.selected.has(info.row.id)}
+                    disabled={!selectable(info.row.original)}
+                    label={t("admin.bulk.selectRow", { name: selection.rowLabel(info.row.original) })}
+                    onChange={(on) => toggle([info.row.id], on)}
+                />
+            ),
+            enableSorting: false,
+            meta: { className: "w-10 pr-0" },
+        }) as (typeof columnDefs)[number])
+    }
     const table = useTable({
         features,
         data: rows,
@@ -245,7 +293,7 @@ export function ResourceTableV1<Row extends Record<string, unknown>>({
                 </TableHeader>
                 <TableBody>
                     {table.getRowModel().rows.map((row) => (
-                        <TableRow key={row.id}>
+                        <TableRow key={row.id} data-state={selection?.selected.has(row.id) ? "selected" : undefined}>
                             {row.getAllCells().map((cell) => (
                                 <TableCell key={cell.id} className={cn(columnClassName(cell.column))} suppressHydrationWarning>
                                     <table.FlexRender cell={cell} />

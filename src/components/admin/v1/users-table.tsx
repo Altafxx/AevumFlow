@@ -1,9 +1,15 @@
 "use client"
 
-import { Users } from "lucide-react"
+import { useState } from "react"
+import { UserCog, Users } from "lucide-react"
+import { bulkUpdateUserRoles } from "@/app/action/admin-bulk"
 import { useI18n } from "@/components/i18n-provider"
-import { isSuperAdminRole, type Role } from "@/lib/permission-map"
+import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { canChangeUserRole, isSuperAdminRole, Role, rolesUpTo } from "@/lib/permission-map"
 import { BanStatusBadgeV1 } from "./badges"
+import { BulkActionBar, useBulkAction, useRowSelection } from "./bulk-selection"
 import { displayName } from "./format"
 import { ResourceTableV1 } from "./resource-table"
 import type { AdminUser } from "./types"
@@ -12,11 +18,59 @@ import { UserBanButton, UserProfileButton, UserRoleControl } from "./user-contro
 /** Renders the sortable Admin → Users table with role controls and super-admin profile editing. */
 export function UsersTableV1({ users, actorRole, mailAvailable = false }: { users: AdminUser[]; actorRole: Role; mailAvailable?: boolean }) {
     const { t } = useI18n()
+    const selection = useRowSelection(users, (user) => user.id)
+    const bulk = useBulkAction()
+    const bulkRoles = rolesUpTo(actorRole).filter((role) => role !== Role.SUPER_ADMIN)
+    const [nextRole, setNextRole] = useState<Role | null>(null)
+    const [confirmRole, setConfirmRole] = useState(false)
+    const count = selection.selected.size
+    const roleName = nextRole ? t(`admin.role.${nextRole}`) : ""
+
+    const onChangeRoles = () => {
+        if (!nextRole) return
+        bulk.run(
+            () => bulkUpdateUserRoles(selection.selectedRows.map((user) => user.id), nextRole),
+            {
+                done: (done) => t(done === 1 ? "admin.bulk.roleChanged.one" : "admin.bulk.roleChanged.other", { count: done, role: roleName }),
+                skipped: (skipped) => t("admin.bulk.skippedRole", { count: skipped }),
+            },
+            () => {
+                setConfirmRole(false)
+                selection.clear()
+            },
+        )
+    }
+
     return (
+        <div className="flex flex-col gap-4">
+            {count > 0 ? (
+                <BulkActionBar count={count} onClear={selection.clear}>
+                    <Select value={nextRole ?? ""} onValueChange={(value) => setNextRole(bulkRoles.find((role) => role === value) ?? null)}>
+                        <SelectTrigger className="h-8 w-40" aria-label={t("admin.bulk.roleLabel")}>
+                            <SelectValue placeholder={t("admin.bulk.roleLabel")} />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {bulkRoles.map((role) => (
+                                <SelectItem key={role} value={role}>{t(`admin.role.${role}`)}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                    <Button type="button" size="sm" disabled={!nextRole || bulk.pending} onClick={() => setConfirmRole(true)}>
+                        <UserCog />
+                        {t("admin.bulk.changeRole")}
+                    </Button>
+                </BulkActionBar>
+            ) : null}
         <ResourceTableV1
             rows={users}
             getRowKey={(user) => user.id}
             initialSorting={[{ id: "email", desc: false }]}
+            selection={{
+                selected: selection.selected,
+                onChange: selection.setSelected,
+                canSelect: (user) => canChangeUserRole(actorRole, user.role, user.role),
+                rowLabel: (user) => user.username,
+            }}
             empty={{
                 title: t("admin.users.emptyTitle"),
                 description: t("admin.users.emptyDescription"),
@@ -95,5 +149,24 @@ export function UsersTableV1({ users, actorRole, mailAvailable = false }: { user
                 },
             ]}
         />
+
+            <Dialog open={confirmRole} onOpenChange={(open) => { if (!open && !bulk.pending) setConfirmRole(false) }}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>{t(count === 1 ? "admin.bulk.roleTitle.one" : "admin.bulk.roleTitle.other", { count, role: roleName })}</DialogTitle>
+                        <DialogDescription>{t("admin.bulk.roleBody")}</DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <Button type="button" variant="outline" onClick={() => setConfirmRole(false)} disabled={bulk.pending}>
+                            {t("common.cancel")}
+                        </Button>
+                        <Button type="button" onClick={onChangeRoles} disabled={bulk.pending || !nextRole || count === 0}>
+                            <UserCog />
+                            {bulk.pending ? t("admin.bulk.working") : t("admin.bulk.changeRole")}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+        </div>
     )
 }

@@ -3,11 +3,15 @@
 import Link from "next/link"
 import { useState } from "react"
 import { ROUTES } from "@/lib/routes"
-import { Video, X } from "lucide-react"
+import { Trash2, Video, X } from "lucide-react"
+import { bulkTrashAdminVideos } from "@/app/action/admin-bulk"
 import { useI18n } from "@/components/i18n-provider"
 import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { TagText } from "@/components/tags-field"
+import { TRASH_RETENTION_DAYS } from "@/lib/trash-retention"
 import { AccessBadgeV1, VideoStatusBadgeV1 } from "./badges"
+import { BulkActionBar, useBulkAction, useRowSelection } from "./bulk-selection"
 import { displayName, formatCreatedAt } from "./format"
 import { ResourceTableV1 } from "./resource-table"
 import type { AdminVideo } from "./types"
@@ -49,9 +53,33 @@ export function VideosTableV1({ videos, canManage, searching = false }: { videos
     const { t, locale } = useI18n()
     const [activeTag, setActiveTag] = useState<string | null>(null)
     const rows = activeTag ? videos.filter((video) => video.tags.includes(activeTag)) : videos
+    const selection = useRowSelection(rows, (video) => video.id)
+    const bulk = useBulkAction()
+    const [confirmTrash, setConfirmTrash] = useState(false)
+    const count = selection.selected.size
+
+    const onTrash = () => bulk.run(
+        () => bulkTrashAdminVideos(selection.selectedRows.map((video) => video.id)),
+        {
+            done: (done) => t(done === 1 ? "admin.bulk.trashed.one" : "admin.bulk.trashed.other", { count: done }),
+            skipped: (skipped) => t("admin.bulk.skippedProcessing", { count: skipped }),
+        },
+        () => {
+            setConfirmTrash(false)
+            selection.clear()
+        },
+    )
 
     return (
         <div className="flex flex-col gap-4">
+            {canManage && count > 0 ? (
+                <BulkActionBar count={count} onClear={selection.clear}>
+                    <Button type="button" variant="destructive" size="sm" onClick={() => setConfirmTrash(true)}>
+                        <Trash2 />
+                        {t("admin.bulk.trash")}
+                    </Button>
+                </BulkActionBar>
+            ) : null}
             {activeTag ? (
                 <div className="flex flex-wrap items-center gap-3 text-sm">
                     <p className="text-muted-foreground">
@@ -68,6 +96,14 @@ export function VideosTableV1({ videos, canManage, searching = false }: { videos
                 rows={rows}
                 getRowKey={(video) => video.id}
                 initialSorting={[{ id: "added", desc: true }]}
+                selection={canManage
+                    ? {
+                        selected: selection.selected,
+                        onChange: selection.setSelected,
+                        canSelect: (video) => !video.isProcessing,
+                        rowLabel: (video) => video.title,
+                    }
+                    : undefined}
                 empty={searching
                     ? { title: t("search.noResults.title"), description: t("search.noResults.body"), icon: Video }
                     : { title: t("admin.videos.emptyTitle"), description: t("admin.videos.emptyDescription"), icon: Video }}
@@ -151,6 +187,24 @@ export function VideosTableV1({ videos, canManage, searching = false }: { videos
                         : []),
                 ]}
             />
+
+            <Dialog open={confirmTrash} onOpenChange={(open) => { if (!open && !bulk.pending) setConfirmTrash(false) }}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>{t(count === 1 ? "admin.bulk.trashTitle.one" : "admin.bulk.trashTitle.other", { count })}</DialogTitle>
+                        <DialogDescription>{t("admin.bulk.trashBody", { days: TRASH_RETENTION_DAYS })}</DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <Button type="button" variant="outline" onClick={() => setConfirmTrash(false)} disabled={bulk.pending}>
+                            {t("common.cancel")}
+                        </Button>
+                        <Button type="button" variant="destructive" onClick={onTrash} disabled={bulk.pending || count === 0}>
+                            <Trash2 />
+                            {bulk.pending ? t("admin.bulk.working") : t("admin.bulk.trash")}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </div>
     )
 }

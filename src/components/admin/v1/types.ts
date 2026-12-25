@@ -78,6 +78,9 @@ export type VideoQueueJob = {
 /** Rows per admin table page; "Load more" fetches the next page. */
 export const ADMIN_DIRECTORY_PAGE_SIZE = 50
 
+/** The most rows one bulk action takes: the largest page size an admin table shows. */
+export const MAX_BULK_ROWS = 100
+
 /** Admin tables that page through the database with "Load more". */
 export type AdminDirectoryKind = "videos" | "folders" | "users" | "trash"
 

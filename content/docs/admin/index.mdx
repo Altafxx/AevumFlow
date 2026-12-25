@@ -23,6 +23,7 @@ AevumFlow keeps site-wide roles separate from workspace roles:
 - **Folders tab** — Shows each folder's workspace, path, and privacy mode (**Workspace wide**, **Invitation**, or **Private**). Deleting a folder moves its videos to the workspace root and converts Folder-scope videos to Private without moving files or changing playback URLs.
 - **Videos tab** (`/admin/videos`) — Review processing status, scope, and views. Changing a video's scope away from Private automatically clears its allowed user IDs list.
 - **Trash tab** (`/admin/trash`) — Lists trashed videos across the instance with days remaining before the 30-day automatic purge. Only the Super Admin can restore or permanently delete trashed videos here.
+- **Bulk actions** — The Videos, Trash, and Users tables support multi-select up to 100 rows at a time. Super Admins can move videos to Trash in bulk and restore or permanently delete trashed videos in bulk (skipping videos that are still processing or already moved). Staff can change the role of multiple accounts below their own role in bulk; handing over the `SUPER_ADMIN` role is never offered in bulk and stays one account at a time. Rows that no longer qualify are skipped and reported in the toast.
 
 ## Processing Queue & Concurrency
 

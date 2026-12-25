@@ -115,4 +115,31 @@ test.describe("admin panel", () => {
         await page.getByRole("option", { name: "User", exact: true }).click()
         await expect(page.getByText(`${target.name} is now user`)).toBeVisible()
     })
+
+    test("staff can change roles for multiple lower-role users in bulk", async ({ page, probeUser }) => {
+        const admin = probeUser("ADMIN", "bulkadmin")
+        const userA = probeUser("USER", "bulka")
+        const userB = probeUser("USER", "bulkb")
+        await signIn(page, admin)
+        await page.goto("/admin/users")
+        await page.waitForLoadState("networkidle")
+        await showAllRows(page)
+
+        await page.getByRole("checkbox", { name: `Select ${userA.username}` }).check()
+        await page.getByRole("checkbox", { name: `Select ${userB.username}` }).check()
+
+        const bar = page.getByRole("region", { name: "Bulk actions" })
+        await expect(bar).toContainText("2 selected")
+        await bar.getByRole("combobox", { name: "New role" }).click()
+        await page.getByRole("option", { name: "Viewer", exact: true }).click()
+        await bar.getByRole("button", { name: "Change role" }).click()
+
+        const dialog = page.getByRole("dialog", { name: "Change 2 accounts to Viewer?" })
+        await dialog.getByRole("button", { name: "Change role" }).click()
+
+        await expect(page.getByText("2 accounts set to Viewer")).toBeVisible()
+        await expect(bar).toHaveCount(0)
+        await expect(page.getByRole("combobox", { name: `Role for ${userA.name}` })).toHaveText("Viewer")
+        await expect(page.getByRole("combobox", { name: `Role for ${userB.name}` })).toHaveText("Viewer")
+    })
 })
