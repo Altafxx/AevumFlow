@@ -1,0 +1,14 @@
+---
+description: Keep application URL routes centralized in src/lib/routes.ts
+globs: src/**/*.ts,src/**/*.tsx
+alwaysApply: false
+---
+
+# Centralized routes
+
+- Do not hardcode application route paths (such as `"/home"`, `"/explore"`, `"/login"`, `` `/${video.publicId}` ``, or `` `/invite/${token}` ``) in links, redirects, `router.push`/`router.replace`, or `revalidatePath`.
+- Import `ROUTES` from `@/lib/routes` and use its static properties (`ROUTES.home`, `ROUTES.explore`, `ROUTES.admin`, etc.) and dynamic builders (`ROUTES.video(publicId)`, `ROUTES.invite(token)`, `ROUTES.preview(publicId, kind, version?)`).
+- When adding a new page or route, add it to `src/lib/routes.ts` first and reference it from there.
+- Exceptions where literal route strings are expected:
+  - `export const config = { matcher: [...] }` in `src/proxy.ts` (Next.js requires static string literals at build time).
+  - `src/components/navbar.tsx` (the retired v1 header, kept as is).

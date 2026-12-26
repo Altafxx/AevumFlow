@@ -1,28 +1,25 @@
-import { parentPort } from 'worker_threads';
-import Ffmpeg from 'fluent-ffmpeg';
 import { join } from 'path';
-import { PrismaClient } from '@prisma/client';
-import { Client } from 'minio';
-import defaultConfig from '../lib/default-config';
-import { copyFile, writeFile, rm, mkdir } from 'fs/promises';
+import { createLowestResolutionPreview } from '../lib/thumbnail-preview';
+import { copyFile, writeFile, mkdir } from 'fs/promises';
+import { db } from '@/lib/db-client';
+import {
+    getBitrateForResolution,
+    getDisplayDimensions,
+    getOriginalResolutionName,
+    getResolutions,
+    type Resolution,
+} from '@/lib/video-resolutions';
+import { createLogger } from '@/lib/logger';
+import { encodeRenditionArgs, ffprobe, remuxArgs, runFfmpeg, type FfprobeStream } from '@/lib/ffmpeg';
+import { ffmpegTimeoutSeconds } from '@/lib/worker-limits';
 
-const db = new PrismaClient();
+const log = createLogger('worker-encode');
 
-const config = defaultConfig();
-
-/* eslint-disable @typescript-eslint/no-unused-vars */
-const minioClient = new Client({
-    endPoint: config.minio.endPoint,
-    port: config.minio.port,
-    useSSL: config.minio.useSSL,
-    accessKey: config.minio.accessKey,
-    secretKey: config.minio.secretKey,
-});
-
-interface Resolution {
-    width: number;
-    height: number;
-    name: string;
+export type VideoJob = {
+    fileName: string
+    videopath: string
+    videoId: number
+    storageDir: string
 }
 
 interface KalturaManifest {
@@ -34,66 +31,28 @@ interface KalturaManifest {
     }[];
 }
 
-const getResolutions = (originalHeight: number): Resolution[] => {
-    /* eslint-disable @typescript-eslint/no-unused-vars */
-    const resolutions: Resolution[] = [];
-    const possibleResolutions = [
-        { width: 3840, height: 2160, name: '4k' },
-        { width: 2560, height: 1440, name: '2k' },
-        { width: 1920, height: 1080, name: '1080p' },
-        { width: 1280, height: 720, name: '720p' },
-        { width: 854, height: 480, name: '480p' },
-        { width: 640, height: 360, name: '360p' }
-    ];
+/** Extracts rotation metadata from an ffprobe video stream's tags or side-data list. */
+function getStreamRotation(stream: FfprobeStream): number | string | undefined {
+    const tagRotate = stream.tags?.rotate;
+    if (tagRotate !== undefined) return tagRotate;
+    return stream.side_data_list?.find((item) => item.rotation !== undefined)?.rotation;
+}
 
-    // Only include resolutions lower than the original
-    return possibleResolutions.filter(res => res.height < originalHeight);
-};
+// nginx-vod cannot read a fragmented upload, so the top rendition never
+// appears in the master playlist and the player cannot switch to it.
+const remuxForVod = (inputPath: string, outputPath: string): Promise<void> =>
+    runFfmpeg(remuxArgs(inputPath, outputPath), ffmpegTimeoutSeconds('encode'));
 
-const processVideo = async (inputPath: string, outputPath: string, resolution: Resolution): Promise<void> => {
-    return new Promise((resolve, reject) => {
-        Ffmpeg(inputPath)
-            .size(`${resolution.width}x${resolution.height}`)
-            // Add keyframe settings
-            .addOption('-g', '48') // Keyframe every 48 frames
-            .addOption('-keyint_min', '48')
-            // Add better encoding settings
-            .addOption('-preset', 'fast') // Balance between speed and quality
-            .addOption('-profile:v', 'high')
-            .addOption('-level', '4.1')
-            // Add better bitrate control
-            .videoBitrate(getBitrateForResolution(resolution.height), true) // true enables CBR
-            .addOption('-maxrate', `${getBitrateForResolution(resolution.height)}k`)
-            .addOption('-bufsize', `${getBitrateForResolution(resolution.height) * 2}k`)
-            // Add better audio settings
-            .audioCodec('aac')
-            .audioBitrate('128k')
-            .videoCodec('libx264')
-            .format('mp4')
-            .on('end', () => resolve())
-            .on('error', reject)
-            .save(outputPath);
-    });
-};
+/** Encodes a single H.264/AAC MP4 rendition at the target resolution with faststart enabled for nginx-vod, killed after the encode timeout. */
+const processVideo = (inputPath: string, outputPath: string, resolution: Resolution): Promise<void> =>
+    runFfmpeg(
+        encodeRenditionArgs(inputPath, outputPath, resolution, getBitrateForResolution(resolution.shortSide)),
+        ffmpegTimeoutSeconds('encode'),
+    );
 
-const getOriginalResolutionName = (height: number): string => {
-    const possibleResolutions = [
-        { height: 2160, name: '4k' },
-        { height: 1440, name: '2k' },
-        { height: 1080, name: '1080p' },
-        { height: 720, name: '720p' },
-        { height: 480, name: '480p' },
-        { height: 360, name: '360p' }
-    ];
-
-    // Find the closest matching resolution
-    const resolution = possibleResolutions.find(res => res.height === height)
-        || possibleResolutions[0]; // Default to highest if no match
-    return resolution.name;
-};
-
-const updateJsonManifest = async (fileName: string, folderPath: string, resolutions: Resolution[]): Promise<void> => {
-    const jsonPath = join(process.cwd(), '/data/json/', folderPath, `${fileName}.json`);
+/** Writes the Kaltura/nginx-vod JSON manifest listing all encoded rendition paths for a video. */
+const updateJsonManifest = async (fileName: string, storageDir: string, resolutions: Resolution[]): Promise<void> => {
+    const jsonPath = join(process.cwd(), '/data/json/', storageDir, `${fileName}.json`);
     const ext = '.mp4';
 
     // Create manifest with each resolution in its own sequence
@@ -101,7 +60,7 @@ const updateJsonManifest = async (fileName: string, folderPath: string, resoluti
         sequences: resolutions.map(resolution => ({
             clips: [{
                 type: 'source',
-                path: `/etc/nginx/vod/${folderPath ? folderPath + '/' : ''}${fileName}/${resolution.name}${ext}`
+                path: `/etc/nginx/vod/${storageDir ? storageDir + '/' : ''}${fileName}/${resolution.name}${ext}`
             }]
         }))
     };
@@ -110,30 +69,27 @@ const updateJsonManifest = async (fileName: string, folderPath: string, resoluti
     await writeFile(jsonPath, JSON.stringify(manifest, null, 4));
 };
 
-parentPort?.on('message', async (data: {
-    fileName: string;
-    videopath: string;
-    videoId: number;
-    folderPath: string;
-}) => {
+/** Probes an uploaded video, remuxes the original rendition, encodes lower-resolution renditions and hover preview, and writes the nginx-vod manifest. */
+export async function processVideoResolutions(data: VideoJob, onProgress?: (stage: string) => void) {
+    await db.videoVersion.deleteMany({ where: { videoId: data.videoId } })
     try {
-        const metadata = await new Promise<Ffmpeg.FfprobeData>((resolve, reject) => {
-            Ffmpeg.ffprobe(data.videopath, (err, metadata) => {
-                if (err) reject(err);
-                else resolve(metadata);
-            });
-        });
+        const metadata = await ffprobe(data.videopath);
 
         const videoStream = metadata.streams.find(s => s.codec_type === 'video');
-        if (!videoStream || !videoStream.height) {
-            throw new Error('No video stream found or invalid height');
+        if (!videoStream || !videoStream.width || !videoStream.height) {
+            throw new Error('No video stream found or invalid dimensions');
         }
 
-        const originalHeight = videoStream.height;
-        const originalResolutionName = getOriginalResolutionName(originalHeight);
+        const { width: displayWidth, height: displayHeight } = getDisplayDimensions(
+            videoStream.width,
+            videoStream.height,
+            getStreamRotation(videoStream),
+        );
+        const originalResolutionName = getOriginalResolutionName(displayWidth, displayHeight);
+        onProgress?.(originalResolutionName);
 
         // Create paths with folder structure
-        const vodFolderPath = join(process.cwd(), "data/vod", data.folderPath);
+        const vodFolderPath = join(process.cwd(), "data/vod", data.storageDir);
 
         await mkdir(join(vodFolderPath, data.fileName), { recursive: true });
 
@@ -144,14 +100,20 @@ parentPort?.on('message', async (data: {
         const rawFileName = `raw.mp4`;
         const rawPath = join(vodFolderPath, data.fileName, rawFileName);
 
-        await copyFile(data.videopath, originalPath);
+        try {
+            await remuxForVod(data.videopath, originalPath);
+        } catch (error) {
+            log.warn('Failed to remux original rendition, copying it instead', { videoId: data.videoId, err: error });
+            await copyFile(data.videopath, originalPath);
+        }
         await copyFile(data.videopath, rawPath);
 
         // Get lower resolutions to process
-        const resolutionsToProcess = getResolutions(originalHeight);
+        const resolutionsToProcess = getResolutions(displayWidth, displayHeight);
 
         // Process each lower resolution
         for (const resolution of resolutionsToProcess) {
+            onProgress?.(resolution.name);
             const outputFileName = `${resolution.name}.mp4`;
             const outputPath = join(vodFolderPath, data.fileName, outputFileName);
 
@@ -162,7 +124,7 @@ parentPort?.on('message', async (data: {
                 data: {
                     videoId: data.videoId,
                     resolution: resolution.name,
-                    path: `/${data.folderPath ? data.folderPath + '/' : ''}${data.fileName}/${resolution.name}.mp4`
+                    path: `/${data.storageDir ? data.storageDir + '/' : ''}${data.fileName}/${resolution.name}.mp4`
                 }
             });
         }
@@ -172,78 +134,33 @@ parentPort?.on('message', async (data: {
             data: {
                 videoId: data.videoId,
                 resolution: originalResolutionName,
-                path: `/${data.folderPath ? data.folderPath + '/' : ''}${data.fileName}/raw.mp4`
+                path: `/${data.storageDir ? data.storageDir + '/' : ''}${data.fileName}/raw.mp4`
             }
         });
 
+        try {
+            onProgress?.("Preview");
+            await createLowestResolutionPreview({
+                renditionDirectory: join(vodFolderPath, data.fileName),
+                outputPath: join(vodFolderPath, data.fileName, 'preview.mp4'),
+            });
+        } catch (error) {
+            log.error('Failed to create hover video preview', { videoId: data.videoId, err: error });
+        }
+
         // Update JSON manifest
-        await updateJsonManifest(data.fileName, data.folderPath, [
+        await updateJsonManifest(data.fileName, data.storageDir, [
             {
-                width: videoStream.width || 0,
-                height: originalHeight,
+                width: displayWidth,
+                height: displayHeight,
+                shortSide: Math.min(displayWidth, displayHeight),
                 name: originalResolutionName
             },
             ...resolutionsToProcess
         ]);
 
-        // After all processing is done, update isProcessing to false
-        await db.video.update({
-            where: { id: data.videoId },
-            data: { isProcessing: false }
-        });
-
-        await rm(data.videopath);
-
-        try {
-            // Revalidate pages
-            await fetch("http://localhost:3000/api/revalidate?path=/");
-            await fetch("http://localhost:3000/api/revalidate?path=/" + data.videoId);
-        } catch (error) {
-            console.error('Failed to revalidate:', error);
-        }
-
-        parentPort?.postMessage({ success: true });
     } catch (error) {
-        console.error('Failed to process video resolutions:', error);
-
-        // Update isProcessing to false even if there's an error
-        try {
-            await db.video.update({
-                where: { id: data.videoId },
-                data: { isProcessing: false }
-            });
-        } catch (updateError) {
-            console.error('Failed to update processing status:', updateError);
-        }
-
-        parentPort?.postMessage({ success: false, error });
-    } finally {
-        try {
-            await db.video.update({
-                where: { id: data.videoId },
-                data: {
-                    isProcessing: false,
-                    isReady: true
-                }
-            });
-        } catch (error) {
-            console.error('Failed to update video status:', error);
-        }
-        await db.$disconnect();
-        process.exit(0);
+        log.error('Failed to process video resolutions', { videoId: data.videoId, err: error });
+        throw error
     }
-});
-
-// Add this helper function to calculate appropriate bitrates
-function getBitrateForResolution(height: number): number {
-    const bitrates = {
-        2160: 45000, // 4K
-        1440: 16000, // 2K
-        1080: 8000,  // Full HD
-        720: 5000,   // HD
-        480: 2500,   // SD
-        360: 1000    // Low
-    };
-
-    return bitrates[height as keyof typeof bitrates] || 1000; // Default to 1000k if height not found
 }

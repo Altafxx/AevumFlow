@@ -1,0 +1,45 @@
+---
+title: Admin Guide
+description: Staff administration for roles, content moderation, processing queues, SMTP, and statistics.
+---
+
+The `/admin` panel is restricted to staff roles (`ADMIN` and `SUPER_ADMIN`), with deep-linkable tabs at `/admin/videos`, `/admin/folders`, `/admin/users`, `/admin/banned`, `/admin/queue`, `/admin/trash`, and `/admin/settings`.
+
+## Site Roles & Hierarchy
+
+AevumFlow keeps site-wide roles separate from workspace roles:
+
+- **Super Admin (`SUPER_ADMIN`)** — Exactly one account holds this role. Only the Super Admin can edit or delete videos, rename or delete folders, edit user accounts, and disable API keys from `/admin`.
+- **Admin (`ADMIN`)** — Can view `/admin` and `/admin/statistics` and manage roles strictly below their own.
+- **User (`USER`)** — Can upload and manage content within workspaces where their workspace role permits it.
+- **Viewer (`VIEWER`)** — Watch-only role (used by the seeded guest account).
+
+## Managing Users, Folders & Videos
+
+- **Search** — the Videos tab has a search bar that matches titles, descriptions, and the uploader's name, username, or email, plus `#tag` and an upload date range. The tab count and **Load more** follow the matches. Trashed videos stay in the Trash tab.
+- **Paging** — Videos, Folders, Users, and Trash load 50 rows at a time. Use **Load more** under a table for the next page. Totals come from database counts.
+- **Users tab** (`/admin/users`) — View every account's display name, `@username`, email, video/folder counts, site role, and verification status. Super Admins can update a user's name and email; only the account owner can change their username or date of birth. Staff can ban or unban accounts strictly below their own role (never themselves or the Super Admin), either permanently or for **1h**, **24h**, **7d**, or **30d**, with an optional reason. Banning immediately revokes active sessions, blocks sign-in, and disables the user's personal API keys while leaving workspace API keys intact. When email is set up and the account's address is verified, the dialog can also email the user a short notice (on by default), with a temporary ban's end time and any reason you gave. A failed email never undoes the ban.
+- **Banned tab** (`/admin/banned`) — Lists currently banned accounts with their ban reason and expiry, and lets staff unban accounts below their role, optionally emailing them that they can sign in again.
+- **Folders tab** — Shows each folder's workspace, path, and privacy mode (**Workspace wide**, **Invitation**, or **Private**). Deleting a folder moves its videos to the workspace root and converts Folder-scope videos to Private without moving files or changing playback URLs.
+- **Videos tab** (`/admin/videos`) — Review processing status, scope, and views. Changing a video's scope away from Private automatically clears its allowed user IDs list.
+- **Trash tab** (`/admin/trash`) — Lists trashed videos across the instance with days remaining before the 30-day automatic purge. Only the Super Admin can restore or permanently delete trashed videos here.
+- **Audit log tab** (`/admin/audit`) — Every recorded event across the instance, grouped by day, with **All**, **Admin**, **Workspace**, and **User** filters. Admin events cover first-run setup, SMTP test emails (delivered or not), role changes, bans and unbans, single and bulk video edits, Trash, restores, and permanent deletes, folder renames and deletes, account edits (which fields changed), disabled API keys, queue retries, the placeholder thumbnail, site settings (only the fields that changed), the email server (host and port, never the password), and turning email on or off. Staff see the saved email of deleted accounts and the IP address of each sign-in. Entries are kept for 180 days.
+- **Bulk actions** — The Videos, Trash, and Users tables support multi-select up to 100 rows at a time. Super Admins can move videos to Trash in bulk and restore or permanently delete trashed videos in bulk (skipping videos that are still processing or already moved). Staff can change the role of multiple accounts below their own role in bulk; handing over the `SUPER_ADMIN` role is never offered in bulk and stays one account at a time. Rows that no longer qualify are skipped and reported in the toast.
+
+## Processing Queue & Concurrency
+
+The **Queue** tab shows active and pending encode and thumbnail jobs. Both `worker-encode` and `worker-thumbnail` process the oldest uploads first, up to the concurrency limit configured in **Admin → Settings**.
+
+Failed videos appear as red **Failed** rows with the stage that failed. Super admins and admins can **Retry** a failed video while its upload is still on disk. Retrying a ready video re-runs only the failed thumbnail and keeps the video watchable. A failed encode deletes its partial renditions, manifest and version rows but keeps the upload. A job whose worker crashes three times is marked failed instead of retried forever. ffmpeg runs are stopped after `FFMPEG_ENCODE_TIMEOUT_SECONDS` (default 3600) or `FFMPEG_THUMBNAIL_TIMEOUT_SECONDS` (default 300).
+
+## Email (SMTP) & Site Settings
+
+**Admin → Email** is for the super admin only; other staff see a notice instead. Changing the SMTP host or port requires entering the password again. In **Admin → Settings** and **Admin → Email**:
+
+- Toggle SMTP on or off without clearing saved server credentials. Turning SMTP off disables forgot-password links, verification emails, account-change codes, and test emails.
+- During first-run setup, a failed SMTP test shows one generic message. Read the server log for the connection error.
+- Configure email verification requirements, account-change code rules, public playback API key requirements, and hover preview behavior.
+
+## Statistics
+
+Staff can switch between **Personal** (`/statistics`), **Workspace** (`/statistics/workspace`), and **Admin** (`/admin/statistics`) views. The Admin statistics view includes a **Workspaces** tab summarizing usage across the entire instance.

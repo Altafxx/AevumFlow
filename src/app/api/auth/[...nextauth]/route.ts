@@ -1,65 +1,24 @@
-import { PrismaAdapter } from "@auth/prisma-adapter"
 import NextAuth from "next-auth"
-import GithubProvider from "next-auth/providers/github"
-import CredentialsProvider from "next-auth/providers/credentials"
-import { db } from "@/lib/db-client"
-import { compare } from "bcrypt"
+import { NextRequest, NextResponse } from "next/server"
+import { authOptions } from "@/lib/auth-options"
+import { ROUTES } from "@/lib/routes"
 
-const handler = NextAuth({
-  adapter: PrismaAdapter(db),
-  providers: [
-    GithubProvider({
-      clientId: process.env.GITHUB_ID!,
-      clientSecret: process.env.GITHUB_SECRET!,
-    }),
-    CredentialsProvider({
-      name: "credentials",
-      credentials: {
-        email: { label: "Email", type: "email" },
-        password: { label: "Password", type: "password" }
-      },
-      async authorize(credentials) {
-        if (!credentials?.email || !credentials?.password) {
-          throw new Error('Invalid credentials');
-        }
+const handler = NextAuth(authOptions)
 
-        const user = await db.user.findUnique({
-          where: { email: credentials.email }
-        });
+type RouteContext = {
+    params: Promise<{ nextauth: string[] }>
+}
 
-        if (!user || !user.hashedPassword) {
-          throw new Error('Invalid credentials');
-        }
+/** Handles NextAuth GET requests, redirecting `/api/auth/signout` to the custom sign-out page. */
+export async function GET(req: NextRequest, context: RouteContext) {
+    const { nextauth } = await context.params
+    if (nextauth.length === 1 && nextauth[0] === "signout") {
+        return new NextResponse(null, {
+            status: 307,
+            headers: { Location: ROUTES.signOut },
+        })
+    }
+    return handler(req, context)
+}
 
-        const isCorrectPassword = await compare(
-          credentials.password,
-          user.hashedPassword
-        );
-
-        if (!isCorrectPassword) {
-          throw new Error('Invalid credentials');
-        }
-
-        return user;
-      }
-    })
-  ],
-  pages: {
-    signIn: '/login',
-  },
-  session: {
-    strategy: "jwt"
-  },
-  callbacks: {
-    async session({ session, token }) {
-      if (session.user) {
-        if (token.sub && session.user) {
-          session.user.id = token.sub;
-        }
-      }
-      return session;
-    },
-  },
-})
-
-export { handler as GET, handler as POST }
+export { handler as POST }

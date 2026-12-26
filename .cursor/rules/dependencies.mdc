@@ -1,0 +1,15 @@
+---
+description: Dependency version pins and why they exist
+alwaysApply: true
+---
+
+# Dependency pins
+
+- Keep `plyr` at `~3.7.8`. Plyr 3.8 adds an `exports` map that the project's `moduleResolution: "node"` cannot resolve types from, so `tsc` fails on `import Plyr from 'plyr'`. Plyr is also deprecated upstream.
+- Do not bump `plyr` to 3.8 or change `tsconfig` just to make it fit. The long-term step is replacing Plyr with another player, such as Video.js.
+- Do not add `fluent-ffmpeg` back. It is unsupported upstream. Run ffmpeg and ffprobe through `src/lib/ffmpeg.ts`, and add new command lines there as argument builders with unit tests.
+- Stay on `next-auth` v4 until Auth.js v5 has a stable (non-beta) release. When it does, migrate in one change:
+  - Replace `authOptions` (`src/lib/auth-options.ts`) with a root `auth.ts` that exports `auth`, `handlers`, `signIn`, and `signOut`, keeping the credentials `authorize` logic (login throttle, ban check, email verification, 2FA) and the `UserSession` row checks in the `jwt`/`session` callbacks unchanged.
+  - Swap `getServerSession(authOptions)` for `auth()`, `getToken` in `src/proxy.ts` and `src/app/api/auth/video-access/route.ts` for the v5 equivalent, and the `[...nextauth]` route for `handlers`.
+  - Rename `NEXTAUTH_SECRET`/`NEXTAUTH_URL` to `AUTH_SECRET`/`AUTH_URL` (keep reading the old names during the switch), and check that existing session cookies are still accepted or that signing everyone out once is acceptable.
+  - Update the test mocks (`next-auth` `getServerSession` in `.cursor/rules/testing.mdc` and the integration tests) and run the auth, sessions, ban, and video-access integration tests plus the full e2e suite.

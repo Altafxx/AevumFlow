@@ -1,0 +1,94 @@
+---
+title: User Guide
+description: Everything you need to watch, upload, organize, and share videos on AevumFlow.
+---
+
+## Signing In
+
+You can sign in at `/login` using either your **email address** or your **`@username`**.
+
+![AevumFlow sign-in page](/docs/screenshots/login.png)
+
+Once signed in, `/home` shows the videos you can watch in your current workspace, grouped by folder.
+
+After five wrong passwords or two-factor codes in 15 minutes, sign-in for that account is paused for 15 minutes, even with the right password. Wait it out, or use **Forgot password?** to set a new password, which lifts the pause right away. Completing a reset also signs out every other device.
+
+Creating accounts, resending verification emails, and asking for password resets are also limited per network. Too many in 15 minutes pauses that for 15 minutes.
+
+## Exploring Public Videos
+
+Visit `/explore` to browse Public videos from every workspace. Public videos play directly in the web player, even when signed out. Click any `#tag` on a video or open `/explore?tag=<tag>` to filter Public videos by tag. Explore, Home, and folder pages show 24 videos at a time with Next and Previous links.
+
+### Search
+
+Explore, Home, and **Workspace content** have a search bar. Type words to find videos whose title or description contains every word, add `#tag` to require a tag (several tags must all match), and use the **Upload date** menu at the end of the bar to pick **Today**, **Past 7 days**, **Past 30 days**, **Past year**, or a **Custom range** of days. Days follow your own time zone. Tags from a `#tag` link show inside the bar, each with its own remove button. Results update as you type, and the address bar keeps the search so you can share or bookmark it. The **×** button (Clear search) resets everything. Search only looks through videos you can already see on that page: Explore stays Public-only, and Home searches the current workspace.
+
+![AevumFlow explore page](/docs/screenshots/explore.png)
+
+## Workspaces & Folder Privacy
+
+Every account owns a personal workspace and can be invited to other workspaces with one of four roles: **Owner**, **Admin**, **Member**, or **Viewer**. Open `/workspace/content` (linked from **Workspace settings**) for a dedicated view of the current workspace's accessible videos and folders with a folder filter shelf.
+
+Folders organize videos inside a workspace and support three privacy modes:
+
+| Privacy Mode | Who can access the folder |
+| --- | --- |
+| **Workspace wide** | Every member of the folder's workspace |
+| **Invitation** | The folder creator and invited workspace members |
+| **Private** | Only the folder creator |
+
+A folder creator can also promote workspace members to **folder admins** from the folder's **Access** dialog so they can manage folder privacy and regular members. Only the folder creator can add, demote, or remove folder admins. Folder management needs a workspace role that can create content, so a Viewer who created or administers a folder can still see it but cannot change it.
+
+## Video Visibility Scopes
+
+When uploading or editing a video, choose who can watch it:
+
+- **Public** — Everyone, and listed on `/explore`.
+- **Workspace** — Members of the video's workspace (default for new uploads).
+- **Folder** — Members who have access to the video's folder.
+- **Private** — Only the uploader, plus any extra user IDs listed under *Also allow these user IDs*.
+
+You can also add up to 10 **tags** (`#tag`) when uploading or editing a video—either in the tags field or by writing `#hashtags` in the description—so Public videos can be filtered on `/explore?tag=<tag>`.
+
+## Your Profile & Profile Picture
+
+Every user has a profile page at `/u/<username>`, opened by clicking your name at the top of the account menu (your avatar in the top bar).
+
+![AevumFlow user profile page](/docs/screenshots/profile.png)
+
+- Upload, change, or remove your **profile picture** (JPEG, PNG, WebP, or GIF up to 5 MB) directly on your profile page or in **Account settings** (`/settings`).
+- Update your first, middle (optional), and last name, date of birth, and `@username` in **Account settings**. Usernames can be changed once every 24 hours, and previous usernames are held for 7 days before others can claim them.
+
+## Cookies
+
+AevumFlow uses only essential cookies. There is no advertising or analytics cookie, and the site does not ask you to accept optional cookies. A notice at the bottom of the page explains this until you choose **Got it**. The choice is remembered in this browser.
+
+| Cookie | What it does | How long |
+| --- | --- | --- |
+| `next-auth.session-token` (or `__Secure-next-auth.session-token` on HTTPS) | Keeps you signed in | 30 days |
+| `next-auth.csrf-token` (or `__Host-next-auth.csrf-token` on HTTPS) | Protects the sign-in form | Until the browser session ends |
+| `next-auth.callback-url` (or `__Secure-next-auth.callback-url` on HTTPS) | Returns you to the page that asked you to sign in | Until the browser session ends |
+| `next-auth.state` and `next-auth.pkce.code_verifier` | Used only while signing in with GitHub, and only when GitHub sign-in is configured | 15 minutes |
+| `next-auth.nonce` | Used only while signing in with GitHub, and only when GitHub sign-in is configured | Until the browser session ends |
+| `aevumflow-workspace` | Remembers the current workspace | 1 year |
+| `aevumflow_locale` | Remembers English or Bahasa Melayu | 1 year |
+
+The session, sign-in, and workspace cookies are httpOnly, so page scripts cannot read them. Clearing cookies signs you out and forgets the current workspace and language.
+
+## Language
+
+Use the **EN / BM** switch to change the interface between English and Bahasa Melayu. It is in the top bar when you are signed out and in the account menu when you are signed in, and your choice is remembered in the browser. Every page is translated, including Admin, Statistics, form-rule messages, and the messages shown after an action. Emails and your own content (video titles, workspace names) stay as written.
+
+## Activity & Audit Logs
+
+**Settings → Recent activity** lists your own sign-ins, sign-outs, wrong passwords entered for your account, email verification and resends, password reset requests, sign-in codes emailed to you, email and password codes you requested or entered, cancelled changes, authenticator app setup, profile, privacy, password, email, and two-step sign-in changes, personal API keys created, changed, or revoked, the workspace you switched to, and what you did to videos, folders, and workspaces. Entries are kept for 180 days, grouped by day, and shown in your local time.
+
+Workspace Owners and Admins also get **Workspace audit log** (`/workspace/audit`, linked from **Workspace settings**). It covers the workspace being created, videos removed from Trash automatically after 30 days, renames, invites, members joining, leaving, being removed, or changing role, folder creation, privacy, membership, and deletion, video uploads, edits, audience changes, Trash, restores, and permanent deletes, and workspace API keys created, changed, revoked, or disabled by staff, including changes the super admin made to the workspace's content. It never shows IP addresses, and a folder's name is shown only to the workspace Owner, the person who made the change, and members who can open that folder.
+
+## API Keys
+
+Create API keys in **API keys** (`/api-keys`) to play videos you have access to in external HLS players by appending `?key=<your-key>` to the `master.m3u8` URL. Keys default to 3 months of validity unless you choose a custom date or disable expiry.
+
+## Trash
+
+Deleting a video moves it to **Trash** (`/trash`, under your workspace in the account menu) for 30 days before permanent deletion. Trashed videos are hidden and unplayable, but still count toward storage (shown as a separate red segment on Statistics). You can restore a video or choose **Delete forever** at any time before the 30 days expire.

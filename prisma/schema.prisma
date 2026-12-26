@@ -1,11 +1,10 @@
 generator client {
-  provider      = "prisma-client-js"
-  binaryTargets = ["native", "linux-arm64-openssl-1.1.x"]
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
 }
 
 datasource db {
   provider = "sqlite"
-  url      = env("DATABASE_URL")
 }
 
 model VideoVersion {
@@ -21,6 +20,7 @@ model VideoVersion {
 
 model Video {
   id           Int            @id @default(autoincrement())
+  publicId     String         @unique @default(uuid())
   title        String
   filename     String
   path         String
@@ -29,18 +29,195 @@ model Video {
   folderID     Int?
   isProcessing Boolean        @default(true)
   isReady      Boolean        @default(false)
+  visibility   VideoVisibility @default(WORKSPACE)
+  ownerId      String? // User who uploaded/owns the video
+  workspaceId  String
+  viewCount    Int            @default(0)
+  // Local bytes (vod, manifest, preview GIF) cached at encode completion. Null until measured.
+  storageBytes Float?
+  trashedAt    DateTime?
   createdAt    DateTime       @default(now())
   folder       Folder?        @relation(fields: [folderID], references: [id])
+  owner        User?          @relation(fields: [ownerId], references: [id])
+  workspace    Workspace      @relation(fields: [workspaceId], references: [id])
   versions     VideoVersion[]
+  playbackDedupes PlaybackDedupe[]
+  allowedUsers VideoAllowedUser[]
+  processingJobs ProcessingJob[]
+  tags         VideoTag[]
+
+  @@index([workspaceId])
+  @@index([trashedAt])
+  @@index([visibility, trashedAt, createdAt])
+  @@index([folderID])
+  @@index([ownerId])
+}
+
+enum ProcessingJobType {
+  THUMBNAIL
+  ENCODE
+}
+
+enum ProcessingJobStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+model ProcessingJob {
+  id          Int                 @id @default(autoincrement())
+  videoId     Int
+  type        ProcessingJobType
+  status      ProcessingJobStatus @default(PENDING)
+  stage       String?
+  error       String?
+  attempts    Int                 @default(0)
+  startedAt   DateTime?
+  heartbeatAt DateTime?
+  workerId    String?
+  completedAt DateTime?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  video       Video               @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@unique([videoId, type])
+  @@index([type, status, createdAt])
+}
+
+// People who can also watch a video, on any scope except PUBLIC.
+model VideoAllowedUser {
+  videoId   Int
+  userId    String
+  createdAt DateTime @default(now())
+  video     Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([videoId, userId])
+  @@index([userId])
+}
+
+model Tag {
+  id        Int        @id @default(autoincrement())
+  name      String     @unique
+  createdAt DateTime   @default(now())
+  videos    VideoTag[]
+}
+
+model VideoTag {
+  videoId   Int
+  tagId     Int
+  createdAt DateTime @default(now())
+  video     Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  tag       Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([videoId, tagId])
+  @@index([tagId])
 }
 
 model Folder {
-  id        Int      @id @default(autoincrement())
-  name      String   @unique
-  path      String   @unique
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  Video     Video[]
+  id           Int              @id @default(autoincrement())
+  publicId     String           @unique @default(uuid())
+  name         String
+  // Unique id: /<workspace-uuid>/<folder-uuid>. Not a storage path: videos live under
+  // /<workspace-uuid>/<video-uuid>, whether or not they are in a folder.
+  path         String           @unique
+  visibility   FolderVisibility @default(INVITATION)
+  // The creator. Only they manage the folder's privacy and member list.
+  ownerId      String?
+  workspaceId  String
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  owner        User?            @relation(fields: [ownerId], references: [id])
+  workspace    Workspace        @relation(fields: [workspaceId], references: [id])
+  Video        Video[]
+  members      FolderMember[]
+
+  @@unique([workspaceId, name])
+}
+
+enum FolderVisibility {
+  WORKSPACE
+  PRIVATE
+  INVITATION
+}
+
+enum VideoVisibility {
+  PUBLIC
+  WORKSPACE
+  FOLDER
+  PRIVATE
+}
+
+enum FolderMemberRole {
+  ADMIN
+  MEMBER
+}
+
+// Only members open a folder and watch its FOLDER videos. Members must belong to the folder's workspace.
+model FolderMember {
+  folderId  Int
+  userId    String
+  role      FolderMemberRole @default(MEMBER)
+  createdAt DateTime         @default(now())
+  folder    Folder           @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([folderId, userId])
+  @@index([userId])
+}
+
+enum WorkspaceRole {
+  OWNER
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
+model Workspace {
+  id        String            @id @default(uuid())
+  name      String
+  // The workspace's single super user. Their membership row has role OWNER.
+  ownerId   String
+  createdAt DateTime          @default(now())
+  owner     User              @relation("WorkspaceOwner", fields: [ownerId], references: [id])
+  members   WorkspaceMember[]
+  invites   WorkspaceInvite[]
+  folders   Folder[]
+  videos    Video[]
+  apiKeys   ApiKey[]
+  auditLogs AuditLog[]        @relation("AuditLogWorkspace")
+
+  @@index([ownerId])
+}
+
+model WorkspaceMember {
+  workspaceId String
+  userId      String
+  role        WorkspaceRole
+  createdAt   DateTime      @default(now())
+  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([workspaceId, userId])
+  @@index([userId])
+}
+
+model WorkspaceInvite {
+  id          String        @id @default(cuid())
+  workspaceId String
+  tokenHash   String        @unique
+  // Set for an emailed invite, which only that address can accept once.
+  email       String?
+  role        WorkspaceRole
+  invitedById String?
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime      @default(now())
+  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
 }
 
 model Account {
@@ -70,15 +247,160 @@ model Session {
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
+/// Failed password sign-in counter for one account (`user:<id>` or `name:<identifier>`) or one client IP (`ip:<address>`).
+model LoginThrottle {
+  key         String    @id
+  failures    Int       @default(0)
+  windowStart DateTime  @default(now())
+  lockedUntil DateTime?
+
+  @@index([windowStart])
+}
+
+model UserSession {
+  id         String    @id @default(cuid())
+  userId     String
+  userAgent  String?
+  ipAddress  String?
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+}
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  USER
+  VIEWER
+}
+
+enum Permission {
+  VIDEO_CREATE
+  VIDEO_READ
+  VIDEO_UPDATE
+  VIDEO_DELETE
+  FOLDER_CREATE
+  FOLDER_READ
+  FOLDER_UPDATE
+  FOLDER_DELETE
+}
+
+model RolePermission {
+  role       Role
+  permission Permission
+
+  @@id([role, permission])
+}
+
 model User {
   id             String    @id @default(cuid())
   name           String?
+  firstName      String?
+  middleName     String?
+  lastName       String?
+  username       String    @unique @default(uuid())
+  dateOfBirth    DateTime?
+  usernameChangedAt DateTime?
   email          String?   @unique
   hashedPassword String? // Make sure this line exists
   emailVerified  DateTime?
   image          String?
+  totpEnabled    Boolean   @default(false)
+  totpSecret     String?
+  emailTwoFactorEnabled Boolean @default(false)
+  isPrivate      Boolean   @default(false)
+  bannedAt       DateTime?
+  banExpiresAt   DateTime?
+  banReason      String?
+  role           Role      @default(VIEWER)
   accounts       Account[]
   sessions       Session[]
+  userSessions   UserSession[]
+  videos         Video[] // Videos owned by this user
+  folders        Folder[] // Folders owned by this user
+  folderMemberships FolderMember[]
+  videoAccess    VideoAllowedUser[]
+  apiKeys        ApiKey[]
+  accountChangeChallenges AccountChangeChallenge[]
+  loginTwoFactorChallenges LoginTwoFactorChallenge[]
+  previousUsernames PreviousUsername[]
+  ownedWorkspaces Workspace[]      @relation("WorkspaceOwner")
+  workspaces      WorkspaceMember[]
+  auditLogs       AuditLog[]       @relation("AuditLogActor")
+}
+
+model PreviousUsername {
+  id         Int      @id @default(autoincrement())
+  username   String   @unique
+  userId     String
+  releasedAt DateTime
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([releasedAt])
+}
+
+model LoginTwoFactorChallenge {
+  id        String   @id @default(cuid())
+  userId    String
+  codeHash  String
+  expiresAt DateTime
+  attempts  Int      @default(0)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model AccountChangeChallenge {
+  id        String   @id @default(cuid())
+  userId    String
+  purpose   String
+  target    String?
+  salt      String
+  codeHash  String
+  attempts  Int      @default(0)
+  expires   DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+}
+
+model ApiKey {
+  id          String     @id @default(cuid())
+  userId      String
+  workspaceId String?
+  name        String
+  prefix      String
+  keyHash     String     @unique
+  allowedOrigin String?
+  useCount    Int        @default(0)
+  lastUsedAt  DateTime?
+  expiresAt   DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime   @default(now())
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace   Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([workspaceId])
+}
+
+model PlaybackDedupe {
+  videoId   Int
+  viewerKey String
+  countedAt DateTime
+  video     Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@id([videoId, viewerKey])
+  @@index([countedAt])
 }
 
 model VerificationToken {
@@ -87,4 +409,55 @@ model VerificationToken {
   expires    DateTime
 
   @@unique([identifier, token])
+}
+
+model SiteSettings {
+  id                          Int      @id
+  requireEmailVerification    Boolean  @default(false)
+  requireApiKeyForPublic      Boolean  @default(false)
+  requireEmailChangeCode      Boolean  @default(true)
+  requirePasswordChangeCode   Boolean  @default(true)
+  homeHoverPreview            String   @default("zoom")
+  smtpHost                    String?
+  smtpPort                    Int?
+  smtpSecure                  Boolean?
+  smtpUser                    String?
+  smtpPassword                String?
+  smtpFrom                    String?
+  smtpFromName                String?
+  smtpTlsRejectUnauthorized   Boolean  @default(true)
+  smtpEnabled                 Boolean  @default(true)
+  encodeWorkerConcurrency     Int      @default(1)
+  thumbnailWorkerConcurrency  Int      @default(1)
+  maxUploadSizeMb             Int      @default(100)
+}
+
+enum AuditScope {
+  ADMIN
+  WORKSPACE
+  USER
+}
+
+model AuditLog {
+  id          String     @id @default(cuid())
+  createdAt   DateTime   @default(now())
+  scope       AuditScope
+  action      String
+  actorId     String?
+  actorLabel  String?
+  workspaceId String?
+  targetType  String?
+  targetId    String?
+  targetLabel String?
+  ip          String?
+  userAgent   String?
+  metadata    String?
+  actor       User?      @relation("AuditLogActor", fields: [actorId], references: [id], onDelete: SetNull)
+  workspace   Workspace? @relation("AuditLogWorkspace", fields: [workspaceId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([actorId, createdAt])
+  @@index([workspaceId, createdAt])
+  @@index([scope, createdAt])
+  @@index([action, createdAt])
 }

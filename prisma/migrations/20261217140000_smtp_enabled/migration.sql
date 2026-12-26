@@ -1,0 +1,1 @@
+ALTER TABLE "SiteSettings" ADD COLUMN "smtpEnabled" BOOLEAN NOT NULL DEFAULT true;

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Button } from "./ui/button";
-import { Upload, Home, FolderIcon } from "lucide-react";
+import { Upload, Compass, FolderIcon } from "lucide-react";
 import { AuthStatus } from "./auth-status";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -11,16 +11,16 @@ export default function Navbar() {
                 <div className="flex h-16 items-center justify-between">
                     <div className="flex items-center">
                         <Link href="/" className="text-xl font-bold inline-flex items-center gap-2">
-                            <span className="w-1.5 h-1.5 bg-primary rounded-full translate-y-[1px]" />
+                            <span className="w-1.5 h-1.5 bg-primary rounded-full translate-y-px" />
                             AevumFlow
                         </Link>
                     </div>
 
                     <div className="flex items-center gap-4">
                         <Button asChild variant="ghost" size="sm">
-                            <Link href="/" className="flex items-center gap-2">
-                                <Home size={18} />
-                                <span className="hidden sm:inline">Home</span>
+                            <Link href="/explore" className="flex items-center gap-2">
+                                <Compass size={18} />
+                                <span className="hidden sm:inline">Explore</span>
                             </Link>
                         </Button>
                         <Button asChild variant="ghost" size="sm">

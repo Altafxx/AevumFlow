@@ -1,367 +1,233 @@
 "use client";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
-// import { FormDescription, } from "@/components/ui/form"
-import { Textarea } from "@/components/ui/textarea";
-import { LoaderPinwheel, Plus, Upload as UploadIcon, FileVideo, Folder as FolderIcon, X } from "lucide-react";
-import { useEffect, useState } from "react";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Separator } from "@/components/ui/separator";
+import { Form } from "@/components/ui/form"
+import { LoaderPinwheel, Upload as UploadIcon } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { zodResolver } from "@hookform/resolvers/zod"
-import { useForm } from "react-hook-form"
+import { useForm, useFormState, useWatch } from "react-hook-form"
 import { z } from "zod";
-import { uploadVideo } from "@/app/action/video";
-import { createFolder, fetchFolders } from "@/app/action/folder";
+import { fetchMaxUploadSizeMb } from "@/app/action/settings";
+import { createUploadFormSchema, uploadFormSchema } from "@/lib/schemas/video";
+import { DEFAULT_MAX_UPLOAD_SIZE_MB } from "@/lib/upload-limit";
+import { postVideoUpload } from "@/components/upload/upload-request";
+import { fetchFolders } from "@/app/action/folder";
 import { useRouter } from 'next/navigation'
-import { Label } from "@/components/ui/label";
+import { useI18n } from "@/components/i18n-provider";
+import { AllowedUserIdsField, VisibilityChoice } from "@/components/visibility-choice";
+import { DEFAULT_VIDEO_VISIBILITY, VideoVisibility } from "@/lib/video-visibility";
+import { ensurePlaceholderThumbnail } from "@/lib/draw-placeholder-thumbnail";
+import { beginActiveUpload, hasActiveUpload, subscribeActiveUploads } from "@/lib/active-upload";
+import { fetchWorkspaceNav } from "@/app/action/workspace-settings";
+import { titleFromFileName } from "@/components/upload/upload-helpers";
+import { UploadDropZone } from "@/components/upload/upload-drop-zone";
+import { NO_FOLDER, UploadDetailsFields, UploadFolder } from "@/components/upload/upload-details-fields";
+import { NewFolderDialog } from "@/components/upload/new-folder-dialog";
+import { UploadBlocked, UploadLoading } from "@/components/upload/upload-blocked";
 
-interface Folder {
-    id: number;
-    name: string;
-}
-
+/** Video upload page for users with upload permission in the current workspace, supporting folder creation and audience selection. */
 export default function Upload() {
-    const [folders, setFolders] = useState<Folder[]>([]);
-    const [isFetch, setFetch] = useState<boolean>(false);
-    const [isSelectDisabled, setSelectDisabled] = useState<boolean>(false);
+    const { t } = useI18n();
+    const [folders, setFolders] = useState<UploadFolder[]>([]);
     const [isUploading, setIsUploading] = useState<boolean>(false);
     const [isDialogOpen, setIsDialogOpen] = useState<boolean>(false);
-    const [selectedFolder, setSelectedFolder] = useState<string>(""); // Add this state
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
+    const [visibility, setVisibility] = useState<VideoVisibility>(DEFAULT_VIDEO_VISIBILITY);
+    const [allowedUsers, setAllowedUsers] = useState<string[]>([]);
     const router = useRouter();
+    const [access, setAccess] = useState<{ canUpload: boolean; canCreateFolder: boolean; workspaceName: string | null } | null>(null);
 
-    const formSchema = z.object({
-        title: z
-            .string()
-            .min(2)
-            .max(50),
-        description: z
-            .string()
-            .optional(),
-        folder: z
-            .string()
-            .optional(),
-        video: z
-            .any()
-            .refine((files) => files instanceof FileList, {
-                message: "Please upload a video.",
-            })
-            .refine((files) => files?.length > 0, {
-                message: "Please upload at least one video.",
-            })
-            .refine((files) => files[0]?.type.startsWith("video/"), {
-                message: "Please upload a valid video file.",
-            })
-            .refine((files) => files[0]?.size <= 100 * 1024 * 1024, {
-                message: "Video size must be less than 100MB.",
-            })
-    })
+    useEffect(() => subscribeActiveUploads(setIsUploading), []);
 
-    const form = useForm<z.infer<typeof formSchema>>({
-        resolver: zodResolver(formSchema),
+    useEffect(() => {
+        fetchWorkspaceNav()
+            .then((nav) => setAccess({
+                canUpload: nav?.canUpload ?? false,
+                canCreateFolder: nav?.canCreateFolder ?? false,
+                workspaceName: nav?.current.name ?? null,
+            }))
+            .catch(() => setAccess({ canUpload: false, canCreateFolder: false, workspaceName: null }));
+    }, []);
+
+    const [maxUploadSizeMb, setMaxUploadSizeMb] = useState(DEFAULT_MAX_UPLOAD_SIZE_MB);
+
+    useEffect(() => {
+        fetchFolders()
+            .then((folderData) => {
+                if (Array.isArray(folderData)) setFolders(folderData);
+            })
+            .catch((error) => console.error("Error fetching folders:", error));
+        fetchMaxUploadSizeMb()
+            .then((limit) => {
+                if (typeof limit === "number" && limit > 0) setMaxUploadSizeMb(limit);
+            })
+            .catch((error) => console.error("Error fetching upload limit:", error));
+    }, []);
+
+    const previewUrl = useMemo(() => (selectedFile ? URL.createObjectURL(selectedFile) : null), [selectedFile]);
+    useEffect(() => () => {
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+    }, [previewUrl]);
+
+    const activeUploadFormSchema = useMemo(() => createUploadFormSchema(maxUploadSizeMb), [maxUploadSizeMb]);
+
+    const form = useForm<z.input<typeof uploadFormSchema>, unknown, z.output<typeof uploadFormSchema>>({
+        resolver: zodResolver(activeUploadFormSchema),
         defaultValues: {
             title: "",
-            folder: "", // Add default value for folder
+            description: "",
+            tags: "",
+            folder: "",
         },
     })
 
-    const videoRef = form.register("video");
+    useEffect(() => {
+        form.register("video");
+    }, [form]);
+    const selectedFolder = useWatch({ control: form.control, name: "folder" }) ?? "";
+    const { errors } = useFormState({ control: form.control, name: "video" });
+    const videoError = errors.video?.message;
+
+    const chooseFiles = (files: FileList | null) => {
+        const file = files?.[0] ?? null;
+        if (!files || !file) return;
+        form.setValue("video", files, { shouldValidate: true });
+        setSelectedFile(file);
+        if (!form.getValues("title")) {
+            form.setValue("title", titleFromFileName(file.name), { shouldValidate: true });
+        }
+    };
 
     const clearSelectedFile = () => {
         setSelectedFile(null);
-        // Reset the file input
-        const fileInput = document.getElementById("video") as HTMLInputElement;
-        if (fileInput) {
-            fileInput.value = "";
-        }
-        // Reset the form field
+        const input = document.getElementById("video") as HTMLInputElement | null;
+        if (input) input.value = "";
         form.setValue("video", null as unknown as FileList);
     };
 
-    useEffect(() => {
-        const getFolders = async () => {
-            if (!isFetch) {
-                try {
-                    const folderData = await fetchFolders();
-                    if (Array.isArray(folderData) && folderData.length > 0) {
-                        setFolders(folderData);
-                    }
-
-                    setFetch(true);
-                } catch (error) {
-                    setFetch(true);
-
-                    console.error('Error fetching folders:', error);
-                }
-            }
-        };
-        getFolders();
-    }, [isFetch]);
-
-    const submitFolder = async (e: HTMLInputElement) => {
-        const res = await createFolder(e.value);
-
-        if (res instanceof Error) {
-            toast.error(res.message);
-            return;
-        }
-
-        const newFolderId = res.folder.id.toString();
-        setFolders([...folders, res.folder]);
-        setSelectedFolder(newFolderId);
-        form.setValue('folder', newFolderId);
-
-        toast.success(res.message);
-        setIsDialogOpen(false);
-        setSelectDisabled(false);
-    }
-
-    const onSubmit = async (data: z.infer<typeof formSchema>) => {
-        const { title, description, video, folder } = data;
-
-        try {
-            toast.promise(
-                uploadVideo(title, video[0], description, folder).then(() => router.refresh()),
-                {
-                    loading: 'Uploading video...',
-                    success: 'Video uploaded successfully',
-                    error: (err) => `Upload failed: ${err.message}`
-                }
-            );
-
-            form.resetField("video");
-
-            setIsUploading(false);
-        } catch (error) {
-            console.error(error);
-            toast.error("Failed to start upload");
-            setIsUploading(false);
-        }
-    }
-
-    const handleKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
-        if (e.key === 'Enter') {
-            e.preventDefault();
-            const input = e.currentTarget;
-            submitFolder(input);
-        }
+    const chooseFolder = (value: string) => {
+        const folder = value === NO_FOLDER ? "" : value;
+        form.setValue("folder", folder);
+        if (!folder && visibility === VideoVisibility.FOLDER) setVisibility(DEFAULT_VIDEO_VISIBILITY);
     };
 
+    const addCreatedFolder = (folder: UploadFolder) => {
+        setFolders((current) => [folder, ...current]);
+        form.setValue("folder", folder.id.toString());
+    };
+
+    const onSubmit = async (data: z.infer<typeof uploadFormSchema>) => {
+        if (hasActiveUpload()) return
+        const { title, description, tags, video, folder } = data;
+        const finishUpload = beginActiveUpload()
+
+        try {
+            try {
+                await ensurePlaceholderThumbnail();
+            } catch (error) {
+                console.error("Could not create the placeholder thumbnail", error);
+            }
+
+            await toast.promise(
+                postVideoUpload(
+                    {
+                        title,
+                        video: video[0],
+                        description,
+                        folder: folder || undefined,
+                        visibility,
+                        allowedUsers: visibility === VideoVisibility.PRIVATE ? allowedUsers : [],
+                        tags,
+                    },
+                    (status) => t("upload.requestFailed", { status }),
+                ).then((result) => {
+                    if ("error" in result) throw new Error(result.error)
+                    return router.refresh()
+                }),
+                {
+                    loading: t("upload.uploading"),
+                    success: t("upload.done"),
+                    error: (err) => t("upload.failed", { message: err.message })
+                }
+            ).unwrap()
+
+            form.reset({ title: "", description: "", tags: "", folder: data.folder ?? "" });
+            clearSelectedFile();
+        } catch (error) {
+            console.error(error);
+        } finally {
+            finishUpload()
+        }
+    }
+
+    if (!access) return <UploadLoading />
+
+    if (!access.canUpload) return <UploadBlocked workspaceName={access.workspaceName} />
+
     return (
-        <main className="flex flex-col min-h-screen place-items-center py-24">
-            <div className="max-w-2xl w-full space-y-8">
-                <div className="text-center space-y-4">
-                    <div className="h-20 w-20 bg-primary/10 rounded-full flex items-center justify-center mx-auto">
-                        <UploadIcon size={32} className="text-primary" />
-                    </div>
-                    <h1 className="text-3xl font-bold">Upload Video</h1>
-                    <p className="text-muted-foreground">Share your video with the world. Add details to help people discover your content.</p>
-                </div>
+        <main className="relative isolate mx-auto w-full max-w-6xl pb-24 pt-10 sm:pt-14">
+            <div aria-hidden className="fixed inset-0 -z-10 bg-background" />
+            <header>
+                <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{t("upload.title")}</h1>
+                <p className="mt-2 text-muted-foreground">
+                    {access.workspaceName ? <>{t("upload.to")} <span className="font-medium text-foreground">{access.workspaceName}</span>. </> : null}
+                    {t("upload.limits", { size: maxUploadSizeMb })}
+                </p>
+            </header>
 
-                <div className="bg-card/50 backdrop-blur-sm border rounded-lg p-6">
-                    <Form {...form}>
-                        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-                            <FormField
-                                control={form.control}
-                                name="video"
-                                render={() => (
-                                    <FormItem>
-                                        <FormLabel>Video File</FormLabel>
-                                        <FormControl>
-                                            <div className="border-2 border-dashed rounded-lg p-6 text-center hover:border-primary/50 transition-colors relative">
-                                                {selectedFile && (
-                                                    <Button
-                                                        type="button"
-                                                        variant={"ghost"}
-                                                        onClick={(e) => {
-                                                            e.preventDefault();
-                                                            clearSelectedFile();
-                                                        }}
-                                                        className="absolute right-2 top-2 p-1.5 rounded-full aspect-square"
-                                                    >
-                                                        <X size={14} />
-                                                    </Button>
-                                                )}
-                                                <Input
-                                                    id="video"
-                                                    type="file"
-                                                    {...videoRef}
-                                                    className="hidden"
-                                                    onChange={(e) => {
-                                                        videoRef.onChange(e);
-                                                        setSelectedFile(e.target.files?.[0] || null);
-                                                    }}
-                                                />
-                                                <label htmlFor="video" className="cursor-pointer space-y-2 flex flex-col items-center">
-                                                    <FileVideo size={32} className="text-muted-foreground" />
-                                                    {selectedFile ? (
-                                                        <div className="space-y-1">
-                                                            <div className="text-sm font-medium">
-                                                                {selectedFile.name}
-                                                            </div>
-                                                            <div className="text-xs text-muted-foreground">
-                                                                {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB
-                                                            </div>
-                                                        </div>
-                                                    ) : (
-                                                        <>
-                                                            <div className="text-sm font-medium">
-                                                                Drag and drop or click to upload
-                                                            </div>
-                                                            <div className="text-xs text-muted-foreground">
-                                                                MP4, MOV, or WebM (Max 100MB)  {/* Changed from 10GB */}
-                                                            </div>
-                                                        </>
-                                                    )}
-                                                </label>
-                                            </div>
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
+            <Form {...form}>
+                <form onSubmit={form.handleSubmit(onSubmit)} className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_24rem]">
+                    <UploadDropZone
+                        previewUrl={previewUrl}
+                        selectedFile={selectedFile}
+                        isUploading={isUploading}
+                        videoError={videoError}
+                        onChooseFiles={chooseFiles}
+                        onClear={clearSelectedFile}
+                    />
 
-                            <div className="space-y-6">
-                                <FormField
-                                    control={form.control}
-                                    name="title"
-                                    render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel>Title</FormLabel>
-                                            <FormControl>
-                                                <Input placeholder="Give your video a title" {...field} />
-                                            </FormControl>
-                                            <FormMessage />
-                                        </FormItem>
-                                    )}
-                                />
+                    <div className="min-w-0 space-y-6">
+                        <UploadDetailsFields
+                            form={form}
+                            folders={folders}
+                            isUploading={isUploading}
+                            canCreateFolder={access.canCreateFolder}
+                            onFolderChange={chooseFolder}
+                            onNewFolder={() => setIsDialogOpen(true)}
+                        />
 
-                                <FormField
-                                    control={form.control}
-                                    name="description"
-                                    render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel>Description</FormLabel>
-                                            <FormControl>
-                                                <Textarea
-                                                    placeholder="Tell viewers about your video"
-                                                    className="resize-none"
-                                                    {...field}
-                                                />
-                                            </FormControl>
-                                            <FormMessage />
-                                        </FormItem>
-                                    )}
-                                />
-
-                                <FormField
-                                    control={form.control}
-                                    name="folder"
-                                    render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel>Folder</FormLabel>
-                                            <FormControl>
-                                                <Select
-                                                    value={selectedFolder || field.value}
-                                                    onValueChange={(value) => {
-                                                        setSelectedFolder(value);
-                                                        field.onChange(value);
-                                                    }}
-                                                >
-                                                    <SelectTrigger>
-                                                        <SelectValue placeholder="Select a folder">
-                                                            {folders.find(f => f.id.toString() === (selectedFolder || field.value))?.name || "Select a folder"}
-                                                        </SelectValue>
-                                                    </SelectTrigger>
-                                                    <SelectContent>
-                                                        {folders.map((folder) => (
-                                                            <SelectItem
-                                                                key={folder.id}
-                                                                value={folder.id.toString()}
-                                                                disabled={isSelectDisabled}
-                                                            >
-                                                                <div className="flex items-center gap-2">
-                                                                    <FolderIcon size={16} />
-                                                                    {folder.name}
-                                                                </div>
-                                                            </SelectItem>
-                                                        ))}
-                                                        {folders.length === 0 && (
-                                                            <SelectItem value="0" disabled>No folders available</SelectItem>
-                                                        )}
-                                                        <Separator className="my-2" />
-                                                        <Dialog
-                                                            open={isDialogOpen}
-                                                            onOpenChange={(open) => {
-                                                                setIsDialogOpen(open);
-                                                                setSelectDisabled(open);
-                                                            }}
-                                                        >
-                                                            <DialogTrigger asChild>
-                                                                <Button variant="ghost" className="w-full">
-                                                                    <Plus className="mr-2 h-4 w-4" />
-                                                                    Create folder
-                                                                </Button>
-                                                            </DialogTrigger>
-                                                            <DialogContent>
-                                                                <DialogHeader>
-                                                                    <DialogTitle>Create Folder</DialogTitle>
-                                                                    <DialogDescription>
-                                                                        Create a new folder to organize your videos
-                                                                    </DialogDescription>
-                                                                </DialogHeader>
-                                                                <div className="space-y-4 py-4">
-                                                                    <div className="space-y-2">
-                                                                        <Label htmlFor="name">Folder Name</Label>
-                                                                        <Input
-                                                                            id="name"
-                                                                            placeholder="Enter folder name"
-                                                                            onKeyDown={handleKeyPress}
-                                                                        />
-                                                                    </div>
-                                                                </div>
-                                                                <DialogFooter>
-                                                                    <Button
-                                                                        onClick={() => submitFolder(document.getElementById("name") as HTMLInputElement)}
-                                                                    >
-                                                                        Create Folder
-                                                                    </Button>
-                                                                </DialogFooter>
-                                                            </DialogContent>
-                                                        </Dialog>
-                                                    </SelectContent>
-                                                </Select>
-                                            </FormControl>
-                                            <FormMessage />
-                                        </FormItem>
-                                    )}
-                                />
-                            </div>
-
-                            <Button
-                                type="submit"
+                        <fieldset className="space-y-3" disabled={isUploading}>
+                            <legend className="mb-2 text-sm font-medium">{t("visibility.whoCanWatch")}</legend>
+                            <VisibilityChoice
+                                name="upload-visibility"
+                                value={visibility}
+                                onChange={setVisibility}
+                                inFolder={Boolean(selectedFolder)}
                                 disabled={isUploading}
-                                className="w-full"
-                            >
-                                {isUploading ? (
-                                    <>
-                                        <LoaderPinwheel className="mr-2 h-4 w-4 animate-spin" />
-                                        Uploading...
-                                    </>
-                                ) : (
-                                    <>
-                                        <UploadIcon className="mr-2 h-4 w-4" />
-                                        Upload Video
-                                    </>
-                                )}
-                            </Button>
-                        </form>
-                    </Form>
-                </div>
-            </div>
+                            />
+                            {visibility === VideoVisibility.PRIVATE && (
+                                <AllowedUserIdsField id="upload-allow-user" value={allowedUsers} onChange={setAllowedUsers} />
+                            )}
+                        </fieldset>
+
+                        <Button type="submit" disabled={isUploading} className="w-full">
+                            {isUploading ? (
+                                <>
+                                    <LoaderPinwheel className="h-4 w-4 animate-spin" />
+                                    {t("upload.uploading")}
+                                </>
+                            ) : (
+                                <>
+                                    <UploadIcon className="h-4 w-4" />
+                                    {t("upload.submit")}
+                                </>
+                            )}
+                        </Button>
+                    </div>
+                </form>
+            </Form>
+
+            <NewFolderDialog open={isDialogOpen} onOpenChange={setIsDialogOpen} onCreated={addCreatedFolder} />
         </main>
     );
 }

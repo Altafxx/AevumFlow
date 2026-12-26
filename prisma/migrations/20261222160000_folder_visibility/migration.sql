@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "Folder" ADD COLUMN "visibility" TEXT NOT NULL DEFAULT 'INVITATION';

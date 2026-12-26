@@ -1,0 +1,125 @@
+---
+title: Developer Guide
+description: Architecture, local development with Bun and Docker hot reload, worker queues, and testing.
+---
+
+## Cookies
+
+The app sets only essential cookies. NextAuth owns the session, CSRF, callback, and GitHub OAuth cookies. `aevumflow-workspace` is an httpOnly cookie set in `src/lib/workspace.ts`. `aevumflow_locale` is set by `I18nProvider`. The cookie notice (`src/components/cookie-notice.tsx`) records dismissal in localStorage under `aevumflow_cookie_notice`. Do not add analytics or advertising cookies without a consent choice that keeps those cookies off until the visitor accepts.
+
+## Architecture Overview
+
+AevumFlow runs as a multi-service Docker Compose stack (`name: aevumflow`):
+
+| Service | Purpose |
+| --- | --- |
+| `video` | NGINX with the Kaltura VOD module on port `3000`, proxying to `app` and serving HLS streams |
+| `app` | Next.js App Router application (Node.js 24 runtime, Prisma 7 + SQLite) |
+| `worker-encode` | FFmpeg transcoding worker generating HLS renditions and hover previews |
+| `worker-thumbnail` | Generates video thumbnails and uploads them to private MinIO storage |
+| `valkey` | Optional Valkey 8 job queue backend (`QUEUE_BACKEND=valkey`) |
+| `minio` | Private S3-compatible bucket for thumbnails, bound to localhost |
+
+## Package Manager & Local Commands
+
+AevumFlow uses **Bun** for dependency management and scripts, with **Node.js 24** as the runtime for `better-sqlite3`, Next.js, workers, and Vitest:
+
+```bash
+bun install
+bunx prisma generate
+bun run typecheck
+bun run lint
+bun run test
+```
+
+## Development Docker (Hot Reload)
+
+Use the development compose override so `app` runs `bun run dev` (Next.js Turbopack) with live-mounted source files:
+
+```bash
+env -u DATABASE_URL docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+```
+
+- Edits under `src/`, `content/`, and `public/` hot-reload immediately.
+- Only rebuild when `package.json`, `bun.lock`, or a Dockerfile changes.
+- Always unset `DATABASE_URL` (`env -u DATABASE_URL`) before Docker and Prisma commands so a shell variable doesn't override `.env`.
+
+## Production Docker
+
+To build and run the compiled production image locally:
+
+```bash
+env -u DATABASE_URL docker compose up -d --build
+```
+
+The app and worker images install `better-sqlite3` from its Node 24 musl prebuild during `bun install`. `scripts/ensure-better-sqlite3.sh` checks that Node can open an in-memory database, and fetches that prebuild again only if the check fails.
+
+## Job Queue Backends (Valkey & SQLite)
+
+`src/lib/video-queue.ts` supports both Valkey (`QUEUE_BACKEND=valkey`, `VALKEY_URL=redis://valkey:6379`) and SQLite (`QUEUE_BACKEND=sqlite`). Any changes to enqueueing, claiming, stage reporting, retries, cleanup, or completion must keep both paths behaviorally equivalent.
+
+- Workers heartbeat each RUNNING job every poll and while draining at shutdown, and stamp their `workerId` (`WORKER_ID` or hostname) on claim. A job whose heartbeat is older than `JOB_LEASE_MS` (2 minutes, `src/lib/worker-limits.ts`) is treated as abandoned. Live jobs of other replicas are never re-queued, while a restarting worker immediately reclaims its own jobs on startup.
+- An abandoned job interrupted during its third attempt (`MAX_JOB_ATTEMPTS` in `src/lib/worker-limits.ts`) is marked FAILED instead of re-queued. Retrying a video gives it three fresh attempts.
+- `worker-encode` and `worker-thumbnail` have `stop_grace_period` values (3900s and 330s) in `docker-compose.yml`, above their ffmpeg timeouts, so an in-flight run can finish on `docker stop`.
+- Thumbnails are taken at `min(2s, duration / 2)` using an ffprobe duration (`src/lib/thumbnail-timemark.ts`), so clips shorter than 2 seconds still get a frame.
+- A failed encode removes its partial renditions, manifest and `VideoVersion` rows through `removeEncodeOutputs` (`src/lib/encode-outputs.ts`).
+- ffmpeg runs are killed after `FFMPEG_ENCODE_TIMEOUT_SECONDS` (default 3600) or `FFMPEG_THUMBNAIL_TIMEOUT_SECONDS` (default 300). The worker services in `docker-compose.yml` pass these through; recreate them after changing the values.
+- Workers call the `ffmpeg` and `ffprobe` binaries directly through `src/lib/ffmpeg.ts` (`runFfmpeg`, `ffprobe`, and argument builders for the remux, renditions, GIF preview, and still thumbnail). A run is killed with SIGKILL at its timeout, and a failure carries the exit code and the end of ffmpeg's stderr. The deprecated `fluent-ffmpeg` wrapper is no longer used.
+- Explore, Home, and folder pages query one page at a time (`src/lib/pagination.ts`, `?page=`). `/api/videos` returns one page of Explore videos per `?page=`, with only the card fields. Playback tokens from API keys name their key, and `src/app/api/auth/video-access/route.ts` re-checks it on every request (`activePlaybackKey`). Sign-up, resend, reset, and setup SMTP test requests are limited per IP through `takeActionSlot` (`src/lib/action-rate-limit.ts`, configurable via `RATE_LIMIT_REGISTER`, `RATE_LIMIT_RESEND_VERIFICATION`, `RATE_LIMIT_PASSWORD_RESET`, and `RATE_LIMIT_SETUP_SMTP_TEST`). Each video caches its local storage bytes in `Video.storageBytes` when encoding and thumbnailing finish. The hourly encode-worker pass also deletes `PlaybackDedupe` rows past the 30-minute view window and sessions that expired or were revoked more than 30 days ago (`src/lib/row-retention.ts`). It also deletes `AuditLog` rows older than 180 days (`AUDIT_LOG_RETENTION_DAYS` in `src/lib/audit-retention.ts`).
+- Uploads go through `/api/upload`, which checks the session, role and declared size before reading the body. The multipart body is streamed with busboy into `data/vod/.incoming` (`src/lib/upload-stream.ts`) and renamed into place, so large uploads are not held in memory. nginx only allows the large body size on that path. Its security headers come from `src/lib/next-config/security-headers.ts` (Next) and `docker/nginx.conf` (HLS locations and nginx's own 413/502-504 error pages). Next also sends an enforced `Content-Security-Policy` header (`unsafe-eval` is allowed only in development, and `AuthProvider` sets `z.config({ jitless: true })` so Zod v4 does not trigger `eval` probes in the browser).
+
+### Audit log
+
+Record state changes with `recordAuditLog` or `recordVideoAuditLog` (`src/lib/audit-log.ts`) after the change succeeds. Add new actions to the `AuditAction` union, then give each one an icon and sentence in `EVENTS` in `src/components/audit-timeline.tsx` (the type check fails until you do) and `audit.event.*` keys in both locales. Recording never throws, so a database error can't block the action. It fills a missing actor or user-target label with the account's email, so entries stay readable after the account is deleted. Never put passwords, codes, tokens, or the SMTP password in `metadata`.
+
+- **Scope:** use `USER` for account events, `WORKSPACE` for workspace, folder, and user video events, and `ADMIN` for staff actions. Set `workspaceId` whenever the event touches a workspace's content, including staff edits, so that workspace's Owner and Admins see it. A workspace delete stores the workspace as its target with `workspaceId` empty, because the workspace row is gone.
+- **Reads (`src/app/action/audit-reads.ts`):** these turn stored rows into display entries. Current names win over the saved labels. Saved emails of deleted accounts and IP addresses are dropped outside the views allowed to see them. In the workspace view, folder names are hidden from viewers who can't open the folder.
+- **Workspace creation:** `createPersonalWorkspace(userId, reason)` records `workspace.create` only when a `reason` (`registration` or `recreated`) is passed, so test fixtures that call it without one leave no audit rows.
+- **Tests:** `src/app/action/audit.integration.test.ts` and `audit-events.integration.test.ts`.
+
+## Backup & Restore
+
+All persistent state lives under `data/` plus your `.env` file:
+
+| Path | Contents |
+| --- | --- |
+| `data/sqlite/data.db` | SQLite database (users, workspaces, videos, folders, jobs, settings) |
+| `data/vod/` | Encoded HLS renditions and in-flight uploads (`<workspace-uuid>/<video-uuid>`) |
+| `data/json/` | Kaltura VOD JSON manifests for nginx |
+| `data/previews/` | Hover GIF previews |
+| `data/minio/` | Private MinIO bucket storing video thumbnails |
+| `.env` | `NEXTAUTH_SECRET`, MinIO credentials, SMTP settings, and runtime flags |
+
+### Taking a consistent backup
+
+1. **Quiesce writes** (recommended for a clean snapshot) by stopping the app and workers:
+   ```bash
+   env -u DATABASE_URL docker compose stop app worker-encode worker-thumbnail
+   ```
+   If you need an online SQLite snapshot without stopping `app`, use SQLite's backup API instead of copying the raw file while WAL writes are active:
+   ```bash
+   sqlite3 data/sqlite/data.db ".backup 'backup-data.db'"
+   ```
+2. **Archive the data directories and `.env`**:
+   ```bash
+   tar -czf aevumflow-backup-$(date +%Y%m%d-%H%M%S).tar.gz \
+     .env data/sqlite data/vod data/json data/previews data/minio
+   ```
+3. **Restart the services** if you stopped them:
+   ```bash
+   env -u DATABASE_URL docker compose start app worker-encode worker-thumbnail
+   ```
+
+### Restoring from a backup
+
+1. Stop the full stack:
+   ```bash
+   env -u DATABASE_URL docker compose down
+   ```
+2. Extract the archive into the project root (restoring `.env`, `data/sqlite`, `data/vod`, `data/json`, `data/previews`, and `data/minio`). Remove any leftover `data/sqlite/data.db-wal` or `data/sqlite/data.db-shm` files that did not come from the backup.
+3. Start the stack again:
+   ```bash
+   env -u DATABASE_URL docker compose up -d
+   ```
+   The `app` startup script runs `prisma migrate deploy` automatically if the restored database is behind the current schema.
+

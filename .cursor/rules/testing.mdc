@@ -1,0 +1,36 @@
+---
+description: How backend tests are written and run with Vitest and a throwaway SQLite database
+globs: src/app/action/**/*.ts,src/app/api/**/*.ts,src/lib/**/*.ts,src/proxy.ts,src/test-utils/**/*.ts,vitest.config.mts
+alwaysApply: false
+---
+
+# Testing
+
+- After a backend change, run `npm run test`, `npm run typecheck`, and `npm run lint`. CI runs `npx prisma generate` first because `src/generated/` is gitignored.
+- A new or changed server action, route, or rule from `product-invariants.mdc` gets a test. Fix the code when a test exposes a bug. Do not weaken the assertion to make it pass.
+- Put pure logic tests in `<name>.test.ts` next to the source. Put database tests in `<name>.integration.test.ts`.
+- Browser flows are tested with Playwright in `e2e/`, as `e2e-testing.mdc` describes. Still check a changed page in the browser, as `local-stack.mdc` describes.
+
+## Database tests
+
+Call `createTestDatabase()` before importing anything that loads `@/lib/db-client`. The client reads `DATABASE_URL` once at import time. Never point a test at the live `data/sqlite/data.db`.
+
+```ts
+beforeAll(async () => {
+    testDb = createTestDatabase()
+    vi.spyOn(process, "cwd").mockReturnValue(testDb.root) // file writes land in the temp dir
+    db = (await import("@/lib/db-client")).db
+    actions = await import("@/app/action/folder")
+}, 120_000)
+beforeEach(() => clearTables(db))
+afterAll(async () => { await db.$disconnect(); testDb.cleanup() })
+```
+
+- Sign in by mocking `getServerSession` from `next-auth` with `vi.hoisted` state, and mock `@/lib/auth-options` as `{ authOptions: {} }`. Mock `next/headers` cookies for the current workspace.
+- Mock `next/cache` `revalidatePath`. Make `next/navigation` `redirect` throw, then assert the URL. Mock `connection` from `next/server` where `hasSuperAdmin` runs.
+- To read emailed codes or links, partially mock `@/lib/smtp` and replace only `sendMail`. To make mail available, save an SMTP host and From address in `siteSettings`.
+- `src/test-utils/setup.ts` replaces `nodemailer` with a fake, clears `SMTP_*`, and sets a test `NEXTAUTH_SECRET`. Keep it, so no test can send a real email.
+- Replace ffmpeg, MinIO, and `@/lib/video-queue` with fakes.
+- A migration that converts data gets a test that applies the earlier migrations to an in-memory `node:sqlite` database, seeds old rows, applies the new migration, and checks the result. See `src/lib/video-visibility.migration.test.ts`.
+- When a watch rule changes, keep `src/lib/video-visibility.integration.test.ts` passing. It checks that the `visibleVideoWhere` query and `canWatchVideo` agree for every scope.
+- If tests fail with "Could not locate the bindings file", run `npm rebuild better-sqlite3`.

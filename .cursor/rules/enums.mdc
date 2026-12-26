@@ -1,0 +1,18 @@
+---
+description: Use enum constants instead of hardcoded string literals for Prisma enums
+globs: src/**/*.ts,src/**/*.tsx
+alwaysApply: false
+---
+
+# Enum constants
+
+- Do not hardcode string literals for Prisma enums (such as `"SUPER_ADMIN"`, `"VIEWER"`, `"PUBLIC"`, `"OWNER"`, `"VIDEO_READ"`). Import the enum object and reference its members instead (`Role.SUPER_ADMIN`, `WorkspaceRole.OWNER`, `VideoVisibility.PUBLIC`, `Permission.VIDEO_READ`, etc.).
+- Import each enum from the module that re-exports it:
+  - Site roles: `import { Role } from "@/lib/permission-map"`.
+  - Permissions: `import { Permission } from "@/lib/permission-map"`.
+  - Workspace roles: `import { WorkspaceRole } from "@/lib/workspace-roles"`.
+  - Video scopes: `import { VideoVisibility } from "@/lib/video-visibility"`.
+  - Any other Prisma enum: `@/generated/prisma/enums`, which is plain JavaScript and safe to import in both server and client code.
+- Site and workspace roles share names (`ADMIN`, `VIEWER`), so pick the enum by what the value is, not by its spelling.
+- Use the enum type (`Role`, `WorkspaceRole`, `VideoVisibility`, `Permission`, etc.) in function signatures and props instead of manual string-literal unions. For a subset, use `Exclude<WorkspaceRole, typeof WorkspaceRole.OWNER>` and similar.
+- Literals are fine only where the string itself is under test or is raw data: parsers such as `isRole("OWNER")` and `isWorkspaceRole("ADMIN")`, invalid-input tests, and raw SQL fixtures and expectations.

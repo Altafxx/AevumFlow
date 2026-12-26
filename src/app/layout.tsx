@@ -3,7 +3,11 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "@/styles/globals.css";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/components/auth-provider";
+import { I18nProvider } from "@/components/i18n-provider";
 import { ThemeProvider } from "@/components/theme-provider";
+import { UploadLeaveGuard } from "@/components/upload-leave-guard";
+import { CookieNotice } from "@/components/cookie-notice";
+import { getServerLocale, getServerTranslations } from "@/lib/i18n/server";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -15,18 +19,24 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-export const metadata: Metadata = {
-  title: "AevumFlow",
-  description: "A simple VOD engine",
-};
+/** Builds the site-wide default title and description, with the description in the visitor's locale. */
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerTranslations();
+  return {
+    title: "AevumFlow",
+    description: t("media.site.description"),
+  };
+}
 
-export default function RootLayout({
+/** Root application layout providing fonts, theme, i18n, auth session, upload guard, and toast notifications. */
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const locale = await getServerLocale();
   return (
-    <html lang="en" className="h-full" suppressHydrationWarning>
+    <html lang={locale} className="h-full" suppressHydrationWarning>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased min-h-full flex flex-col bg-background`}
       >
@@ -36,11 +46,14 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          <AuthProvider>
-            <div className="fixed inset-0 -z-10 h-full w-full bg-background bg-[linear-gradient(to_right,hsl(var(--muted))_1px,transparent_1px),linear-gradient(to_bottom,hsl(var(--muted))_1px,transparent_1px)] bg-[size:4rem_4rem]"></div>
-            {children}
-            <Toaster />
-          </AuthProvider>
+          <I18nProvider initialLocale={locale}>
+            <AuthProvider>
+              {children}
+              <UploadLeaveGuard />
+              <CookieNotice />
+              <Toaster />
+            </AuthProvider>
+          </I18nProvider>
         </ThemeProvider>
       </body>
     </html>
