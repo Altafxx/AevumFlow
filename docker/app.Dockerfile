@@ -9,21 +9,18 @@ RUN apk add --no-cache \
     python3 \
     make \
     g++ \
-    sqlite-dev \
     openssl
 
 WORKDIR /app
 
-ENV BETTER_SQLITE3_FORCE_SYSTEM_SQLITE=true
-
 COPY package.json bun.lock ./
+COPY scripts/ensure-better-sqlite3.sh ./scripts/ensure-better-sqlite3.sh
 RUN bun install --frozen-lockfile
+RUN sh scripts/ensure-better-sqlite3.sh
 
 COPY . .
 
 RUN mkdir -p public
-
-RUN npm rebuild better-sqlite3 --build-from-source
 
 RUN bunx prisma generate
 

@@ -9,7 +9,6 @@ RUN apk add --no-cache \
     python3 \
     make \
     g++ \
-    sqlite-dev \
     openssl \
     ffmpeg \
     curl
@@ -19,16 +18,16 @@ WORKDIR /app
 ENV NODE_ENV=development
 ENV HOSTNAME=0.0.0.0
 ENV PORT=3000
-ENV BETTER_SQLITE3_FORCE_SYSTEM_SQLITE=true
 
 COPY package.json bun.lock ./
+COPY scripts/ensure-better-sqlite3.sh ./scripts/ensure-better-sqlite3.sh
 RUN bun install --frozen-lockfile
+RUN sh scripts/ensure-better-sqlite3.sh
 
 COPY prisma ./prisma
 COPY prisma.config.ts ./
 COPY src/lib/database-url.ts ./src/lib/database-url.ts
 
-RUN npm rebuild better-sqlite3 --build-from-source
 RUN bunx prisma generate
 
 EXPOSE 3000

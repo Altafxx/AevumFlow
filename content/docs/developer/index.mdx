@@ -52,6 +52,8 @@ To build and run the compiled production image locally:
 env -u DATABASE_URL docker compose up -d --build
 ```
 
+The app and worker images install `better-sqlite3` from its Node 24 musl prebuild during `bun install`. `scripts/ensure-better-sqlite3.sh` checks that Node can open an in-memory database, and fetches that prebuild again only if the check fails.
+
 ## Job Queue Backends (Valkey & SQLite)
 
 `src/lib/video-queue.ts` supports both Valkey (`QUEUE_BACKEND=valkey`, `VALKEY_URL=redis://valkey:6379`) and SQLite (`QUEUE_BACKEND=sqlite`). Any changes to enqueueing, claiming, stage reporting, retries, cleanup, or completion must keep both paths behaviorally equivalent.

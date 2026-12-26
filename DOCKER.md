@@ -31,7 +31,7 @@ docker compose up -d
 
 **Uses:** `docker-compose.yml` (includes build configuration)
 
-The app image installs dependencies with Bun (`bun install --frozen-lockfile`) and builds with `bun run build`. The worker images use the same lockfile.
+The app image installs dependencies with Bun (`bun install --frozen-lockfile`) and builds with `bun run build`. The worker images use the same lockfile. `better-sqlite3` comes from its Node 24 musl prebuild during that install. `scripts/ensure-better-sqlite3.sh` then checks that Node can open an in-memory database, and runs `npm rebuild better-sqlite3` only if that check fails. That rebuild asks for the prebuild again, and compiles the addon only when the download is unavailable.
 
 ## 🚀 Production Setup (Pull from GitHub)
 
