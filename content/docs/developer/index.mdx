@@ -3,6 +3,10 @@ title: Developer Guide
 description: Architecture, local development with Bun and Docker hot reload, worker queues, and testing.
 ---
 
+## Cookies
+
+The app sets only essential cookies. NextAuth owns the session, CSRF, callback, and GitHub OAuth cookies. `aevumflow-workspace` is an httpOnly cookie set in `src/lib/workspace.ts`. `aevumflow_locale` is set by `I18nProvider`. The cookie notice (`src/components/cookie-notice.tsx`) records dismissal in localStorage under `aevumflow_cookie_notice`. Do not add analytics or advertising cookies without a consent choice that keeps those cookies off until the visitor accepts.
+
 ## Architecture Overview
 
 AevumFlow runs as a multi-service Docker Compose stack (`name: aevumflow`):

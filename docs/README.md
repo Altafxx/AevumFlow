@@ -167,6 +167,10 @@ There are three views, and each one shows only what that person may see:
 
 Admin events cover first-run setup, SMTP test emails (delivered or not), role changes and handovers, bans and unbans, account edits by the super admin (which fields changed), disabled API keys, queue retries, the placeholder thumbnail, edits, Trash, restores, and permanent deletes of single videos, folder renames and deletes, bulk actions, site settings (only the settings that actually changed), the email server (host and port, never the password), and turning email on or off. Passwords, codes, invite links, API key secrets, and the SMTP password are never stored in the log.
 
+## Cookies
+
+The site uses only essential cookies: the sign-in session and its related NextAuth cookies, the current workspace, and the interface language. There are no advertising or analytics cookies. A notice at the bottom of the page explains this until you choose **Got it**, and that choice is remembered in the browser. The user guide lists each cookie and how long it lasts.
+
 ## Language
 
 The **EN / BM** switch changes the interface between English and Bahasa Melayu. Signed-out visitors find it in the top bar. Signed-in users find it in the account menu. The choice is remembered in the browser and carries over to the sign-in page, which has no top bar of its own.

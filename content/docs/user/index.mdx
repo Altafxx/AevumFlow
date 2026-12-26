@@ -59,6 +59,22 @@ Every user has a profile page at `/u/<username>`, opened by clicking your name a
 - Upload, change, or remove your **profile picture** (JPEG, PNG, WebP, or GIF up to 5 MB) directly on your profile page or in **Account settings** (`/settings`).
 - Update your first, middle (optional), and last name, date of birth, and `@username` in **Account settings**. Usernames can be changed once every 24 hours, and previous usernames are held for 7 days before others can claim them.
 
+## Cookies
+
+AevumFlow uses only essential cookies. There is no advertising or analytics cookie, and the site does not ask you to accept optional cookies. A notice at the bottom of the page explains this until you choose **Got it**. The choice is remembered in this browser.
+
+| Cookie | What it does | How long |
+| --- | --- | --- |
+| `next-auth.session-token` (or `__Secure-next-auth.session-token` on HTTPS) | Keeps you signed in | 30 days |
+| `next-auth.csrf-token` (or `__Host-next-auth.csrf-token` on HTTPS) | Protects the sign-in form | Until the browser session ends |
+| `next-auth.callback-url` (or `__Secure-next-auth.callback-url` on HTTPS) | Returns you to the page that asked you to sign in | Until the browser session ends |
+| `next-auth.state` and `next-auth.pkce.code_verifier` | Used only while signing in with GitHub, and only when GitHub sign-in is configured | 15 minutes |
+| `next-auth.nonce` | Used only while signing in with GitHub, and only when GitHub sign-in is configured | Until the browser session ends |
+| `aevumflow-workspace` | Remembers the current workspace | 1 year |
+| `aevumflow_locale` | Remembers English or Bahasa Melayu | 1 year |
+
+The session, sign-in, and workspace cookies are httpOnly, so page scripts cannot read them. Clearing cookies signs you out and forgets the current workspace and language.
+
 ## Language
 
 Use the **EN / BM** switch to change the interface between English and Bahasa Melayu. It is in the top bar when you are signed out and in the account menu when you are signed in, and your choice is remembered in the browser. Every page is translated, including Admin, Statistics, form-rule messages, and the messages shown after an action. Emails and your own content (video titles, workspace names) stay as written.

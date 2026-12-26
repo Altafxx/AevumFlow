@@ -77,6 +77,12 @@ export const en = {
     "footer.reportIssue": "Report an issue",
     "footer.newTab": "(opens in a new tab)",
     "footer.version": "Version {version}",
+    "footer.cookies": "Cookies",
+
+    "cookies.noticeLabel": "Cookie notice",
+    "cookies.notice": "This site uses essential cookies to keep you signed in, remember your workspace, and remember your language. It does not use advertising or analytics cookies.",
+    "cookies.details": "See the cookie list",
+    "cookies.dismiss": "Got it",
 
     "login.caption": "Pick up where you left off.",
     "login.title": "Sign in",

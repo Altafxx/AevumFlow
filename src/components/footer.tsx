@@ -18,6 +18,7 @@ const groups: { title: TranslationKey; links: { label: TranslationKey; href: str
         title: "footer.guides",
         links: [
             { label: "footer.userGuide", href: `${ROUTES.docs}/user` },
+            { label: "footer.cookies", href: `${ROUTES.docs}/user#cookies` },
             { label: "footer.adminGuide", href: `${ROUTES.docs}/admin` },
             { label: "footer.developerGuide", href: `${ROUTES.docs}/developer` },
         ],

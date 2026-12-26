@@ -79,6 +79,12 @@ export const ms: Record<TranslationKey, string> = {
     "footer.reportIssue": "Laporkan isu",
     "footer.newTab": "(dibuka dalam tab baharu)",
     "footer.version": "Versi {version}",
+    "footer.cookies": "Kuki",
+
+    "cookies.noticeLabel": "Notis kuki",
+    "cookies.notice": "Laman ini menggunakan kuki penting untuk mengekalkan log masuk, mengingati ruang kerja anda, dan mengingati bahasa anda. Ia tidak menggunakan kuki pengiklanan atau analitik.",
+    "cookies.details": "Lihat senarai kuki",
+    "cookies.dismiss": "Faham",
 
     "login.caption": "Sambung dari tempat anda berhenti.",
     "login.title": "Log masuk",

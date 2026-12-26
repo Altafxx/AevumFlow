@@ -6,6 +6,7 @@ import { AuthProvider } from "@/components/auth-provider";
 import { I18nProvider } from "@/components/i18n-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 import { UploadLeaveGuard } from "@/components/upload-leave-guard";
+import { CookieNotice } from "@/components/cookie-notice";
 import { getServerLocale, getServerTranslations } from "@/lib/i18n/server";
 
 const geistSans = Geist({
@@ -49,6 +50,7 @@ export default async function RootLayout({
             <AuthProvider>
               {children}
               <UploadLeaveGuard />
+              <CookieNotice />
               <Toaster />
             </AuthProvider>
           </I18nProvider>
